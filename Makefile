@@ -1,5 +1,5 @@
 # What CI runs. `make check` before every pull request.
-.PHONY: check web server specs build app speed image run
+.PHONY: check web server specs build app speed shots image run
 
 check: web server specs app
 
@@ -27,6 +27,10 @@ app: build
 # their processors, so a time measured there means little.
 speed: build
 	PLAYWRIGHT="$${PLAYWRIGHT:-$$(npm root -g)/playwright}" node scripts/e2e/speed.mjs
+
+# Takes the pictures of the readme again, docs/images (see the script for the one with OpenTodo and Read).
+shots: build
+	PLAYWRIGHT="$${PLAYWRIGHT:-$$(npm root -g)/playwright}" node scripts/readme-shots.mjs
 
 image:
 	docker build -t opentodowall .
