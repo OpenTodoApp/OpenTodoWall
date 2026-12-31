@@ -2,7 +2,7 @@
 //   make e2e
 import { deflateSync, crc32 } from 'node:zlib'
 import { mkdirSync, readFileSync } from 'node:fs'
-import { enter, HOME, start } from './server.mjs'
+import { enter, HOME, OWNER, start } from './server.mjs'
 
 const shots = process.env.SHOTS
 if (shots) mkdirSync(shots, { recursive: true })
@@ -51,8 +51,10 @@ try {
     await p.waitForTimeout(350)
     await p.screenshot({ path: `${shots}/${name}.png` })
   }
-  await page.goto(HOME)
+  await page.goto(`${HOME}/#code=${OWNER.code}`)
   await page.getByLabel('Code').waitFor()
+  check('a link with the code fills it in', (await page.getByLabel('Code').inputValue()) === OWNER.code)
+  check('and the address no longer has it', !page.url().includes('code'))
   await shot(page, 'setup')
   await enter(page, true, true)
   await shot(page, 'welcome')

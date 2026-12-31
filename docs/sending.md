@@ -12,10 +12,11 @@ instead.
 
 ## Browser extension
 
-It is in the repository, in [`extension/`](../extension), and in no store yet. In Chrome, Edge or Brave:
+It is in no store yet. In Chrome, Edge or Brave:
 
-1. Download the repository, or use the clone you installed from.
-2. Open `chrome://extensions`, turn on **Developer mode**, press **Load unpacked** and pick the folder `extension`.
+1. Download [`opentodo-wall-extension.zip`](https://github.com/OpenTodoApp/OpenTodoWall/releases/latest/download/opentodo-wall-extension.zip)
+   and unzip it into a folder that stays.
+2. Open `chrome://extensions`, turn on **Developer mode**, press **Load unpacked** and pick that folder.
 3. Its page opens. Write the address of your Wall and press **Save**.
 
 Then right-click a picture, a link, some selected words or the page, and choose **Add to Wall**. The button of the extension, or

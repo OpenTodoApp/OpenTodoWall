@@ -1,8 +1,10 @@
-# OpenTodo Wall on your own server, built from this repository. Nothing to set first: `docker compose up -d`, then open
-# http://<this computer>:8083
+# OpenTodo Wall on your own server. Nothing to set first: `docker compose up -d`, then open http://<this computer>:8083
+# https://github.com/OpenTodoApp/OpenTodoWall/blob/main/docs/install.md
+name: opentodowall
 services:
   wall:
-    build: .
+    # WALL_VERSION=0.1 stays on that version, and gets its corrections
+    image: ghcr.io/opentodoapp/opentodowall:${WALL_VERSION:-latest}
     restart: unless-stopped
     ports: ['${WALL_PORT:-8083}:8080']
     environment:

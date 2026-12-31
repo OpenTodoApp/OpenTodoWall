@@ -1,0 +1,94 @@
+# Written by scripts/deploy.mjs.
+name: opentodowall
+services:
+  opentodowall-init:
+    image: busybox:1.37.0
+    user: "0:0"
+    command: ["chown", "-R", "65532:65532", "/data"]
+    network_mode: none
+    restart: "no"
+    volumes:
+      - /DATA/AppData/$AppID/data:/data
+  opentodowall:
+    image: ghcr.io/opentodoapp/opentodowall:0.1.0
+    container_name: opentodowall
+    depends_on:
+      opentodowall-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    network_mode: bridge
+    ports:
+      - target: 8080
+        published: "8421"
+        protocol: tcp
+    environment:
+      OTW_SETUP_CODE: ""
+      OTW_PUBLIC_URL: ""
+      OTW_ALLOW_PRIVATE: "false"
+      TZ: $TZ
+    volumes:
+      - type: bind
+        source: /DATA/AppData/$AppID/data
+        target: /data
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "/opentodowall", "healthcheck"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+    deploy:
+      resources:
+        reservations:
+          memory: 32M
+    x-casaos:
+      envs:
+        - container: OTW_SETUP_CODE
+          description:
+            en_US: "A code of your own, of 12 characters or more, that the app asks for when you make your account. Left empty, a new one is in the log at each start."
+        - container: OTW_PUBLIC_URL
+          description:
+            en_US: "The address people open, such as https://wall.example.com. Left empty, any address of this server works. Set it on a server the internet reaches."
+        - container: OTW_ALLOW_PRIVATE
+          description:
+            en_US: "true lets Wall connect to an OpenTodo or Read on a private address, such as http://192.168.1.10:8080."
+        - container: TZ
+          description:
+            en_US: "The time zone of the server, such as Europe/Rome."
+      ports:
+        - container: "8080"
+          description:
+            en_US: Web UI port
+      volumes:
+        - container: /data
+          description:
+            en_US: Your walls, their pictures and the daily backups.
+x-casaos:
+  id: app.open-todo.opentodowall
+  main: opentodowall
+  index: /
+  port_map: "8421"
+  scheme: http
+  icon: https://raw.githubusercontent.com/OpenTodoApp/OpenTodoWall/main/web/public/icon-512.png
+  title:
+    en_US: OpenTodo Wall
+  tagline:
+    en_US: "Everything that belongs together, on one wall"
+  description:
+    en_US: "OpenTodo Wall is a visual board that never ends: pictures, notes, links, colours, drawings and tasks, and walls inside walls. It works without a network, remembers every step, and shares a wall with a link. Connect OpenTodo for your tasks and Read for your articles, or use it alone."
+  tips:
+    before_install:
+      en_US: "Set OTW_SETUP_CODE to a code of your own before installing, or find one in the log. Open it and make your account with the setup code."
+  author: OpenTodo
+  developer: OpenTodo
+  category: Productivity
+  architectures:
+    - amd64
+    - arm64
+  version: "0.1.0"
+  website: https://github.com/OpenTodoApp/OpenTodoWall
+  repo: https://github.com/OpenTodoApp/OpenTodoWall
+  support: https://github.com/OpenTodoApp/OpenTodoWall/issues
+  docs: https://github.com/OpenTodoApp/OpenTodoWall/blob/main/docs/platforms.md#casaos-and-zimaos

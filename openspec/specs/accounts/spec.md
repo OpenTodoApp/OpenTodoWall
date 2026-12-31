@@ -9,10 +9,17 @@ Who a server belongs to: the one person who sets it up, signing in, and sessions
 
 While no account exists, the server SHALL write a setup code in its log, or take the one in `OTW_SETUP_CODE`, and make the owner's account with it. A server SHALL have one account.
 
+A link that ends in `#code=<code>` SHALL fill in the code, and the app SHALL take it out of the address. With `OTW_PUBLIC_URL` set, the log SHALL have that link too.
+
 #### Scenario: Wrong code
 
 - **WHEN** someone sends setup with another code
 - **THEN** the answer is 403 `wrong_code` and no account is made
+
+#### Scenario: A link with the code
+
+- **WHEN** someone opens `/#code=ABCD-EFGH-JKLM` on a server without an owner
+- **THEN** the form has the code in it, and the address no longer does
 
 #### Scenario: Second owner
 

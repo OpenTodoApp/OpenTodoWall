@@ -1,0 +1,36 @@
+{
+  "name": "OpenTodo Wall",
+  "id": "opentodowall",
+  "tagline": "Everything that belongs together, on one wall",
+  "summary": "Pictures, notes, links and tasks side by side, on a wall of your own",
+  "description": "OpenTodo Wall is a visual board that never ends: pictures, notes, links, colours, drawings and tasks, and walls inside walls. It works without a network, remembers every step, and shares a wall with a link. Connect OpenTodo for your tasks and Read for your articles, or use it alone.",
+  "first": "Open it and make your account with the setup code.",
+  "repository": "https://github.com/OpenTodoApp/OpenTodoWall",
+  "image": "ghcr.io/opentodoapp/opentodowall",
+  "icon": "https://raw.githubusercontent.com/OpenTodoApp/OpenTodoWall/main/web/public/icon-512.png",
+  "port": 8080,
+  "hostPort": 8421,
+  "user": "65532:65532",
+  "digest": {
+    "version": "",
+    "sha256": ""
+  },
+  "variables": {
+    "OTW_SETUP_CODE": {
+      "label": "Setup code",
+      "text": "A code of your own, of 12 characters or more, that the app asks for when you make your account. Left empty, a new one is in the log at each start."
+    },
+    "OTW_PUBLIC_URL": {
+      "label": "Address",
+      "text": "The address people open, such as https://wall.example.com. Left empty, any address of this server works. Set it on a server the internet reaches."
+    },
+    "OTW_ALLOW_PRIVATE": {
+      "label": "Apps on my network",
+      "text": "true lets Wall connect to an OpenTodo or Read on a private address, such as http://192.168.1.10:8080."
+    },
+    "TZ": {
+      "label": "Time zone",
+      "text": "The time zone of the server, such as Europe/Rome."
+    }
+  }
+}

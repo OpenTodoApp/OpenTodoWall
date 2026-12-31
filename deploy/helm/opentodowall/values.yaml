@@ -1,0 +1,88 @@
+# Guide: https://github.com/OpenTodoApp/OpenTodoWall/blob/main/docs/platforms.md#kubernetes
+# The chart always runs one replica with the Recreate strategy: SQLite has one writer.
+
+image:
+  repository: ghcr.io/opentodoapp/opentodowall
+  # Empty: the chart's appVersion, the release this chart version was published with.
+  # helm upgrade to a newer chart version moves to the newer release.
+  tag: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+
+# The settings, as strings: https://github.com/OpenTodoApp/OpenTodoWall/blob/main/docs/server.md#settings
+env:
+  # The address people open, such as https://wall.example.com. Empty with an Ingress that has tls: https://<ingress.host>.
+  # Empty without one: any address the server is reached at.
+  OTW_PUBLIC_URL: ""
+  # "true" lets Wall connect to an OpenTodo or Read on a private address, such as a service of this cluster.
+  OTW_ALLOW_PRIVATE: "false"
+  # The time zone of the server, such as Europe/Rome.
+  TZ: UTC
+
+# More environment entries in Kubernetes form, for example values from your own Secrets:
+# - name: OTW_BACKUPS
+#   value: "14"
+extraEnv: []
+
+# OTW_SETUP_CODE: asked once, when you make your account. Read it with the command the install prints.
+setupCode:
+  # Generate a random token into a Secret named after the release (kept across upgrades).
+  generate: true
+  # Or use your own Secret (generate is then ignored).
+  existingSecret: ""
+  # The key in either Secret.
+  secretKey: setup-code
+
+persistence:
+  # false keeps the data in an emptyDir: it is lost when the pod goes. For trying the chart only.
+  enabled: true
+  # Use an existing PersistentVolumeClaim instead of creating one.
+  existingClaim: ""
+  # Empty: the cluster's default StorageClass.
+  storageClass: ""
+  accessMode: ReadWriteOnce
+  size: 5Gi
+  # helm uninstall keeps the claim (and your data); delete it with kubectl when you mean it.
+  keep: true
+
+service:
+  type: ClusterIP
+  port: 8080
+  annotations: {}
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  host: wall.example.com
+  # For example:
+  # - secretName: opentodowall-tls
+  #   hosts:
+  #     - wall.example.com
+  tls: []
+
+# A Gateway API HTTPRoute (gateway.networking.k8s.io/v1), instead of or beside the Ingress.
+# The Gateway and its TLS are yours: set env.OTW_PUBLIC_URL when it serves https.
+httpRoute:
+  enabled: false
+  annotations: {}
+  # The Gateway the route attaches to, for example:
+  # - name: my-gateway
+  #   namespace: gateway-system
+  #   sectionName: https
+  parentRefs: []
+  # Empty: every hostname of the Gateway's listener. For example:
+  # - wall.example.com
+  hostnames: []
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 32Mi
+
+podAnnotations: {}
+podLabels: {}
+nodeSelector: {}
+tolerations: []
+affinity: {}

@@ -1,0 +1,46 @@
+# Written by scripts/deploy.mjs.
+captainVersion: 4
+services:
+    $$cap_appname:
+        image: ghcr.io/opentodoapp/opentodowall:$$cap_version
+        environment:
+            OTW_SETUP_CODE: $$cap_setup_code
+            OTW_PUBLIC_URL: $$cap_public_url
+            OTW_ALLOW_PRIVATE: $$cap_allow_private
+            TZ: $$cap_tz
+        volumes:
+            - $$cap_appname-data:/data
+        caproverExtra:
+            containerHttpPort: '8080'
+caproverOneClickApp:
+    variables:
+        - id: $$cap_version
+          label: Version
+          defaultValue: '0.1.0'
+          description: "Releases are listed at https://github.com/OpenTodoApp/OpenTodoWall/releases"
+          validRegex: /^[0-9]+\.[0-9]+\.[0-9]+$/
+        - id: $$cap_setup_code
+          label: Setup code
+          defaultValue: $$cap_gen_random_hex(24)
+          description: "A code of your own, of 12 characters or more, that the app asks for when you make your account. Left empty, a new one is in the log at each start."
+          validRegex: /^(.{12,})?$/
+        - id: $$cap_public_url
+          label: Address
+          description: "The address people open, such as https://wall.example.com. Left empty, any address of this server works. Set it on a server the internet reaches."
+          validRegex: /^(https?:\/\/\S+)?$/
+        - id: $$cap_allow_private
+          label: Apps on my network
+          defaultValue: 'false'
+          description: "true lets Wall connect to an OpenTodo or Read on a private address, such as http://192.168.1.10:8080."
+          validRegex: /^(true|false)$/
+        - id: $$cap_tz
+          label: Time zone
+          defaultValue: UTC
+          description: "The time zone of the server, such as Europe/Rome."
+    instructions:
+        start: "OpenTodo Wall is a visual board that never ends: pictures, notes, links, colours, drawings and tasks, and walls inside walls. It works without a network, remembers every step, and shares a wall with a link. Connect OpenTodo for your tasks and Read for your articles, or use it alone."
+        end: "Enable HTTPS for $$cap_appname first, then open https://$$cap_appname.$$cap_root_domain. The setup code is $$cap_setup_code. Open it and make your account with the setup code."
+    displayName: OpenTodo Wall
+    isOfficial: false
+    description: "Pictures, notes, links and tasks side by side, on a wall of your own"
+    documentation: https://github.com/OpenTodoApp/OpenTodoWall/blob/main/docs/platforms.md#caprover

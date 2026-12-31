@@ -1,0 +1,33 @@
+# Written by scripts/deploy.mjs.
+app_version: 0.1.0
+capabilities: []
+categories:
+- productivity
+changelog_url: https://github.com/OpenTodoApp/OpenTodoWall/releases
+description: "Pictures, notes, links and tasks side by side, on a wall of your own"
+home: https://github.com/OpenTodoApp/OpenTodoWall
+host_mounts: []
+icon: https://raw.githubusercontent.com/OpenTodoApp/OpenTodoWall/main/web/public/icon-512.png
+keywords:
+- moodboard
+- whiteboard
+- notes
+lib_version: 2.3.17
+lib_version_hash: b02a8040f1971a601638300b595bbd5b72f0664ba13fdf7759c212867caeed24
+maintainers:
+- email: dev@truenas.com
+  name: truenas
+  url: https://www.truenas.com/
+name: opentodowall
+run_as_context:
+- description: Container [opentodowall] can run as any non-root user and group.
+  gid: 568
+  group_name: Host group is [apps]
+  uid: 568
+  user_name: Host user is [apps]
+screenshots: []
+sources:
+- https://github.com/OpenTodoApp/OpenTodoWall
+title: OpenTodo Wall
+train: community
+version: 1.0.0

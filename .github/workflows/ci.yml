@@ -67,8 +67,13 @@ jobs:
           persist-credentials: false
       - run: docker build -t opentodowall .
       - run: ./scripts/check-image.sh opentodowall
-      - name: The Compose file of a release is a valid one
-        run: ./scripts/release-compose.sh | docker compose -f - config -q
+      - name: The templates agree, and start
+        run: |
+          node scripts/deploy.mjs --check
+          docker run --rm -v "$PWD/deploy/helm/opentodowall:/chart:ro" alpine/helm:3.19.0@sha256:aef9b56f64e866207d9591d0abd8f6d767b36aadd12edf68f8a719716d9d29c9 lint /chart
+          ./scripts/try-deploy.sh opentodowall
+      - name: The installer, and the commands of docs/server.md
+        run: ./scripts/try-install.sh opentodowall
   app:
     name: App (two devices in a browser)
     runs-on: ubuntu-latest

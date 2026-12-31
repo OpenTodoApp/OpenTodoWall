@@ -1,0 +1,54 @@
+{
+  "$comment": "Railway has no template file to import: this is what is entered in its template composer.",
+  "name": "OpenTodo Wall",
+  "description": "Pictures, notes, links and tasks side by side, on a wall of your own",
+  "icon": "https://raw.githubusercontent.com/OpenTodoApp/OpenTodoWall/main/web/public/icon-512.png",
+  "category": "Other",
+  "service": {
+    "name": "OpenTodo Wall",
+    "source": {
+      "image": "ghcr.io/opentodoapp/opentodowall:latest"
+    },
+    "healthcheckPath": "/healthz",
+    "replicas": 1,
+    "networking": {
+      "http": true,
+      "targetPort": 8080
+    },
+    "volume": {
+      "mountPath": "/data"
+    },
+    "variables": [
+      {
+        "name": "OTW_SETUP_CODE",
+        "value": "${{secret(24)}}",
+        "description": "A code of your own, of 12 characters or more, that the app asks for when you make your account. Left empty, a new one is in the log at each start."
+      },
+      {
+        "name": "OTW_PUBLIC_URL",
+        "value": "",
+        "description": "The address people open, such as https://wall.example.com. Left empty, any address of this server works. Set it on a server the internet reaches."
+      },
+      {
+        "name": "OTW_ALLOW_PRIVATE",
+        "value": "false",
+        "description": "true lets Wall connect to an OpenTodo or Read on a private address, such as http://192.168.1.10:8080."
+      },
+      {
+        "name": "TZ",
+        "value": "UTC",
+        "description": "The time zone of the server, such as Europe/Rome."
+      },
+      {
+        "name": "PORT",
+        "value": "8080",
+        "description": "Where the app listens. Do not change it."
+      },
+      {
+        "name": "RAILWAY_RUN_UID",
+        "value": "0",
+        "description": "Railway's volumes can only be written by root."
+      }
+    ]
+  }
+}

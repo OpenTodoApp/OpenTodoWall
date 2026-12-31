@@ -1,0 +1,14 @@
+# Written by scripts/deploy.mjs.
+apiVersion: v2
+name: opentodowall
+description: "Pictures, notes, links and tasks side by side, on a wall of your own"
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+kubeVersion: ">=1.23.0-0"
+home: https://github.com/OpenTodoApp/OpenTodoWall
+icon: https://raw.githubusercontent.com/OpenTodoApp/OpenTodoWall/main/web/public/icon-512.png
+sources:
+  - https://github.com/OpenTodoApp/OpenTodoWall
+annotations:
+  artifacthub.io/license: AGPL-3.0-only

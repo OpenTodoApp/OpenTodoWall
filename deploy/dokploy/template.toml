@@ -1,0 +1,18 @@
+# Written by scripts/deploy.mjs.
+[variables]
+main_domain = "${domain}"
+setup_code = "${password:24}"
+
+[config]
+mounts = []
+
+[[config.domains]]
+serviceName = "opentodowall"
+port = 8080
+host = "${main_domain}"
+
+[config.env]
+OTW_SETUP_CODE = "${setup_code}"
+OTW_PUBLIC_URL = "https://${main_domain}"
+OTW_ALLOW_PRIVATE = "false"
+TZ = "UTC"

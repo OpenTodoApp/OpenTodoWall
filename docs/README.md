@@ -2,7 +2,8 @@
 
 **Start**
 
-- [Install](install.md): with Docker or Coolify, in five minutes.
+- [Install](install.md): with one command.
+- [On a home server or a hosting platform](platforms.md): Unraid, Home Assistant, CasaOS, Umbrel, Synology, Homebrew and others.
 - [Using it](using.md): cards, walls inside walls, tidying up, searching, history, the phone, every key.
 - [Sharing a wall](sharing.md): links, comments, working on it together, presenting.
 

@@ -7,7 +7,7 @@ What an attacker could try, what stops them, the test that shows it, and what is
 | Threat | What stops it | Test |
 | --- | --- | --- |
 | Reading or changing walls without an account | Every route has a policy; all but health, status, setup, signing in and the app's files need a session | `TestPolicies` |
-| Making the account before the owner does | Setup needs the code in the log (about 60 random bits), and works once | `TestAccount` |
+| Making the account before the owner does | Setup needs the code in the log (about 60 random bits), and works once. A link carries it after the `#`, which no server or proxy sees, and the app takes it out of the address | `TestAccount` |
 | Guessing the password | 10 attempts a minute per address on setup and signing in; argon2id; the same answer, taking as long, for a wrong address | `TestSignInIsLimited` |
 | Filling memory | Every body is limited: 64 KB, 4 MB for changes, 40 MB for a picture (written to disk as it arrives) | `TestChangesRefused` |
 
