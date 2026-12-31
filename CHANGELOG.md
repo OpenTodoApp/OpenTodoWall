@@ -28,3 +28,4 @@ until 1.0, a new 0.x may need a step, and it is written here.
 - **Present:** a wall becomes a talk, one section after another, and whoever is on it can follow from afar.
 - `OTW_ALLOW_PRIVATE=true` lets Wall reach an OpenTodo or Read on a private address.
 - **Yours to take away:** a wall as a picture, or with everything in it as JSON Canvas, which Obsidian opens.
+- **Guides** for installing, using, sharing, connecting and running Wall, in [docs](docs/README.md).
