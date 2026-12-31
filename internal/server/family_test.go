@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -23,7 +25,8 @@ type otherApps struct {
 	down      bool
 	writes    int
 	keys      map[string]string
-	listed    string
+	apps      []any
+	said      int // how often Wall said where it is
 	repeats   bool
 }
 
@@ -51,7 +54,14 @@ func (o *otherApps) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case r.URL.Path == "/api/v1/status":
 		say(map[string]any{"me": map[string]any{"name": "Ada reads"}})
 	case r.URL.Path == "/api/v1/apps/self":
-		o.listed = fmt.Sprint(in["app"], " ", in["url"])
+		o.apps = slices.DeleteFunc(o.apps, func(a any) bool { return a.(map[string]any)["app"] == "wall" })
+		if r.Method == http.MethodPut {
+			o.said++
+			o.apps = append(o.apps, in)
+		}
+		say(map[string]any{"apps": o.apps})
+	case r.URL.Path == "/api/v1/apps":
+		say(map[string]any{"apps": o.apps})
 	case r.URL.Path == "/api/v1/memory":
 		say(map[string]any{"kept": []any{map[string]any{"id": 1, "url": "https://example.com/a", "title": "Low lights " + r.URL.Query().Get("q"), "source": "Example", "marks": []any{map[string]any{"quote": "One below a metre"}}}}})
 	case r.URL.Path == "/api/v1/projects":
@@ -277,4 +287,38 @@ func TestManyTasksAreAskedForAtOnce(t *testing.T) {
 	}
 	r.compare()
 	r.says("cardmany7", "text", `"Now many7"`)
+}
+
+func TestYourApps(t *testing.T) {
+	r, o := linkedRig(t)
+	ask := func(want string) {
+		t.Helper()
+		r.want(r.call("GET", "/api/v1/apps", ""), 200, want)
+	}
+	// Without a list, what is connected here is what there is.
+	ask(`{"apps":[{"app":"opentodo","url":"` + o.URL + `"}]}`)
+
+	r.app.PublicURL = &url.URL{Scheme: "http", Host: "wall.test", Path: "/"}
+	o.apps = []any{map[string]any{"app": "read", "url": "https://read.example/"}, map[string]any{"app": "family", "url": "javascript:alert(1)"},
+		map[string]any{"app": "opentodo", "url": "https://todo.example"}, map[string]any{"app": "family", "url": "https://family.example"}}
+	r.now = r.now.Add(appsEvery)
+	r.app.syncApps(t.Context(), false)
+	ask(`{"apps":[{"app":"opentodo","url":"https://todo.example"},{"app":"family","url":"https://family.example"},{"app":"read","url":"https://read.example"}]}`)
+	if o.said != 1 || len(o.apps) != 5 {
+		t.Fatal(o.said, o.apps)
+	}
+	r.now = r.now.Add(appsEvery)
+	r.app.syncApps(t.Context(), false)
+	r.now = r.now.Add(appsAgain)
+	r.app.syncApps(t.Context(), false)
+	if o.said != 2 {
+		t.Fatal("said", o.said, "times")
+	}
+	r.want(r.call("DELETE", "/api/v1/links/opentodo", ""), 204, "")
+	if len(o.apps) != 4 {
+		t.Fatal("Wall is still on the list", o.apps)
+	}
+	ask(`{"apps":[]}`)
+	r.want(r.call("PUT", "/api/v1/links/read", `{"url":"`+o.URL+`","token":"good"}`), 200, "")
+	ask(`{"apps":[{"app":"read","url":"` + o.URL + `"}]}`)
 }

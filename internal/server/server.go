@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"path"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/OpenTodoApp/OpenTodoWall/internal/outbound"
@@ -50,7 +51,8 @@ type Server struct {
 	index   index
 	present present
 	// soon asks for a look at OpenTodo without waiting for the next one.
-	soon chan struct{}
+	soon   chan struct{}
+	appsMu sync.Mutex // one exchange about the list of apps at a time
 }
 
 type route struct {

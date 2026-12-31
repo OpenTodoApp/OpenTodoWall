@@ -22,6 +22,7 @@ screen instead.
   nested wall and an exported picture show the same words in the same places. React draws what is around the board.
 - **The other apps** (`internal/family`): the server holds their tokens, encrypted, and asks them. A task card is compared
   three ways, card, task and what both said last (`tasks` table); OpenTodo wins when both changed (`internal/server/family.go`).
+  OpenTodo keeps the list of the person's apps; Wall puts itself on it and shows the others (`yourapps.go`).
 - **Agents and the command line** (`cmd/otw`) use the same tools (`internal/server/tools.go`), at `/mcp` and
   `/api/v1/tools/{name}`. Only routes with `.withToken()` take a token.
 - **Sending in** ends at `/add` (`web/src/AddTo.tsx`), from the phone's share menu (`sw.js`) and `extension/`; nothing is

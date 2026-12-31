@@ -43,15 +43,53 @@ export function Field({
   )
 }
 
-/** The mark of the family: OpenTodo's frame, with a wall in it. */
-export const Mark = () => (
-  <svg className="mark" viewBox="230 230 1472 1472" aria-hidden="true">
+const frame = (
+  <>
     <path d="M645 362h763a162 162 0 0 1 162 162v762" className="mark-deep" />
     <path d="M362 645v763a162 162 0 0 0 162 162h762" className="mark-ink" />
-    <g className="mark-green">
-      <rect x="650" y="690" width="280" height="560" rx="60" />
-      <rect x="1010" y="690" width="280" height="220" rx="60" />
-      <rect x="1010" y="990" width="280" height="260" rx="60" />
-    </g>
+  </>
+)
+/** The marks of the family's apps, as OpenTodo draws them. */
+const MARKS = {
+  opentodo: (
+    <>
+      <path d="M6 11.5 4.5 13v4.5a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V13L18 11.5" className="mark-ink" />
+      <path d="m8 8 4 4 7.5-7.5" className="mark-green" />
+    </>
+  ),
+  family: (
+    <>
+      {frame}
+      <path d="m641 948 194 194 415-415" className="mark-green" />
+    </>
+  ),
+  read: (
+    <>
+      {frame}
+      <path d="M680 760h570M680 966h570M680 1172h360" className="mark-green" />
+    </>
+  ),
+  wall: (
+    <>
+      {frame}
+      <g className="mark-tiles">
+        <rect x="650" y="690" width="280" height="560" rx="60" />
+        <rect x="1010" y="690" width="280" height="220" rx="60" />
+        <rect x="1010" y="990" width="280" height="260" rx="60" />
+      </g>
+    </>
+  ),
+}
+export type MarkedApp = keyof typeof MARKS
+/** Whether this version can draw an app. */
+export const hasMark = (app: string): app is MarkedApp => Object.hasOwn(MARKS, app)
+
+export const Mark = ({ app = 'wall' }: { app?: MarkedApp }) => (
+  <svg
+    className={`mark mark-${app}`}
+    viewBox={app === 'opentodo' ? '2 2 20 20' : '230 230 1472 1472'}
+    aria-hidden="true"
+  >
+    {MARKS[app]}
   </svg>
 )

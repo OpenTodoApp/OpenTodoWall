@@ -1,26 +1,47 @@
 import { useState } from 'react'
+import type { OtherApp } from './api'
 import type { Wall } from './data/model'
 import type { Store } from './data/store'
 import { t } from './i18n'
-import { Button, Icon, Mark } from './ui/ui'
+import { Button, hasMark, Icon, Mark, type MarkedApp } from './ui/ui'
+
+const NAMES: Record<MarkedApp, string> = {
+  opentodo: 'OpenTodo',
+  family: 'OpenTodo Family',
+  read: 'OpenTodo Read',
+  wall: 'OpenTodo Wall',
+}
+
+/** The apps this version can draw, each with its name, and its host when the same app is there twice. */
+function named(others: OtherApp[]) {
+  const known = others.flatMap(({ app, url }) => (hasMark(app) ? [{ app, url }] : []))
+  return known.map((a) => ({
+    ...a,
+    name: known.some((b) => b !== a && b.app === a.app) ? `${NAMES[a.app]} (${new URL(a.url).host})` : NAMES[a.app],
+  }))
+}
 
 export function Side({
   store,
   wall,
   phone,
   guest,
+  others,
   onWall,
   onFind,
   onAccount,
+  onAbout,
   onClose,
 }: {
   store: Store
   wall: string
   phone: boolean
   guest: boolean
+  others: OtherApp[]
   onWall: (id: string) => void
   onFind: () => void
   onAccount: () => void
+  onAbout: () => void
   onClose: () => void
 }) {
   const [trash, setTrash] = useState(false)
@@ -108,6 +129,19 @@ export function Side({
               <Icon name="person" />
               <span>{t.account}</span>
             </button>
+            <button type="button" className="row" onClick={onAbout}>
+              <Icon name="info" />
+              <span>{t.aboutWall}</span>
+            </button>
+            {others.length > 0 && (
+              <nav className="others" aria-label={t.yourApps}>
+                {named(others).map((a) => (
+                  <a key={a.url} href={a.url} referrerPolicy="no-referrer" aria-label={a.name} title={a.name}>
+                    <Mark app={a.app} />
+                  </a>
+                ))}
+              </nav>
+            )}
           </footer>
         )}
       </aside>

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { About } from './About'
 import { Account } from './Account'
 import { AddTo } from './AddTo'
-import { api, type Links } from './api'
+import { api, type Links, type OtherApp } from './api'
 import type { Session } from './App'
 import { Board } from './board/Board'
 import { rectOf } from './board/geometry'
@@ -61,11 +62,12 @@ export function Shell({
   const [wall, setWall] = useState('')
   const [page, setPage] = useState(phone)
   const [side, setSide] = useState(!phone && !guest)
-  const [open, setOpen] = useState<'find' | 'time' | 'export' | 'account' | 'present' | null>(null)
+  const [open, setOpen] = useState<'find' | 'time' | 'export' | 'account' | 'about' | 'present' | null>(null)
   const [state, setState] = useState(sync.state)
   const [dropping, setDropping] = useState(false)
   const [incoming, setIncoming] = useState<{ what: Incoming; first: string } | null>(null)
   const [links, setLinks] = useState<Links>({})
+  const [others, setOthers] = useState<OtherApp[]>([])
   const [beside, setBeside] = useState<'shelf' | 'comments' | null>(null)
   const [crowd, setCrowd] = useState<Crowd>([])
   const [followed, setFollowed] = useState('')
@@ -185,11 +187,19 @@ export function Shell({
     (now: Links) => {
       setLinks(now)
       void db.setAbout('links', now)
+      void api.apps().then(
+        ({ apps }) => {
+          setOthers(apps)
+          void db.setAbout('apps', apps)
+        },
+        () => {},
+      )
     },
     [db],
   )
   useEffect(() => {
     if (guest) return
+    void db.about<OtherApp[]>('apps').then((known) => known && setOthers((now) => (now.length ? now : known)))
     void db.about<Links>('links').then((known) => known && setLinks((now) => (Object.keys(now).length ? now : known)))
     const ask = () => document.visibilityState === 'visible' && void api.links().then(connected, () => {})
     ask()
@@ -502,7 +512,9 @@ export function Shell({
           guest={!!guest}
           onWall={(id) => void goTo(id)}
           onFind={() => setOpen('find')}
+          others={others}
           onAccount={() => setOpen('account')}
+          onAbout={() => setOpen('about')}
           onClose={() => setSide(false)}
         />
       )}
@@ -901,6 +913,7 @@ export function Shell({
               </button>
             ))
         )}
+        {open === 'about' && <About version={session.version} onClose={() => setOpen(null)} />}
         {open === 'account' && (
           <Account
             me={session.me}

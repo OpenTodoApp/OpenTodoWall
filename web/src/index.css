@@ -30,6 +30,8 @@
   --color-paper-blue: light-dark(oklch(0.915 0.035 252), oklch(0.34 0.06 254));
   --color-paper-green: light-dark(oklch(0.925 0.04 155), oklch(0.36 0.055 160));
   --color-paper-pink: light-dark(oklch(0.925 0.035 12), oklch(0.37 0.055 8));
+  --color-coffee: oklch(0.9 0.19 100);
+  --color-on-coffee: oklch(0.17 0.0447 282.6);
   --color-scrim: oklch(0.1288 0.0406 264.7 / 0.35);
   --shadow:
     0 1px 2px light-dark(oklch(0.21 0.03 265 / 0.08), oklch(0 0 0 / 0.3)),
@@ -133,6 +135,8 @@ p {
   width: 24px;
   height: 24px;
   fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 .mark-deep {
   stroke: var(--brand-deep);
@@ -143,7 +147,14 @@ p {
   stroke-width: 161;
 }
 .mark-green {
+  stroke: var(--brand-green);
+  stroke-width: 135;
+}
+.mark-tiles {
   fill: var(--brand-green);
+}
+.mark-opentodo path {
+  stroke-width: 2.2;
 }
 .logo {
   display: flex;
@@ -310,6 +321,64 @@ dialog.panel small {
 .side > footer {
   margin-top: auto;
   padding-top: 12px;
+}
+.others {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 6px 2px 0;
+}
+.others a {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 34px;
+  border-radius: 8px;
+}
+.others .mark {
+  width: 20px;
+  height: 20px;
+}
+.on-phone .others a {
+  width: 44px;
+  height: 44px;
+}
+.others a:hover {
+  background: var(--color-hover);
+}
+.about .logo small {
+  font-weight: 400;
+}
+.about a {
+  text-decoration: none;
+}
+.about ul {
+  margin-inline: -8px;
+}
+.about .row {
+  justify-content: space-between;
+}
+.about .row .icon {
+  color: var(--color-muted);
+}
+.about .row:hover {
+  background: var(--color-hover);
+}
+.about .support {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 8px;
+}
+.about .support .button {
+  justify-content: center;
+  min-height: 44px;
+  font-weight: 600;
+  border: 1px solid var(--color-line);
+}
+.about .support .coffee {
+  color: var(--color-on-coffee);
+  background: var(--color-coffee);
+  border-color: transparent;
 }
 .row {
   display: flex;

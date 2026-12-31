@@ -36,3 +36,21 @@ Tasks from OpenTodo, and articles and highlights from Read, SHALL be listed besi
 
 - **WHEN** the person drags a highlight onto the wall
 - **THEN** it becomes a note with its words and the title of its article
+
+### Requirement: The other apps are a press away
+
+The owner's other apps of the family SHALL be links at the side, as OpenTodo lists them; those connected here SHALL be there also when OpenTodo keeps no list. Without a connection, none SHALL show.
+
+#### Scenario: An address that is not one
+
+- **WHEN** the list has an address that is not http or https
+- **THEN** that app is not shown
+
+### Requirement: Wall is on OpenTodo's list
+
+A connected Wall that knows its own address SHALL put itself on the list OpenTodo keeps of the person's apps, say so again once a day and when the address changes, and leave it when it is disconnected.
+
+#### Scenario: OpenTodo does not answer
+
+- **WHEN** the person disconnects OpenTodo while it does not answer
+- **THEN** it is disconnected within seconds, and the person can take Wall off the list there

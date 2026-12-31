@@ -102,6 +102,7 @@ export interface Link {
   problem?: string
 }
 export type App = 'opentodo' | 'read'
+export type OtherApp = { app: string; url: string }
 export type Links = Partial<Record<App, Link>>
 export interface ShelfTask {
   id: string
@@ -157,6 +158,8 @@ export const api = {
   demo: () => json<{ me: Person }>(call('POST', '/demo')),
   signOut: () => call('POST', '/signout'),
   password: (old: string, next: string) => call('POST', '/password', { old, new: next }),
+  /** The owner's other apps, to go to. */
+  apps: () => json<{ apps: OtherApp[] }>(call('GET', '/apps')),
   links: () => json<Links>(call('GET', '/links')),
   link: (app: App, url: string, token: string, project = '') =>
     json<Link>(call('PUT', `/links/${app}`, { url, token, project })),
