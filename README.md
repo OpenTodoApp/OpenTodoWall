@@ -11,7 +11,7 @@ Free, open source, on your own server. Part of the <a href="https://github.com/O
 <p align="center">
   <a href="https://demo-wall.open-todo.app"><strong>Try the demo</strong></a> ·
   <a href="#run-it"><strong>Run it</strong></a> ·
-  <a href="#connect-it"><strong>Connect it</strong></a> ·
+  <a href="docs/README.md"><strong>Guides</strong></a> ·
   <a href="SECURITY.md"><strong>Security</strong></a> ·
   <a href="https://github.com/OpenTodoApp/OpenTodo"><strong>OpenTodo</strong></a>
 </p>
@@ -69,7 +69,7 @@ talk about a card beside it. A link opens that wall and the walls inside it, not
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/together-dark.webp"><img src="docs/images/together-light.webp" alt="Three people on the festival's wall: the pointers of Grace and Linus with their names, and beside the wall the comments on a palette and on a painting, with an answer"></picture>
 
 Then press <kbd>P</kbd> and the wall is a talk: all of it first, then one section after another. Whoever has the link can
-follow from afar.
+follow from afar. [More on sharing](docs/sharing.md)
 
 ## Next to the rest of your life
 
@@ -134,36 +134,21 @@ docker compose logs wall
 Open http://localhost:8083 and make your account with the code in the log. A server has one owner; everyone else
 comes in with a link.
 
-Give it a domain with https (a reverse proxy such as Caddy, or Coolify with [`coolify.yaml`](coolify.yaml)): browsers let
-an app open without a network, and be installed, only over https or on localhost.
+Nothing has to be set. Give it a domain with https (a reverse proxy such as Caddy, or
+Coolify with [`coolify.yaml`](coolify.yaml)): browsers let an app open without a network, and be installed, only over https or
+on localhost.
 
-| Variable | |
-| --- | --- |
-| `OTW_PUBLIC_URL` | The address people open, such as `https://wall.example.com` |
-| `OTW_SETUP_CODE` | Your own code for making the account, 12 characters or more; without it, one is in the log |
-| `OTW_BACKUPS` | How many daily copies of the database to keep, 7 without it |
-| `OTW_DEMO` | `true` for a public demo: each visitor gets walls of their own to try, deleted after a day |
-| `OTW_ALLOW_PRIVATE` | `true` when your OpenTodo or Read is on a private address, such as `http://192.168.1.5` |
-| `OTW_DATA_DIR`, `OTW_ADDR` | Where the data is (`/data`) and where the server listens (`:8080`) |
-
-None is required.
-
-**Backups.** Everything is in `/data`. The daily copies of the database are in `/data/backups`, and the pictures in
-`/data/pictures`: copy both elsewhere. To go back to one, stop the server, delete `wall.db-wal` and `wall.db-shm`, and
-put the copy in place of `wall.db`.
-
-**A forgotten password:** `docker compose exec wall /opentodowall reset-password`.
+**[Install it, step by step →](docs/install.md)** · **[settings, backups and updates →](docs/server.md)** · [all guides](docs/README.md)
 
 ## Connect it
 
-**OpenTodo and Read:** Account › Connect, with a token made in each of them. Tasks of an OpenTodo account with end-to-end
-encryption cannot be read by a server, so they cannot be shown. Your other OpenTodo apps are then icons at the side of Wall.
+**[OpenTodo and Read](docs/connect.md):** Account › Connect, with a token made in each of them. Your other OpenTodo apps are then
+icons at the side of Wall.
 
-**Claude and other agents:** Account › New token gives the command for Claude Code. Any other client: `https://<your
-wall>/mcp` (Streamable HTTP) with `Authorization: Bearer <token>`. The [skill](skills/opentodo-wall/SKILL.md) tells an
-agent how to use it well.
+**[Claude and other agents](docs/agents.md):** Account › New token gives the command for Claude Code. Any other client:
+`https://<your wall>/mcp` with `Authorization: Bearer <token>`.
 
-**Command line:** `go install ./cmd/otw`, then `otw login https://<your wall>`. `otw help` lists the rest.
+**[Command line](docs/agents.md#command-line):** `go install ./cmd/otw`, then `otw login https://<your wall>`.
 
 ```console
 $ otw add "House by the sea" -section Lamps "Brass, low, three of them"
@@ -177,9 +162,8 @@ nm5eKQjwVEPxKnza6JN04t  Brass, low, three of them
 EWW_Vi32aR07s1X1JEL29G  Paper lantern
 ```
 
-**Phone:** install the app from the browser, and Wall is in the share menu on Android.
-
-**Browser:** in `chrome://extensions`, turn on Developer mode, choose *Load unpacked* and pick [`extension/`](extension).
+**[Phone and browser](docs/sending.md):** install the app and Wall is in the share menu on Android. In Chrome, a small
+extension adds what you right-click.
 
 ## The OpenTodo ecosystem
 
