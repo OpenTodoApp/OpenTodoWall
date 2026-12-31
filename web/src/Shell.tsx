@@ -586,7 +586,7 @@ export function Shell({
           />
         )}
 
-        {here && !store.cardsOf(wall).length && !board?.past && mayEdit && (
+        {here && !dropping && !store.cardsOf(wall).length && !board?.past && mayEdit && (
           <div className="hint">
             <p>{page ? t.emptyPhone : t.empty}</p>
             <Templates onPick={begin} />
