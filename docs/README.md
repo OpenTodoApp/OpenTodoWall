@@ -10,6 +10,7 @@
 
 - [OpenTodo and Read](connect.md): your tasks and articles on a wall, and Wall beside your other apps.
 - [Phone and browser](sending.md): send pictures, links and words to a wall.
+- [Bring what you have](importing.md): boards from Milanote, canvases from Obsidian, pages of Markdown.
 - [Claude, other agents and the command line](agents.md)
 
 **Keep it running**

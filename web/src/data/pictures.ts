@@ -22,7 +22,7 @@ export class Pictures {
   /** Told when a bitmap asked for has arrived. */
   onLoad: () => void = () => {}
   private urls = new Map<string, { file: string; small: string }>()
-  private blobs = new Map<string, Blob>()
+  private blobs = new Map<string, { file: Blob; small: Blob }>()
   private bitmaps: Record<Level, Map<string, ImageBitmap>> = { tiny: new Map(), small: new Map() }
   private asked = new Set<string>()
   private queue: [string, Level][] = []
@@ -41,7 +41,7 @@ export class Pictures {
   private keep({ hash, file, small }: Waiting) {
     if (this.urls.has(hash)) return
     this.urls.set(hash, { file: URL.createObjectURL(file), small: URL.createObjectURL(small) })
-    this.blobs.set(hash, small)
+    this.blobs.set(hash, { file, small })
   }
 
   url(hash: string, small = false): string {
@@ -121,7 +121,7 @@ export class Pictures {
   /** A picture's file, the small one unless whole. */
   async blob(hash: string, whole = false): Promise<Blob> {
     const local = this.blobs.get(hash)
-    if (local && !whole) return local
+    if (local) return whole ? local.file : local.small
     const r = await fetch(this.url(hash, !whole))
     if (!r.ok) throw new Error(`picture ${r.status}`)
     return r.blob()

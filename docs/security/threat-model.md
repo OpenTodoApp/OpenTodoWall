@@ -63,7 +63,10 @@ What an attacker could try, what stops them, the test that shows it, and what is
 | A stolen token | It opens only the tools and `/mcp`: not the account, other tokens or the connected apps. It is kept hashed, shown once, and deleted in Account | `TestTokens` |
 | An agent told what to do by words on a wall | Guests who may edit or comment write on the wall too; what an agent removes is a step in the history and can be taken back. The skill says to treat what it reads as data | not testable here |
 | A website adding things to a wall | `/add` only shows what would be added; nothing happens before the person presses Add | `scripts/e2e/family.mjs` |
-| The browser extension reading pages | It asks for no site's permission and holds no token: it opens `/add` with the address or words that were pressed | `extension/manifest.json` |
+| A website sending a whole board in the address of `/add` | The same: Wall says how many cards and pictures there are and waits for Add. The words are read as text, at most 40 MB of them; pictures are fetched by the server through `internal/outbound`, as any other address the owner adds | `web/src/bring/bring.test.ts`, `scripts/e2e/bring.mjs` |
+| The board in an address staying in the browser's history or reaching a server | It is after the `#`, which browsers send to nobody, and the app takes it out of the address at once | `scripts/e2e/bring.mjs` |
+| A zip that unpacks to more than it says | Reading stops at 64 MB for a file and 5,000 files; it happens on the device of the person who dropped it | `web/src/bring/unzip.ts` |
+| The browser extension reading pages | It asks for no site's permission and holds no token: it opens `/add` with the address or words that were pressed. On a Milanote board it runs `read` (`extension/milanote.js`) in that page when pressed, and hands the board to the person's Wall only | `extension/manifest.json` |
 
 ## A stolen or shared device
 
