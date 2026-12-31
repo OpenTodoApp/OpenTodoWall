@@ -26,7 +26,7 @@ export function About({ version, onClose }: { version: string; onClose: () => vo
       <ul>
         {(
           [
-            [t.guide, `${repo}#readme`],
+            [t.guide, `${repo}/blob/main/docs/README.md`],
             [t.report, `${repo}/issues`],
             ['Discord', 'https://discord.gg/mmSsuCRduD'],
             [t.sourceCode, repo],

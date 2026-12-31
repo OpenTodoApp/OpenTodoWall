@@ -71,7 +71,7 @@ Signing out deletes the walls from that device, and asks first when something ha
 **Share → Picture (PNG)** saves the wall as one picture. **Share → JSON Canvas (.zip)** saves it with the walls inside it and
 all their pictures, as [JSON Canvas](https://jsoncanvas.org). Unpack it into an Obsidian vault and the walls open there.
 
-There is no import from Milanote yet.
+That file comes back in the same way: drop it on a wall. [Bring what you have](importing.md) has the rest, Milanote too.
 
 ## Every key
 

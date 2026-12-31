@@ -1,4 +1,6 @@
 import { api } from './api'
+import { boardIn } from './bring/milanote'
+import { isWeb, type Plan } from './bring/plan'
 import type { Card } from './data/model'
 
 /** What came from another app or from the browser, for the person to choose a wall for. */
@@ -8,10 +10,12 @@ export interface Incoming {
   picture?: string
   page?: string
   files: File[]
+  /** A whole board of another app. */
+  plan?: Plan
 }
 
 /** Reads /add?title=…&text=…&url=…&picture=… */
-export function incomingIn(address: URL): Omit<Incoming, 'files'> & { shared: boolean } {
+export function incomingIn(address: URL): Omit<Incoming, 'files' | 'plan'> & { shared: boolean } {
   const get = (name: string) => address.searchParams.get(name)?.trim() ?? ''
   const title = get('title').replace(/\s+/g, ' ').slice(0, 500)
   const picture = isWeb(get('picture')) ? get('picture') : undefined
@@ -29,10 +33,14 @@ export function incomingIn(address: URL): Omit<Incoming, 'files'> & { shared: bo
   return { cards, picture, page: url || undefined, shared: address.searchParams.has('shared') }
 }
 
-const isWeb = (address: string) => /^https?:\/\//.test(address) && URL.canParse(address)
-
 export async function takeIncoming(address: URL): Promise<Incoming | null> {
   if (address.pathname !== '/add') return null
+  if (address.hash) {
+    // A board is a long address, and says where its pictures are: out of the browser's history.
+    history.replaceState(null, '', '/add')
+    const plan = await boardIn(address.hash)
+    if (plan) return { cards: [], files: [], plan }
+  }
   const { shared, ...said } = incomingIn(address)
   const files: File[] = []
   if (shared && 'caches' in window) {

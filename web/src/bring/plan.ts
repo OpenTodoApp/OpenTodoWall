@@ -1,0 +1,174 @@
+import { heightOfCard, inside, rectOf } from '../board/geometry'
+import type { Added } from '../data/pictures'
+import type { Card } from '../data/model'
+import type { Store } from '../data/store'
+
+/** A card to be made. */
+export interface Piece extends Partial<Omit<Card, 'id' | 'wall'>> {
+  key: string
+  /** `picture` is a file of the plan or an address, `to` the key of a wall of the plan. */
+  picture?: string
+  /** The column it stands in, under the ones before it. */
+  column?: string
+}
+
+export interface PlannedWall {
+  title: string
+  pieces: Piece[]
+  lines: { a: string; b: string; text: string }[]
+}
+
+/** What another app's files say, before anything is written: walls with their cards, one of them the first. */
+export interface Plan {
+  first: string
+  walls: Map<string, PlannedWall>
+  /** Pictures that came along, by the name the pieces use; the others are at an address. */
+  files: Map<string, Blob>
+  /** How many things Wall has no place for. */
+  left: number
+}
+
+export const emptyPlan = (first: string): Plan => ({ first, walls: new Map(), files: new Map(), left: 0 })
+export const newPlanned = (title: string): PlannedWall => ({ title: title.slice(0, 500), pieces: [], lines: [] })
+
+export const isWeb = (address: unknown): address is string =>
+  typeof address === 'string' && /^https?:\/\//.test(address) && URL.canParse(address)
+
+export function countOf(plan: Plan) {
+  const pieces = [...plan.walls.values()].flatMap((w) => w.pieces)
+  return { walls: plan.walls.size, cards: pieces.length, pictures: picturesIn(plan).length }
+}
+
+/** The pictures the plan needs, each once. */
+export const picturesIn = (plan: Plan) => [
+  ...new Set([...plan.walls.values()].flatMap((w) => w.pieces.flatMap((p) => (p.picture ? [p.picture] : [])))),
+]
+
+const HEAD = 60
+const EDGE = 16
+const GAP = 12
+
+/** A plan on a store, as one step. With a place, the first wall gets a card there; without one it stands alone. A
+ * picture that could not be had leaves its address, so that nothing goes missing in silence. */
+export function put(store: Store, plan: Plan, had: Map<string, Added>, place?: { wall: string } & Partial<Card>) {
+  const ids = new Map<string, string>()
+  let door = ''
+  store.edit((d) => {
+    for (const [key, w] of plan.walls) ids.set(key, d.add('wall', { title: w.title }))
+    if (place) door = d.add('card', { w: 380, h: 270, ...place, type: 'wall', to: ids.get(plan.first)! })
+    const doors = new Set([plan.first])
+    for (const [key, w] of plan.walls) {
+      const wall = ids.get(key)!
+      const cards = laidOut(w.pieces.map((p) => cardOf(p, had, ids, doors, plan)))
+      const made = new Map<string, string>()
+      cards.forEach(({ card: { id: _, ...c }, key }, i) => made.set(key, d.add('card', { ...c, wall, z: i })))
+      for (const l of w.lines) {
+        const [a, b] = [made.get(l.a), made.get(l.b)]
+        if (a && b && a !== b) d.add('line', { wall, a, b, text: l.text })
+      }
+    }
+  })
+  return { wall: ids.get(plan.first)!, door }
+}
+
+interface Made {
+  key: string
+  column?: string
+  /** How tall it was where it came from; 0 when that is not known. */
+  was: number
+  card: Card
+}
+
+const BLANK = { id: '', wall: '', x: 0, y: 0, w: 280, h: 0, z: 0, text: '', colors: [], size: '', url: '' }
+
+function cardOf(p: Piece, had: Map<string, Added>, ids: Map<string, string>, doors: Set<string>, plan: Plan): Made {
+  const { key, column, picture, to, ...said } = p
+  const made = { key, column, was: p.h ?? 0 }
+  const c = { ...BLANK, type: 'note', ...said } as Card
+  if (p.type === 'image') {
+    const file = had.get(picture ?? '')
+    if (file) {
+      Object.assign(c, { picture: file.picture, colors: file.colors })
+      c.h ||= Math.max(20, Math.round((c.w * file.h) / file.w))
+    } else {
+      const address = isWeb(picture) ? picture : c.url
+      Object.assign(c, address ? { type: 'link', url: address } : { type: 'note', url: '' }, { h: 0 })
+      c.text ||= isWeb(address) ? new URL(address).hostname : (picture?.split('/').at(-1) ?? '')
+    }
+  }
+  if (p.type === 'wall') {
+    const wall = ids.get(to ?? '')
+    // A wall is in one place: what points to it from a second one is a note with its name.
+    if (wall && !doors.has(to!)) {
+      doors.add(to!)
+      c.to = wall
+    } else Object.assign(c, { type: 'note', h: 0, text: `→ ${c.text || plan.walls.get(to ?? '')?.title || ''}` })
+    if (c.to) c.text = ''
+  }
+  if (c.type === 'note' || c.type === 'link' || c.type === 'task') c.h = 0
+  return { ...made, card: c }
+}
+
+/** Gives every card its place: columns one card under the other, and what a card that is taller here would now cover
+ * moves down. What lay over something before still does. */
+export function laidOut(all: Made[]): Made[] {
+  const at = new Map(all.map((m) => [m.key, m]))
+  const columns = new Map<string, Made[]>()
+  for (const m of all) {
+    const of = m.column && at.get(m.column)
+    if (!of) continue
+    columns.set(m.column!, [...(columns.get(m.column!) ?? []), m])
+    const wide = m.card.w
+    m.card.w = of.card.w - 2 * EDGE
+    if (m.card.type === 'image' && m.card.h) m.card.h = Math.round((m.card.h * m.card.w) / wide)
+  }
+  const stand = (key: string) => {
+    const zone = at.get(key)!.card
+    let y = zone.y + HEAD
+    for (const { card } of columns.get(key)!) {
+      Object.assign(card, { x: zone.x + EDGE, y })
+      y += heightOfCard({ ...card }) + GAP
+    }
+    zone.h = Math.max(120, Math.round(y - GAP + EDGE - zone.y))
+  }
+  for (const key of columns.keys()) stand(key)
+
+  // The groups that are only drawn around cards keep them.
+  const cards = all.map((m) => m.card)
+  const groups = all
+    .filter((m) => m.card.type === 'zone' && !columns.has(m.key))
+    .map((m) => ({ zone: m.card, holds: inside(m.card, cards) }))
+
+  const units = all
+    .filter((m) => !(m.column && at.has(m.column)) && !groups.some((g) => g.zone === m.card))
+    .map((m) => ({ m, x: m.card.x, y0: m.card.y, w: m.card.w, h: heightOfCard({ ...m.card }) }))
+    .sort((a, b) => a.y0 - b.y0)
+  units.forEach((u, i) => {
+    for (const p of units.slice(0, i)) {
+      const below = u.y0 > p.y0 + 20 && (!p.m.was || u.y0 >= p.y0 + p.m.was - 2)
+      const beside = u.x >= p.x + p.w || p.x >= u.x + u.w
+      const end = p.m.card.y + p.h
+      if (below && !beside && p.h > p.m.was && u.m.card.y < end + GAP) u.m.card.y = Math.round(end + GAP)
+    }
+    if (columns.has(u.m.key)) stand(u.m.key)
+  })
+  for (const { zone, holds } of groups)
+    for (const c of holds) {
+      const r = rectOf({ ...c })
+      zone.h = Math.max(zone.h, Math.round(r.y + r.h + EDGE - zone.y))
+      zone.w = Math.max(zone.w, Math.round(r.x + r.w + EDGE - zone.x))
+    }
+  // Zones first, under the rest.
+  return [...all].sort((a, b) => Number(b.card.type === 'zone') - Number(a.card.type === 'zone'))
+}
+
+/** The paper closest to a colour; none for white, grey and black. */
+export function paperOf(hex: string): string {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255) as [number, number, number]
+  const [max, min] = [Math.max(r, g, b), Math.min(r, g, b)]
+  if (!(max - min > 0.08)) return ''
+  const h =
+    60 *
+    (max === r ? ((g - b) / (max - min) + 6) % 6 : max === g ? (b - r) / (max - min) + 2 : (r - g) / (max - min) + 4)
+  return h >= 18 && h < 70 ? 'yellow' : h >= 70 && h < 165 ? 'green' : h >= 165 && h < 262 ? 'blue' : 'pink'
+}

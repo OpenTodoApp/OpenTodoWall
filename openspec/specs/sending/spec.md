@@ -25,7 +25,7 @@ The installed app SHALL be in the phone's share menu, where the browser allows i
 
 ### Requirement: From the browser
 
-The browser extension SHALL open `/add` with the picture, link, words or page that was pressed. It SHALL hold no token and ask no permission for a site.
+The browser extension SHALL open `/add` with the picture, link, words or page that was pressed. It SHALL hold no token and ask no permission for a site. A Milanote board is taken whole (`importing`).
 
 #### Scenario: A picture
 

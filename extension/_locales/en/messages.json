@@ -4,5 +4,8 @@
   "address": { "message": "Address of your Wall" },
   "save": { "message": "Save" },
   "saved": { "message": "Saved. Right-click a picture, a link or some words to add them." },
-  "noAddress": { "message": "This is not an address." }
+  "noAddress": { "message": "This is not an address." },
+  "reading": { "message": "Reading the board…" },
+  "notRead": { "message": "Milanote did not let this board be read. Open it again and press once more." },
+  "tooLarge": { "message": "This board is too large to take at once. Open one of the boards in it and take that." }
 }

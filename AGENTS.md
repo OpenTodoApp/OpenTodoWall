@@ -27,6 +27,9 @@ screen instead.
   `/api/v1/tools/{name}`. Only routes with `.withToken()` take a token.
 - **Sending in** ends at `/add` (`web/src/AddTo.tsx`), from the phone's share menu (`sw.js`) and `extension/`; nothing is
   added before the person presses Add.
+- **Bringing things over** (`web/src/bring/`): files (`files.ts`) and Milanote's boards (`milanote.ts`, read by
+  `extension/milanote.js` and handed over after the `#` of `/add`) become a `Plan`, and `put` writes a plan in one step.
+  Another app is another function that returns a `Plan`.
 - **Guests** (`internal/server/guests.go`) come with a link to one wall, under `/api/v1/g/{link}/`, with a policy of their
   own, `guests(role)`. What a link reaches is worked out for each request; what goes out of sight is forgotten by the
   guest's device (`things`, `keepOnly`). In the app they get the same screens with another `API` (`web/src/api.ts`).

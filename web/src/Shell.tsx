@@ -9,6 +9,9 @@ import { rectOf } from './board/geometry'
 import { tasksIn } from './board/text'
 import { coloursOf } from './board/paint'
 import type { Card } from './data/model'
+import { isBoard, OPENS, planOf } from './bring/files'
+import { had } from './bring/pictures'
+import { countOf, put, type Plan } from './bring/plan'
 import { ACCEPT } from './data/pictures'
 import { asCanvas, asPicture, fileName, save } from './export'
 import { colourNamed, DOTS, find, type Found } from './find'
@@ -72,10 +75,10 @@ export function Shell({
   const [crowd, setCrowd] = useState<Crowd>([])
   const [followed, setFollowed] = useState('')
   const presence = useRef<Presence>(null)
-  const [toast, setToast] = useState<{ text: string; undo?: boolean } | null>(null)
+  const [toast, setToast] = useState<{ text: string; undo?: boolean; stays?: boolean } | null>(null)
 
   useEffect(() => {
-    if (!toast) return
+    if (!toast || toast.stays) return
     const timer = setTimeout(() => setToast(null), 4000)
     return () => clearTimeout(timer)
   }, [toast])
@@ -86,6 +89,7 @@ export function Shell({
     const address = new URL(location.href)
     void Promise.all([takeIncoming(address), db.about<string>('addTo')]).then(
       ([what, first]) => what && setIncoming({ what, first: first ?? '' }),
+      () => setToast({ text: t.notOpened('Milanote') }),
     )
   }, [db, guest])
 
@@ -278,8 +282,38 @@ export function Shell({
   }
 
   // Adding
+
+  /** Walls from elsewhere, on this wall or, without one, on their own; the board goes to what was added. */
+  const bring = useCallback(
+    async (plan: Plan, onto: string, at?: { x: number; y: number }) => {
+      if (!board) return
+      const most = session.demo ? DEMO_PICTURE : Infinity
+      const { found, missing } = await had(plan, pictures, most, (n, of) =>
+        setToast({ text: t.bringing(n, of), stays: true }),
+      )
+      if (onto && board.wall !== onto) board.open(onto)
+      const { x, y } = at ? { x: at.x - 190, y: at.y - 135 } : board.freeSpot({ w: 380, h: 270 })
+      const top = store.cardsOf(onto).reduce((z, c) => Math.max(z, c.z), 0)
+      const spot = { wall: onto, x: Math.round(x), y: Math.round(y), z: top + 1 }
+      const { wall: made, door } = put(store, plan, found, onto ? spot : undefined)
+      if (door) {
+        await board.visit(onto, door)
+        board.select([door])
+      } else board.open(made)
+      const { title } = plan.walls.get(plan.first)!
+      setToast({ text: t.brought(title, countOf(plan).cards, missing, plan.left), undo: true })
+    },
+    [board, store, pictures, session.demo],
+  )
   const addFiles = useCallback(
     async (list: File[], at?: { x: number; y: number }, from = '') => {
+      if (board && mayEdit && !guest && list.some(isBoard)) {
+        try {
+          return await bring(await planOf(list), board.wall, at)
+        } catch {
+          return setToast({ text: t.notOpened(list.find(isBoard)!.name) })
+        }
+      }
       const images = list.filter((f) => f.type.startsWith('image/'))
       if (!images.length || !board || !mayEdit) return
       setToast({ text: t.adding(images.length) })
@@ -309,7 +343,7 @@ export function Shell({
       setToast(failed ? { text: failed } : null)
       if (cards.length) board.add(cards, at)
     },
-    [board, pictures, mayEdit, session.demo],
+    [board, pictures, mayEdit, guest, bring, session.demo],
   )
   const addText = useCallback(
     (text: string, at?: { x: number; y: number }) => {
@@ -383,8 +417,9 @@ export function Shell({
       ? { x: rects[0]!.x + 200, y: Math.max(...rects.map((r) => r.y + r.h)) + 260 }
       : undefined
   }
-  const takeIn = async ({ cards, picture, page: from, files }: Incoming, to: string) => {
+  const takeIn = async ({ cards, picture, page: from, files, plan }: Incoming, to: string) => {
     setIncoming(null)
+    if (plan) return bring(plan, to)
     void db.setAbout('addTo', to)
     board?.open(to)
     if (cards.length) board?.add(cards, end(to))
@@ -940,7 +975,7 @@ export function Shell({
         <input
           ref={files}
           type="file"
-          accept={ACCEPT}
+          accept={guest ? ACCEPT : `${ACCEPT},${OPENS}`}
           multiple
           hidden
           onChange={(e) => {

@@ -4,5 +4,8 @@
   "address": { "message": "Indirizzo del tuo Wall" },
   "save": { "message": "Salva" },
   "saved": { "message": "Salvato. Clic destro su un’immagine, un link o delle parole per aggiungerli." },
-  "noAddress": { "message": "Non è un indirizzo." }
+  "noAddress": { "message": "Non è un indirizzo." },
+  "reading": { "message": "Leggo la board…" },
+  "notRead": { "message": "Milanote non ha fatto leggere questa board. Riaprila e premi di nuovo." },
+  "tooLarge": { "message": "Questa board è troppo grande per una volta sola. Apri una delle board che contiene e porta quella." }
 }

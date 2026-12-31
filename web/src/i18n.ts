@@ -6,6 +6,8 @@ const dayIn = (locale: string, due: string) => {
     : day.toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
 }
 
+const some = (n: number, one: string, more: string) => `${n} ${n === 1 ? one : more}`
+
 /** Every word the app shows. English is the reference; another language has every key. */
 const en = {
   lead: 'Everything that belongs together, on one wall.',
@@ -133,6 +135,19 @@ const en = {
   unsent: 'Some changes have not reached the server yet. Signing out deletes them from this device.',
   signOutAnyway: 'Delete them and sign out',
   drop: 'Drop to add',
+  counted: ({ walls, cards, pictures }: { walls: number; cards: number; pictures: number }) =>
+    [some(cards, 'card', 'cards'), some(pictures, 'picture', 'pictures'), walls > 1 && some(walls, 'wall', 'walls')]
+      .filter(Boolean)
+      .join(', '),
+  bringing: (n: number, of: number) => `Picture ${n} of ${of}…`,
+  brought: (title: string, cards: number, missing: number, left: number) =>
+    [
+      `${title}: ${some(cards, 'card', 'cards')} added.`,
+      missing && `${some(missing, 'picture', 'pictures')} could not be fetched and stayed a link.`,
+      left && `${some(left, 'thing', 'things')} had no place here.`,
+    ]
+      .filter(Boolean)
+      .join(' '),
   task: 'Task',
   makeTasks: 'Make tasks',
   shelf: 'Tasks and articles',
@@ -317,6 +332,20 @@ const it: Words = {
   unsent: 'Alcune modifiche non sono ancora arrivate al server. Se esci, vengono eliminate da questo dispositivo.',
   signOutAnyway: 'Eliminale ed esci',
   drop: 'Lascia per aggiungere',
+  counted: ({ walls, cards, pictures }) =>
+    [some(cards, 'card', 'card'), some(pictures, 'immagine', 'immagini'), walls > 1 && some(walls, 'muro', 'muri')]
+      .filter(Boolean)
+      .join(', '),
+  bringing: (n, of) => `Immagine ${n} di ${of}…`,
+  brought: (title, cards, missing, left) =>
+    [
+      `${title}: ${some(cards, 'card aggiunta', 'card aggiunte')}.`,
+      missing &&
+        `${some(missing, 'immagine non si è potuta prendere', 'immagini non si sono potute prendere')}: resta il link.`,
+      left && `Non portate, perché qui non hanno un posto: ${left}.`,
+    ]
+      .filter(Boolean)
+      .join(' '),
   task: 'Task',
   makeTasks: 'Crea task',
   shelf: 'Task e articoli',

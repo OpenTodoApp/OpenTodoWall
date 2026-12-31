@@ -21,6 +21,8 @@ It is in the repository, in [`extension/`](../extension), and in no store yet. I
 Then right-click a picture, a link, some selected words or the page, and choose **Add to Wall**. The button of the extension, or
 <kbd>Alt</kbd> <kbd>Shift</kbd> <kbd>W</kbd>, adds the page you are on. A picture remembers the page it came from.
 
+On a Milanote board the button takes [the whole board](importing.md#milanote).
+
 The extension asks for access to no site and holds no token: it only opens your Wall with what you pressed.
 
 ## From anything else

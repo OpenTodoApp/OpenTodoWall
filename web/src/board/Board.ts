@@ -832,7 +832,7 @@ export class Board {
   }
 
   /** The place nearest to the middle of the window where a box lies on no other card. */
-  private freeSpot({ w, h }: Rect): Point {
+  freeSpot({ w, h }: { w: number; h: number }): Point {
     const { centre } = this
     const taken = this.cards.filter((c) => c.type !== 'zone').map(rectOf)
     // In a section or out of it, never across its edge or on its name.
@@ -896,7 +896,7 @@ export class Board {
   addWall(title: string) {
     let id = ''
     const { top } = this
-    const p = this.freeSpot({ x: 0, y: 0, w: 380, h: 270 })
+    const p = this.freeSpot({ w: 380, h: 270 })
     this.store.edit((d) => {
       const wall = d.add('wall', { title })
       id = d.add('card', {
@@ -984,7 +984,7 @@ export class Board {
     const size = { w: c.w, h: heights.reduce((a, b) => a + b, -10) }
     let p: Point = { x: c.x, y: rest ? c.y + rectOf(left).h + 10 : c.y }
     if (this.cards.some((o) => o.id !== c.id && o.type !== 'zone' && meets(rectOf(o), { ...p, ...size })))
-      p = this.freeSpot({ x: 0, y: 0, ...size })
+      p = this.freeSpot(size)
     const ids: string[] = []
     this.store.edit((d) => {
       d.card(c.id, rest ? { text: rest } : { gone: true })
