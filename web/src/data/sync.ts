@@ -1,4 +1,5 @@
-import { Refusal, type API } from '../api'
+import { Refusal, type API, type Onlooker } from '../api'
+import { newID } from './clock'
 import type { Store } from './store'
 
 export type SyncState = 'saved' | 'saving' | 'offline' | 'signed out'
@@ -13,6 +14,11 @@ export class Sync {
   onState: () => void = () => {}
   /** Told that a picture reached the server. */
   onPicture: (hash: string) => void = () => {}
+  /** Told who else is here, and when the server listens to where this window is. */
+  onPeople: (people: Onlooker[]) => void = () => {}
+  onHeard: () => void = () => {}
+  /** This window, among those of everyone who is here. */
+  readonly window = newID()
   private seq = 0
   private running: Promise<void> | null = null
   private again = false
@@ -23,7 +29,8 @@ export class Sync {
 
   constructor(
     private readonly store: Store,
-    private readonly api: API,
+    readonly api: API,
+    private readonly name = '',
   ) {}
 
   async start() {
@@ -50,17 +57,20 @@ export class Sync {
 
   private listen() {
     if (typeof EventSource === 'undefined') return
-    this.news = new EventSource('/api/v1/news')
+    this.news = new EventSource(`${this.api.base}/news?${new URLSearchParams({ me: this.window, name: this.name })}`)
     this.news.onmessage = () => void this.run()
+    this.news.addEventListener('people', (e) => this.onPeople(JSON.parse(e.data as string) as Onlooker[]))
     // The browser reconnects by itself; what happened meanwhile is asked for then. An answer that is not the news
     // (signed out, a proxy's page) closes it for good, so it is opened again later.
     let closed = false
     this.news.onopen = () => {
       if (closed) void this.run()
       closed = false
+      this.onHeard()
     }
     this.news.onerror = () => {
       closed = true
+      this.onPeople([])
       if (this.news?.readyState === EventSource.CLOSED && !this.stopped && this.state !== 'signed out')
         setTimeout(() => !this.stopped && this.listen(), 30_000)
     }
@@ -92,7 +102,7 @@ export class Sync {
       this.set('saved')
     } catch (e) {
       if (this.stopped) return
-      if (e instanceof Refusal && e.code === 'signed_out') return this.set('signed out')
+      if (e instanceof Refusal && ['signed_out', 'no_link'].includes(e.code)) return this.set('signed out')
       this.set('offline')
       this.retry = setTimeout(() => void this.run(), this.wait)
       this.wait = Math.min(this.wait * 2, 60_000)
@@ -136,12 +146,13 @@ export class Sync {
   private async pull() {
     for (let more = true; more;) {
       const page = await this.api.changes(this.seq)
-      const last = page.changes.at(-1)?.seq
+      const last = page.seq ?? page.changes.at(-1)?.seq
       if (last !== undefined) {
         await this.store.db.keep(page.changes, false, last)
         this.seq = last
         this.store.take(page.changes)
       }
+      if (page.things) await this.store.keepOnly(page.things)
       more = page.more
     }
   }
@@ -156,4 +167,5 @@ export class Sync {
 }
 
 const refused = (e: unknown) =>
-  e instanceof Refusal && ['unclear', 'too_large', 'picture', 'hash', 'not_found'].includes(e.code)
+  e instanceof Refusal &&
+  ['unclear', 'too_large', 'picture', 'hash', 'not_found', 'not_yours', 'role', 'full'].includes(e.code)

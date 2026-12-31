@@ -8,6 +8,7 @@ export function Side({
   store,
   wall,
   phone,
+  guest,
   onWall,
   onFind,
   onAccount,
@@ -16,6 +17,7 @@ export function Side({
   store: Store
   wall: string
   phone: boolean
+  guest: boolean
   onWall: (id: string) => void
   onFind: () => void
   onAccount: () => void
@@ -72,40 +74,42 @@ export function Side({
         </button>
         <header>
           <h2>{t.walls}</h2>
-          <Button icon="plus" label={t.newWall} onClick={add} />
+          {!guest && <Button icon="plus" label={t.newWall} onClick={add} />}
         </header>
         <ul className="walls">{store.tops().map((w) => row(w, 0))}</ul>
-        <footer>
-          {trash && (
-            <ul>
-              {deleted.map((w) => (
-                <li key={w.id} className="row">
-                  <span>{w.title}</span>
-                  <Button onClick={() => (store.edit((d) => d.wall(w.id, { gone: false })), onWall(w.id))}>
-                    {t.restore}
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          )}
-          {deleted.length > 0 && (
-            <button type="button" className="row" aria-expanded={trash} onClick={() => setTrash(!trash)}>
-              <Icon name="trash" />
-              <span>{t.deleted}</span>
-              <small>{deleted.length}</small>
+        {!guest && (
+          <footer>
+            {trash && (
+              <ul>
+                {deleted.map((w) => (
+                  <li key={w.id} className="row">
+                    <span>{w.title}</span>
+                    <Button onClick={() => (store.edit((d) => d.wall(w.id, { gone: false })), onWall(w.id))}>
+                      {t.restore}
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {deleted.length > 0 && (
+              <button type="button" className="row" aria-expanded={trash} onClick={() => setTrash(!trash)}>
+                <Icon name="trash" />
+                <span>{t.deleted}</span>
+                <small>{deleted.length}</small>
+              </button>
+            )}
+            {!store.door(wall) && store.tops().length > 1 && (
+              <button type="button" className="row" onClick={() => store.edit((d) => d.wall(wall, { gone: true }))}>
+                <Icon name="close" />
+                <span>{t.deleteWall}</span>
+              </button>
+            )}
+            <button type="button" className="row" onClick={onAccount}>
+              <Icon name="person" />
+              <span>{t.account}</span>
             </button>
-          )}
-          {!store.door(wall) && store.tops().length > 1 && (
-            <button type="button" className="row" onClick={() => store.edit((d) => d.wall(wall, { gone: true }))}>
-              <Icon name="close" />
-              <span>{t.deleteWall}</span>
-            </button>
-          )}
-          <button type="button" className="row" onClick={onAccount}>
-            <Icon name="person" />
-            <span>{t.account}</span>
-          </button>
-        </footer>
+          </footer>
+        )}
       </aside>
     </>
   )

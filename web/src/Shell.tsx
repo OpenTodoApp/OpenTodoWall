@@ -13,6 +13,10 @@ import { asCanvas, asPicture, fileName, save } from './export'
 import { colourNamed, DOTS, find, type Found } from './find'
 import { t } from './i18n'
 import { fetched, takeIncoming, type Incoming } from './incoming'
+import { Comments } from './Comments'
+import { crowdOf, initials, Presence, type Crowd } from './people'
+import { Present } from './Present'
+import { Share } from './Share'
 import { Page } from './Page'
 import { Shelf, SHELF } from './Shelf'
 import { Side } from './Side'
@@ -32,7 +36,8 @@ const usePhone = () =>
     () => matchMedia(PHONE).matches,
   )
 
-const wallInAddress = () => /^\/w\/([\w-]+)$/.exec(location.pathname)?.[1]
+/** /w/<wall>, or /g/<link>/<wall>#<secret> for a guest. */
+const wallInAddress = () => /^\/(?:w|g\/[\w-]+)\/([\w-]+)$/.exec(location.pathname)?.[1]
 
 export function Shell({
   session,
@@ -43,7 +48,9 @@ export function Shell({
   onOut: () => Promise<void>
   onSignIn: () => void
 }) {
-  const { store, pictures, sync, db } = session
+  const { store, pictures, sync, db, guest } = session
+  const mayEdit = !guest || guest.role === 'edit'
+  const mayTalk = !guest || guest.role !== 'view'
   useSyncExternalStore(store.subscribe, store.getVersion)
   const phone = usePhone()
   const stage = useRef<HTMLDivElement>(null)
@@ -53,13 +60,16 @@ export function Shell({
   const [, setTick] = useState(0)
   const [wall, setWall] = useState('')
   const [page, setPage] = useState(phone)
-  const [side, setSide] = useState(!phone)
-  const [open, setOpen] = useState<'find' | 'time' | 'export' | 'account' | null>(null)
+  const [side, setSide] = useState(!phone && !guest)
+  const [open, setOpen] = useState<'find' | 'time' | 'export' | 'account' | 'present' | null>(null)
   const [state, setState] = useState(sync.state)
   const [dropping, setDropping] = useState(false)
   const [incoming, setIncoming] = useState<{ what: Incoming; first: string } | null>(null)
   const [links, setLinks] = useState<Links>({})
-  const [shelf, setShelf] = useState(false)
+  const [beside, setBeside] = useState<'shelf' | 'comments' | null>(null)
+  const [crowd, setCrowd] = useState<Crowd>([])
+  const [followed, setFollowed] = useState('')
+  const presence = useRef<Presence>(null)
   const [toast, setToast] = useState<{ text: string; undo?: boolean } | null>(null)
 
   useEffect(() => {
@@ -70,30 +80,85 @@ export function Shell({
 
   // What another app sent here; read before a wall takes over the address
   useEffect(() => {
+    if (guest) return
     const address = new URL(location.href)
     void Promise.all([takeIncoming(address), db.about<string>('addTo')]).then(
       ([what, first]) => what && setIncoming({ what, first: first ?? '' }),
     )
-  }, [db])
+  }, [db, guest])
 
   // The board, for as long as the shell is there
   useEffect(() => {
     const b = new Board(stage.current!, store, pictures)
+    b.readonly = !mayEdit
     b.onChange = () => setTick((n) => n + 1)
     b.onWall = (id) => {
       setWall(id)
-      if (wallInAddress() !== id) history.pushState(null, '', `/w/${id}`)
+      if (wallInAddress() !== id)
+        history.pushState(null, '', guest ? `/g/${guest.id}/${id}${location.hash}` : `/w/${id}`)
     }
     setBoard(b)
     // For scripts/e2e, which looks at what is on the wall.
     if ('wallTest' in window) Object.assign(window, { board: b, store })
     return () => b.destroy()
-  }, [store, pictures])
+  }, [store, pictures, guest, mayEdit])
   useEffect(() => {
     if (board) board.bar = bar.current
   })
 
   useEffect(() => board?.sleep(page), [board, page])
+
+  // Who else is here
+  useEffect(() => {
+    if (!board) return
+    const p = new Presence(sync.api, sync.window, board, stage.current!)
+    presence.current = p
+    sync.onPeople = (people) => {
+      p.company = people.length > 0
+      setCrowd(crowdOf(people))
+      p.tell()
+    }
+    sync.onHeard = () => p.again()
+    return () => p.stop()
+  }, [board, sync])
+  useEffect(() => presence.current?.tell(), [wall])
+  useEffect(() => board?.setPeople(crowd.filter((p) => p.wall === wall)), [board, crowd, wall])
+  const leader = crowd.find((p) => p.id === followed)
+  useEffect(() => {
+    if (presence.current) presence.current.following = !!leader
+    if (!board || !leader) return
+    if (leader.wall !== board.wall && store.isOpen(leader.wall)) board.open(leader.wall)
+    if (leader.view && leader.wall === board.wall) {
+      const [x, y, w, h] = leader.view
+      board.follow({ x, y, w, h })
+    }
+  }, [board, store, leader])
+  // Moving the wall oneself is to stop following.
+  useEffect(() => {
+    const el = stage.current!
+    const stop = () => setFollowed('')
+    el.addEventListener('pointerdown', stop)
+    el.addEventListener('wheel', stop, { passive: true })
+    return () => {
+      el.removeEventListener('pointerdown', stop)
+      el.removeEventListener('wheel', stop)
+    }
+  }, [])
+  const presenting = open === 'present'
+  useEffect(() => {
+    if (!presence.current) return
+    presence.current.presenting = presenting
+    presence.current.tell()
+  }, [presenting])
+
+  // What was said
+  const said = store.commentsOf(wall)
+  useEffect(() => {
+    const waiting = new Map<string, number>()
+    for (const c of said) if (!c.done) waiting.set(c.card, (waiting.get(c.card) ?? 0) + 1)
+    board?.setSaid(waiting)
+  }, [board, said])
+  const waits = new Set(said.filter((c) => !c.done).map((c) => c.card)).size
 
   // What the server has
   const [met, setMet] = useState(false)
@@ -102,6 +167,10 @@ export function Shell({
     void sync.start().then(() => setMet(true))
     return () => sync.stop()
   }, [sync])
+  // A link that ended leaves a guest nothing to sign in to.
+  useEffect(() => {
+    if (state === 'signed out' && guest) onSignIn()
+  }, [state, guest, onSignIn])
   useEffect(() => {
     if (state !== 'saved') return
     const timer = setTimeout(() => {
@@ -120,12 +189,13 @@ export function Shell({
     [db],
   )
   useEffect(() => {
+    if (guest) return
     void db.about<Links>('links').then((known) => known && setLinks((now) => (Object.keys(now).length ? now : known)))
     const ask = () => document.visibilityState === 'visible' && void api.links().then(connected, () => {})
     ask()
     document.addEventListener('visibilitychange', ask)
     return () => document.removeEventListener('visibilitychange', ask)
-  }, [db, connected])
+  }, [db, connected, guest])
 
   // There is always a wall to look at. A new account gets its first one, once the server has said that there is none.
   const tops = store.tops()
@@ -133,10 +203,15 @@ export function Shell({
   const here = wall !== '' && store.isOpen(wall)
   useEffect(() => {
     if (!board || here) return
-    const id = asked.current && store.isOpen(asked.current) ? asked.current : tops[0]?.id
+    const id =
+      asked.current && store.isOpen(asked.current)
+        ? asked.current
+        : guest && store.isOpen(guest.wall)
+          ? guest.wall
+          : tops[0]?.id
     if (id) return board.open(id)
-    if (met && sync.state === 'saved') store.edit((d) => d.add('wall', { title: t.firstWall }))
-  }, [board, here, tops, store, sync, met])
+    if (met && !guest && sync.state === 'saved') store.edit((d) => d.add('wall', { title: t.firstWall }))
+  }, [board, here, tops, store, sync, met, guest])
   useEffect(() => {
     const back = () => {
       const id = wallInAddress()
@@ -196,7 +271,7 @@ export function Shell({
   const addFiles = useCallback(
     async (list: File[], at?: { x: number; y: number }, from = '') => {
       const images = list.filter((f) => f.type.startsWith('image/'))
-      if (!images.length || !board) return
+      if (!images.length || !board || !mayEdit) return
       setToast({ text: t.adding(images.length) })
       const cards: Partial<Card>[] = []
       let failed = ''
@@ -224,12 +299,12 @@ export function Shell({
       setToast(failed ? { text: failed } : null)
       if (cards.length) board.add(cards, at)
     },
-    [board, pictures, session.demo],
+    [board, pictures, mayEdit, session.demo],
   )
   const addText = useCallback(
     (text: string, at?: { x: number; y: number }) => {
       text = text.replaceAll('\r\n', '\n').trim().slice(0, 100_000)
-      if (!text || !board) return
+      if (!text || !board || !mayEdit) return
       const alone = /^https?:\/\/\S+$/.test(text)
       if (alone) {
         const u = new URL(text)
@@ -239,7 +314,7 @@ export function Shell({
         board.add([{ type: 'link', url: text, text: last || u.hostname.replace(/^www\./, ''), w: 300 }], at)
       } else board.add([{ type: 'note', text, w: 280 }], at)
     },
-    [board],
+    [board, mayEdit],
   )
   useEffect(() => {
     if (!board) return
@@ -322,9 +397,15 @@ export function Shell({
     }
   }
 
+  const travel = (on: boolean) => {
+    if (searching) closeFind()
+    asBoard()
+    setOpen(on ? 'time' : null)
+  }
+
   // Keys
   useEffect(() => {
-    if (!board) return
+    if (!board || presenting) return
     const down = (e: KeyboardEvent) => {
       if ((e.target as Element).closest?.('input, textarea, dialog')) return
       const k = e.key.toLowerCase()
@@ -335,10 +416,11 @@ export function Shell({
       if (e.metaKey || e.ctrlKey) {
         if (k === 'k' || k === 'f') return does(() => setOpen('find'))
         if (open === 'time' || page) return
+        if (k === 'a') return does(() => board.selectAll())
+        if (!mayEdit) return
         if (k === 'z') return does(() => board.undo(e.shiftKey))
         if (k === 'y') return does(() => board.undo(true))
         if (k === 'd') return does(() => board.duplicate())
-        if (k === 'a') return does(() => board.selectAll())
         return
       }
       if (e.altKey) return
@@ -362,7 +444,7 @@ export function Shell({
         const c = board.chosen[0]!
         return does(() => (c.type === 'wall' ? void board.visit(c.to) : board.edit(c.id)))
       }
-      if (k.startsWith('arrow') && board.selected.size) {
+      if (k.startsWith('arrow') && board.selected.size && mayEdit) {
         const by = e.shiftKey ? 20 : 2
         return does(() =>
           board.nudge(
@@ -371,7 +453,15 @@ export function Shell({
           ),
         )
       }
-      const plain: Record<string, () => void> = {
+      const looks: Record<string, () => void> = {
+        p: () => setOpen('present'),
+        ...(mayTalk && { m: () => setBeside('comments') }),
+        '0': () => void board.fit(),
+        '+': () => board.zoomBy(1.3),
+        '=': () => board.zoomBy(1.3),
+        '-': () => board.zoomBy(1 / 1.3),
+      }
+      const writes: Record<string, () => void> = {
         n: () => write('note'),
         l: () => write('todo'),
         ...(links.opentodo && { k: () => write('task') }),
@@ -381,12 +471,8 @@ export function Shell({
         c: () => tidy('colour'),
         backspace: remove,
         delete: remove,
-        '0': () => void board.fit(),
-        '+': () => board.zoomBy(1.3),
-        '=': () => board.zoomBy(1.3),
-        '-': () => board.zoomBy(1 / 1.3),
       }
-      const f = plain[k]
+      const f = looks[k] ?? (mayEdit ? writes[k] : undefined)
       if (f) does(f)
     }
     const up = (e: KeyboardEvent) => e.key === ' ' && board.hold(false)
@@ -407,12 +493,13 @@ export function Shell({
   const spot = board?.lineSpot
 
   return (
-    <div className={`shell${phone ? ' on-phone' : ''}${page ? ' as-page' : ''}`}>
+    <div className={`shell${phone ? ' on-phone' : ''}${page ? ' as-page' : ''}${presenting ? ' presenting' : ''}`}>
       {side && (
         <Side
           store={store}
           wall={wall}
           phone={phone}
+          guest={!!guest}
           onWall={(id) => void goTo(id)}
           onFind={() => setOpen('find')}
           onAccount={() => setOpen('account')}
@@ -433,7 +520,7 @@ export function Shell({
             if (tick && card) board?.tick(card.dataset.id!, Number(tick.dataset.tick))
           }}
         />
-        {!page && here && !store.cardsOf(wall).length && !board?.past && <p className="hint">{t.empty}</p>}
+        {!page && here && !store.cardsOf(wall).length && !board?.past && mayEdit && <p className="hint">{t.empty}</p>}
         {page && here && (
           <Page
             store={store}
@@ -442,6 +529,9 @@ export function Shell({
             found={foundHere}
             onWall={(id) => void goTo(id)}
             onPicture={(id) => void goTo(wall, id)}
+            readonly={!mayEdit}
+            invite={mayTalk && !mayEdit}
+            onComment={mayTalk ? (id) => (board?.select([id]), setBeside('comments')) : undefined}
           />
         )}
 
@@ -458,7 +548,12 @@ export function Shell({
                 /
               </span>
             ))}
-            <Title key={wall} title={title} onName={(name) => store.edit((d) => d.wall(wall, { title: name }))} />
+            <Title
+              key={wall}
+              fixed={!mayEdit}
+              title={title}
+              onName={(name) => store.edit((d) => d.wall(wall, { title: name }))}
+            />
           </nav>
           <span className={`sync sync-${state.replace(' ', '-')}`} role="status" title={t.sync[state]}>
             {store.broken ? (
@@ -473,6 +568,26 @@ export function Shell({
               <span className="only-read">{t.sync[state]}</span>
             )}
           </span>
+          {crowd.length > 0 && (
+            <div className="people">
+              {crowd.slice(0, phone ? 3 : 6).map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  style={{ backgroundColor: p.color }}
+                  aria-label={t.follow(p.name)}
+                  title={t.follow(p.name)}
+                  aria-pressed={p.id === followed}
+                  onClick={() => {
+                    asBoard()
+                    setFollowed(p.id === followed ? '' : p.id)
+                  }}
+                >
+                  {initials(p.name)}
+                </button>
+              ))}
+            </div>
+          )}
           <div className="float">
             {phone && <Button icon="search" label={t.search} onClick={() => setOpen('find')} />}
             {phone && (
@@ -482,26 +597,58 @@ export function Shell({
                 onClick={() => (page ? asBoard() : setPage(true))}
               />
             )}
-            {hasLinks && <Button icon="shelf" label={t.shelf} aria-pressed={shelf} onClick={() => setShelf(!shelf)} />}
-            <Button
-              icon="clock"
-              label={t.history}
-              aria-pressed={time}
-              onClick={() => {
-                if (searching) closeFind()
-                asBoard()
-                setOpen(time ? null : 'time')
-              }}
-            />
+            {hasLinks && !phone && (
+              <Button
+                icon="shelf"
+                label={t.shelf}
+                aria-pressed={beside === 'shelf'}
+                onClick={() => setBeside(beside === 'shelf' ? null : 'shelf')}
+              />
+            )}
+            {!guest && !phone && (
+              <Button icon="clock" label={t.history} aria-pressed={time} onClick={() => travel(!time)} />
+            )}
+            {mayTalk && (
+              <Button
+                icon="comment"
+                label={t.comments}
+                aria-pressed={beside === 'comments'}
+                onClick={() => setBeside(beside === 'comments' ? null : 'comments')}
+              >
+                {waits || null}
+              </Button>
+            )}
             <Button
               icon="export"
-              label={t.export}
+              label={t.share}
               aria-expanded={open === 'export'}
               onClick={() => setOpen(open === 'export' ? null : 'export')}
             />
           </div>
           {open === 'export' && (
             <div className="float menu" onClick={(e) => e.stopPropagation()}>
+              {!guest && !session.demo && <Share key={wall} wall={wall} />}
+              <Button
+                icon="screen"
+                onClick={() => {
+                  asBoard()
+                  setBeside(null)
+                  setSide(false)
+                  setOpen('present')
+                }}
+              >
+                {t.present}
+              </Button>
+              {hasLinks && phone && (
+                <Button icon="shelf" onClick={() => (setOpen(null), setBeside('shelf'))}>
+                  {t.shelf}
+                </Button>
+              )}
+              {!guest && phone && (
+                <Button icon="clock" onClick={() => travel(true)}>
+                  {t.history}
+                </Button>
+              )}
               <Button icon="image" onClick={() => void takeOut('picture')}>
                 {t.exportPicture}
               </Button>
@@ -512,9 +659,15 @@ export function Shell({
           )}
         </header>
 
-        {board && !page && (
+        {board && !page && !presenting && (mayEdit || mayTalk) && (
           <div ref={bar} className="float bar" role="toolbar" aria-label={t.edit}>
-            {one?.type === 'note' &&
+            {mayTalk && one && (
+              <Button icon="comment" label={mayEdit ? t.comment : undefined} onClick={() => setBeside('comments')}>
+                {mayEdit ? null : t.comment}
+              </Button>
+            )}
+            {mayEdit &&
+              one?.type === 'note' &&
               Object.entries(t.papers).map(([name, label]) => (
                 <button
                   key={name}
@@ -526,16 +679,18 @@ export function Shell({
                   onClick={() => board.paper(name)}
                 />
               ))}
-            {one?.type === 'note' && links.opentodo && tasksIn(one.text).tasks.length > 0 && (
+            {mayEdit && one?.type === 'note' && links.opentodo && tasksIn(one.text).tasks.length > 0 && (
               <Button icon="task" onClick={() => board.makeTasks()}>
                 {t.makeTasks}
               </Button>
             )}
             {one?.type === 'image' && one.colors.length > 0 && (
               <>
-                <Button icon="drop" onClick={() => board.palette()}>
-                  {t.takeColours}
-                </Button>
+                {mayEdit && (
+                  <Button icon="drop" onClick={() => board.palette()}>
+                    {t.takeColours}
+                  </Button>
+                )}
                 <Button icon="search" onClick={() => similar(one)}>
                   {t.similar}
                 </Button>
@@ -553,7 +708,7 @@ export function Shell({
                 {t.enter}
               </Button>
             )}
-            {(chosen.length > 1 || one?.type === 'zone') && (
+            {mayEdit && (chosen.length > 1 || one?.type === 'zone') && (
               <>
                 <Button icon="tidy" onClick={() => tidy('reading')}>
                   {t.tidy}
@@ -563,19 +718,21 @@ export function Shell({
                 </Button>
               </>
             )}
-            {chosen.length > 1 && (
+            {mayEdit && chosen.length > 1 && (
               <Button icon="zone" onClick={() => board.addZone(t.zoneTitle)}>
                 {t.group}
               </Button>
             )}
-            {one && one.type !== 'ink' && one.type !== 'palette' && one.type !== 'image' && (
+            {mayEdit && one && one.type !== 'ink' && one.type !== 'palette' && one.type !== 'image' && (
               <Button icon="pen" label={t.edit} onClick={() => board.edit(one.id)} />
             )}
-            {one?.type !== 'wall' && <Button icon="copy" label={t.duplicate} onClick={() => board.duplicate()} />}
-            <Button icon="trash" label={t.delete} onClick={remove} />
+            {mayEdit && one?.type !== 'wall' && (
+              <Button icon="copy" label={t.duplicate} onClick={() => board.duplicate()} />
+            )}
+            {mayEdit && <Button icon="trash" label={t.delete} onClick={remove} />}
           </div>
         )}
-        {line && spot && !page && (
+        {line && spot && !page && mayEdit && (
           <div className="float line-bar" style={{ left: spot.x, top: spot.y }}>
             <input
               key={line.id}
@@ -592,7 +749,7 @@ export function Shell({
           </div>
         )}
 
-        {!time && (
+        {!time && !presenting && mayEdit && (
           <div className="float tools" role="toolbar" aria-label={t.add}>
             <Button icon="note" onClick={() => write('note')}>
               {t.note}
@@ -628,7 +785,7 @@ export function Shell({
             )}
           </div>
         )}
-        {!page && !phone && !time && board && <Zoom board={board} />}
+        {!page && !phone && !time && !presenting && board && <Zoom board={board} />}
 
         {open === 'find' && (
           <div className="float find" role="dialog" aria-label={t.search}>
@@ -716,6 +873,34 @@ export function Shell({
             onClose={() => setIncoming(null)}
           />
         )}
+        {presenting && board && here && (
+          <Present key={wall} board={board} store={store} wall={wall} onClose={() => setOpen(null)} />
+        )}
+        {!presenting && leader ? (
+          <button type="button" className="toast leading" onClick={() => setFollowed('')}>
+            {t.following(leader.name)}
+            <Icon name="close" />
+          </button>
+        ) : (
+          !presenting &&
+          crowd
+            .filter((p) => p.presenting)
+            .slice(0, 1)
+            .map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                className="toast leading"
+                onClick={() => {
+                  asBoard()
+                  setFollowed(p.id)
+                }}
+              >
+                {t.presents(p.name)}
+                <b>{t.followNow}</b>
+              </button>
+            ))
+        )}
         {open === 'account' && (
           <Account
             me={session.me}
@@ -752,15 +937,30 @@ export function Shell({
           }}
         />
       </main>
-      {shelf && hasLinks && !time && (
+      {beside === 'comments' && mayTalk && !time && !presenting && here && (
+        <Comments
+          store={store}
+          wall={wall}
+          card={one}
+          me={session.me.name}
+          guest={!!guest}
+          phone={phone}
+          onCard={(id) => {
+            if (phone) setBeside(null)
+            void goTo(wall, id)
+          }}
+          onClose={() => setBeside(null)}
+        />
+      )}
+      {beside === 'shelf' && hasLinks && !time && !presenting && (
         <Shelf
           links={links}
           phone={phone}
           onAdd={(card) => {
             board?.add([card], end())
-            if (phone) setShelf(false)
+            if (phone) setBeside(null)
           }}
-          onClose={() => setShelf(false)}
+          onClose={() => setBeside(null)}
         />
       )}
     </div>
@@ -768,11 +968,11 @@ export function Shell({
 }
 
 /** The name of the wall, which a click changes. */
-function Title({ title, onName }: { title: string; onName: (name: string) => void }) {
+function Title({ title, fixed, onName }: { title: string; fixed: boolean; onName: (name: string) => void }) {
   const [editing, setEditing] = useState(false)
   if (!editing)
     return (
-      <button type="button" className="name" aria-current="page" onClick={() => setEditing(true)}>
+      <button type="button" className="name" aria-current="page" onClick={() => !fixed && setEditing(true)}>
         {title}
       </button>
     )

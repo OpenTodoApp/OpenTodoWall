@@ -26,6 +26,11 @@ screen instead.
   `/api/v1/tools/{name}`. Only routes with `.withToken()` take a token.
 - **Sending in** ends at `/add` (`web/src/AddTo.tsx`), from the phone's share menu (`sw.js`) and `extension/`; nothing is
   added before the person presses Add.
+- **Guests** (`internal/server/guests.go`) come with a link to one wall, under `/api/v1/g/{link}/`, with a policy of their
+  own, `guests(role)`. What a link reaches is worked out for each request; what goes out of sight is forgotten by the
+  guest's device (`things`, `keepOnly`). In the app they get the same screens with another `API` (`web/src/api.ts`).
+- **Who is here** (`web/src/people.ts`) is only in memory, told over the same stream as the news. Presenting is
+  `web/src/Present.tsx`.
 - **Pictures** are files named by the hash of their content; the device makes the small version.
 
 ## Non-negotiables
@@ -36,12 +41,12 @@ screen instead.
    is one `edit`, so that one undo takes it back.
 3. **Fields are only added**, never renamed, removed or given another meaning: devices that were offline still send the
    old ones. Add them on both sides (`schema` in `walls.go`, `model.ts`).
-4. **Every route has a policy.** `s.handle(pattern, policy, handler)`: `signedIn`, or `public("reason")` only when a spec
-   says so.
+4. **Every route has a policy.** `s.handle(pattern, policy, handler)`: `signedIn`, `guests(role)`, or `public("reason")`
+   only when a spec says so. A new kind or field says in `index.allow` what a guest may do with it.
 5. **No request to anyone the owner did not choose.** The app talks only to its server; the server only to the OpenTodo and
    Read connected in Account, and for a picture the person adds by its address, always through `internal/outbound`. No
    telemetry, no third-party fonts or previews, no required variable.
-6. **One server, one owner.** No accounts for others, no roles.
+6. **One server, one owner.** No accounts for others: guests come with a link.
 7. **It stays fast.** 1,000 cards move and zoom without a hitch on a phone: `make speed`.
 8. **Keep it small.** A dependency needs an AGPL-compatible licence and no network calls of its own; the pull request
    names it and its size. The app has two: `react` and `react-dom`.

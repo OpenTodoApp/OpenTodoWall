@@ -19,6 +19,9 @@ export function Page({
   found,
   onWall,
   onPicture,
+  readonly,
+  onComment,
+  invite,
 }: {
   store: Store
   pictures: Pictures
@@ -26,13 +29,32 @@ export function Page({
   found: Set<string> | null
   onWall: (id: string) => void
   onPicture: (id: string) => void
+  readonly: boolean
+  /** Opens what was said about a card; with `invite` every card asks for it. */
+  onComment?: (id: string) => void
+  invite: boolean
 }) {
   const [writing, setWriting] = useState<string | null>(null)
   const all = store.cardsOf(wall)
   const parts = useMemo(() => partsOf(all), [all])
   if (!all.length) return <div className="page empty">{t.emptyPhone}</div>
 
+  const said = store.commentsOf(wall)
   const card = (c: Card) => {
+    const shown = face(c)
+    const n = said.filter((o) => o.card === c.id && !o.done).length
+    if (!shown || !onComment || (!n && !invite)) return shown
+    return (
+      <div key={c.id} className="talked">
+        {shown}
+        <button type="button" className="said-count" aria-label={t.comment} onClick={() => onComment(c.id)}>
+          <Icon name="comment" />
+          {n || ''}
+        </button>
+      </div>
+    )
+  }
+  const face = (c: Card) => {
     if (found && !found.has(c.id)) return null
     switch (c.type) {
       case 'image':
@@ -137,6 +159,7 @@ export function Page({
           <Note
             key={c.id}
             card={c}
+            readonly={readonly}
             onTick={(line) =>
               store.edit((d) =>
                 d.card(c.id, c.type === 'task' ? { done: !c.done } : { text: toggleLine(c.text, line) }),
@@ -172,11 +195,21 @@ const Bricks = ({ children }: { children: React.ReactNode[] }) => (
   </div>
 )
 
-function Note({ card, onTick, onWrite }: { card: Card; onTick: (line: number) => void; onWrite: () => void }) {
+function Note({
+  card,
+  readonly,
+  onTick,
+  onWrite,
+}: {
+  card: Card
+  readonly: boolean
+  onTick: (line: number) => void
+  onWrite: () => void
+}) {
   return (
     <div
       className={`card card-${card.type}${card.color ? ` paper-${card.color}` : ''}${card.size === 'big' ? ' big' : ''}`}
-      onClick={(e) => !(e.target as Element).closest('a, button') && onWrite()}
+      onClick={(e) => !readonly && !(e.target as Element).closest('a, button') && onWrite()}
     >
       {wordsOf(card)
         .split('\n')
@@ -199,6 +232,7 @@ function Note({ card, onTick, onWrite }: { card: Card; onTick: (line: number) =>
                   role="checkbox"
                   aria-checked={done}
                   aria-label={text}
+                  disabled={readonly}
                   onClick={() => onTick(i)}
                 >
                   <Icon name="check" />
@@ -220,9 +254,11 @@ function Note({ card, onTick, onWrite }: { card: Card; onTick: (line: number) =>
             </p>
           )
         })}
-      <button type="button" className="only-read" onClick={onWrite}>
-        {t.edit}
-      </button>
+      {!readonly && (
+        <button type="button" className="only-read" onClick={onWrite}>
+          {t.edit}
+        </button>
+      )}
     </div>
   )
 }

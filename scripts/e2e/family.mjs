@@ -181,6 +181,7 @@ try {
   await phone.getByRole('checkbox', { name: 'Order the lamps' }).click()
   check('ticked on the phone, done in OpenTodo', await until(() => [...tasks.values()].find((t) => t.title === 'Order the lamps').completed_at))
   await shot(phone, 'family-phone')
+  await phone.getByRole('button', { name: 'Condividi', exact: true }).click()
   await phone.getByRole('button', { name: 'Task e articoli' }).click()
   await phone.getByText('Call the carpenter').waitFor()
   await shot(phone, 'family-phone-shelf')

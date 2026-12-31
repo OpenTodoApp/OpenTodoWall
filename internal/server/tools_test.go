@@ -43,7 +43,7 @@ func TestTokens(t *testing.T) {
 	// Only the tools: not the account, the other apps, the changes, nor more tokens.
 	for _, route := range r.app.routes {
 		method, path, ok := strings.Cut(route.pattern, " ")
-		if !ok || route.policy.kind == "public" || route.policy.tokens {
+		if !ok || route.policy.kind != "signed in" || route.policy.tokens {
 			continue
 		}
 		path = strings.NewReplacer("{app}", "read", "{id}", "x", "{hash}", "x").Replace(path)
@@ -94,6 +94,11 @@ func TestToolsWriteAWall(t *testing.T) {
 	}
 	if len(got.Connections) != 1 || got.Connections[0].Text != "so" {
 		t.Fatal(got.Connections)
+	}
+	r.use(as, "comment", `{"card":"`+made.Cards[0]+`","text":"The moon is cut off"}`, nil)
+	r.use(as, "find", `{"words":"hole"}`, &got)
+	if len(got.Cards) != 1 || len(got.Cards[0].Comments) != 1 || got.Cards[0].Comments[0] != (remark{"Claude", "The moon is cut off"}) {
+		t.Fatal(got.Cards)
 	}
 	now, err := r.app.now(t.Context())
 	if err != nil {

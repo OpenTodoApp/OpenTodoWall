@@ -49,7 +49,7 @@ self.addEventListener('fetch', (e) => {
   if (request.method === 'POST' && url.pathname === '/add' && url.origin === self.location.origin)
     return e.respondWith(shared(request))
   if (request.method !== 'GET' || url.origin !== self.location.origin) return
-  if (url.pathname.startsWith('/api/v1/pictures/')) return e.respondWith(picture(request, url))
+  if (/^\/api\/v1\/(g\/[\w-]+\/)?pictures\//.test(url.pathname)) return e.respondWith(picture(request, url))
   if (url.pathname.startsWith('/api/') || url.pathname === '/healthz') return
   if (url.pathname.startsWith('/assets/')) return e.respondWith(copyFirst(request))
   e.respondWith(networkFirst(request, request.mode === 'navigate' ? '/' : request))

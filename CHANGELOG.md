@@ -18,5 +18,10 @@ until 1.0, a new 0.x may need a step, and it is written here.
 - **Claude and other agents** read and write walls with a token from Account (MCP); `otw` does the same from a terminal.
 - **Send things in:** share to Wall from an Android phone, or right-click a picture, a link or some words with the browser
   extension.
+- **Share a wall with a link:** to look, to comment or to edit, without an account. It reaches that wall and the walls in
+  it, nothing else, and you can end it at any time.
+- **Work on it together:** see who is here and where they point, follow what someone looks at, and talk about a card
+  beside it.
+- **Present:** a wall becomes a talk, one section after another, and whoever is on it can follow from afar.
 - `OTW_ALLOW_PRIVATE=true` lets Wall reach an OpenTodo or Read on a private address.
 - **Yours to take away:** a wall as a picture, or with everything in it as JSON Canvas, which Obsidian opens.

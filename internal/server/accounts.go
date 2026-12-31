@@ -39,6 +39,9 @@ func bearer(r *http.Request) string {
 }
 
 func (s *Server) visitor(r *http.Request) (*visitor, error) {
+	if id := r.PathValue("share"); id != "" {
+		return s.guest(r, id)
+	}
 	if token := bearer(r); token != "" { // with a token, a cookie does not count
 		err := s.Store.UseToken(r.Context(), token, s.Now())
 		if errors.Is(err, store.ErrNotFound) {
