@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>OpenTodo Wall</title>
+<meta name="claude:search" content="Clickable prototype of OpenTodo Wall, an infinite visual board in the style of Milanote. Move, connect and tidy cards on a wall of pictures, notes, tasks and articles, search by colour, zoom through nested walls, replay the wall's history and present it. Also called a moodboard, canvas or whiteboard app mock-up.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <nav id="side" aria-label="Muri">
+    <div class="logo" data-m="wall"><span>Wall</span></div>
+    <button class="row" data-do="find" data-i="search"><span>Cerca</span><kbd>/</kbd></button>
+    <button class="row" data-do="shelf" data-i="tray"><span>Arrivi, task e Read</span><small id="inbox"></small></button>
+    <hr><h2>Muri</h2><div id="walls"></div>
+    <div class="apps" aria-label="Le tue app"><span title="OpenTodo" data-m="opentodo"></span><span title="OpenTodo Family" data-m="family"></span><span title="OpenTodo Read" data-m="read"></span><span title="OpenTodo Wall" aria-current="true" data-m="wall"></span></div>
+  </nav>
+  <main id="stage">
+    <div id="world"><svg id="lines" style="z-index:2"></svg></div>
+    <div id="flow"></div>
+    <div id="lasso" hidden></div>
+    <button class="h" id="hs" aria-label="Ridimensiona" hidden></button><button class="h" id="hl" aria-label="Collega" hidden></button>
+    <div id="top">
+      <div class="float"><button class="b1" data-do="menu" data-i="menu" aria-label="Muri"></button></div>
+      <div class="float" id="crumb"></div>
+      <div class="float" style="margin-inline-start:auto">
+        <button class="b1 phone" data-do="find" data-i="search" aria-label="Cerca"></button><button class="b1 phone" id="view" data-do="view"></button>
+        <button class="b1 wide" data-do="time" data-i="clock"><span class="l">Storia</span></button><button class="b1 wide" data-do="export" data-i="export"><span class="l">Esporta</span></button><button class="b1" data-do="shelf" data-i="tray" aria-label="Arrivi, task e Read"></button>
+      </div>
+      <button class="b1 main wide" data-do="play" data-i="play"><span class="l">Presenta</span></button>
+    </div>
+    <div class="float" id="ctx" hidden></div>
+    <div class="float" id="tools" role="toolbar" aria-label="Aggiungi">
+      <button class="b1" data-do="note" data-i="note"><span class="l">Nota</span></button><button class="b1" data-do="image" data-i="image"><span class="l">Immagine</span></button><button class="b1" data-do="todo" data-i="check"><span class="l">Task</span></button>
+      <button class="b1 wide" data-do="wall" data-i="wall"><span class="l">Muro</span></button><button class="b1 wide" data-do="zone" data-i="zone"><span class="l">Sezione</span></button><button class="b1 cv" data-do="pen" data-i="pen" aria-label="Disegna"></button>
+      <hr class="cv"><button class="b1 cv" data-do="tidy" data-i="tidy"><span class="l">Riordina</span></button><button class="b1" data-do="undo" data-i="undo" aria-label="Annulla"></button>
+    </div>
+    <div class="float menu" id="addm" hidden></div>
+    <div class="float" id="zoom"><button class="b1" data-do="out" data-i="minus" aria-label="Allontana"></button><button class="b1" data-do="fit" id="pct" aria-label="Tutto il muro"></button><button class="b1" data-do="in" data-i="plus" aria-label="Avvicina"></button></div>
+    <div class="float" id="find" role="dialog" aria-label="Cerca" hidden><input id="q" placeholder="Una parola, o un colore" autocomplete="off" enterkeyhint="search" aria-label="Cerca"><div class="cols" id="dots"></div><div id="res"></div></div>
+    <div class="float" id="time" hidden><button class="b1" id="playb" data-do="replay" aria-label="Rivedi" data-i="play"></button><div class="w"><b id="when"></b><input type="range" id="range" min="0" aria-label="Storia del muro"></div><button class="b1 main" data-do="restore">Torna a qui</button><button class="b1" data-do="endtime" data-i="x" aria-label="Chiudi"></button></div>
+    <div id="show" hidden><span></span><button class="b1" data-do="prev" data-i="left" aria-label="Indietro"></button><button class="b1" data-do="next" data-i="right" aria-label="Avanti"></button><button class="b1" data-do="endshow" data-i="x" aria-label="Chiudi"></button></div>
+    <div id="toast" role="status" hidden></div><div id="drop" hidden></div>
+  </main>
+  <aside id="shelf" aria-label="Da mettere sul muro" hidden><div class="tabs" role="tablist"></div><div id="shelfb"></div></aside>
+</div>
+<div id="measure" aria-hidden="true" style="position:absolute;visibility:hidden;left:-9999px;top:0"></div>
+<input type="file" id="file" accept="image/*" multiple hidden>
+<script src="images.js"></script>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
