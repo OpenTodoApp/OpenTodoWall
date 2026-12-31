@@ -335,7 +335,7 @@ const act = {
   endtime: () => time(false), prev: () => scene(sc - 1), next: () => scene(sc + 1), endshow: () => present(false),
   add: () => { const m = $('#addm'); m.hidden = !m.hidden },
   export: async () => { const n = Object.values(W().items).map(i => { const r = rect(i), b = { id: i.id, x: r.x, y: r.y, width: r.w, height: Math.round(r.h) }; return i.type === 'img' ? { ...b, type: 'file', file: src(i) } : i.type === 'zone' ? { ...b, type: 'group', label: i.title } : i.url ? { ...b, type: 'link', url: i.url } : { ...b, type: 'text', text: i.type === 'todo' ? `## ${i.title}\n` + i.ids.map(k => `- [${S.tasks[k].done ? 'x' : ' '}] ${S.tasks[k].t}`).join('\n') : i.text || (i.hl ? `## ${i.title}\n> ${i.hl}` : words(i) || i.c || 'Schizzo') } })
-    try { await navigator.clipboard.writeText(JSON.stringify({ nodes: n, edges: W().lines.map(l => ({ id: l.id, fromNode: l.a, toNode: l.b, label: l.t })) }, null, 2)); toast('Copiato come JSON Canvas: si apre in Obsidian') } catch { toast('Il browser non lascia copiare') } },
+    try { await navigator.clipboard.writeText(JSON.stringify({ nodes: n, edges: W().lines.map(l => ({ id: l.id, fromNode: l.a, toNode: l.b, label: l.t })) }, null, 2)); toast('Copiato come JSON Canvas') } catch { toast('Il browser non lascia copiare') } },
 }
 
 /* Pointers */
