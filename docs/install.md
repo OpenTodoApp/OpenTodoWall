@@ -1,27 +1,44 @@
 # Install
 
-You need a computer that stays on, with Docker, and five minutes. Only want to look? [The demo](https://demo-wall.open-todo.app)
-gives you walls of your own for a day.
-
-> [!NOTE]
-> There is no release yet, so Docker builds Wall from the repository. The first start takes a few minutes.
+You need a computer that stays on, with [Docker](https://docs.docker.com/get-started/get-docker/). Only want to look?
+[The demo](https://demo-wall.open-todo.app) gives you walls of your own for a day.
 
 ## 1. Start it
 
+On Linux, macOS, or Windows with WSL:
+
 ```sh
-git clone https://github.com/OpenTodoApp/OpenTodoWall && cd OpenTodoWall
+curl -fsSL https://github.com/OpenTodoApp/OpenTodoWall/releases/latest/download/install.sh | sh
+```
+
+It asks for nothing, and ends with a link. It makes one folder, `opentodowall` in your home, with the Compose file and your settings.
+Port 8083 taken? It uses the next free one. The same command [updates](server.md#update) Wall.
+[Read it first](../scripts/install.sh), if you like.
+
+**Without the script:**
+
+```sh
+mkdir opentodowall && cd opentodowall
+curl -fLO https://github.com/OpenTodoApp/OpenTodoWall/releases/latest/download/compose.yaml
 docker compose up -d
 ```
 
-There is nothing to set first. Is port 8083 taken? Write `WALL_PORT=8093` in a file called `.env` there, and start it again.
+**Or with `docker run`:**
+
+```sh
+docker run -d --name wall --restart unless-stopped -p 8083:8080 -v wall:/data ghcr.io/opentodoapp/opentodowall
+```
+
+**On Unraid, Home Assistant, CasaOS, Umbrel, TrueNAS, Synology, Coolify and others,** or without Docker: [each has its
+steps](platforms.md).
 
 ## 2. Make your account
 
-Open `http://` and the computer's address with `:8083`, such as `http://192.168.1.10:8083`, or http://localhost:8083 on the
-computer itself. It asks for a code that only the server's log has:
+Open the link. The code is already in it. Without the script, open `http://` and the computer's address with `:8083`, such as
+`http://192.168.1.10:8083`, or http://localhost:8083 on the computer itself. The code is in the log:
 
 ```sh
-docker compose logs wall | grep code=
+docker compose logs wall | grep code=   # with docker run: docker logs wall
 ```
 
 It is new at each start until the account is made, so the last one counts. No access to the log? Choose your own with
@@ -33,14 +50,6 @@ A server is for one person. Others [come in with a link](sharing.md), without an
 
 Only over `https`, or on `localhost`, does a browser let Wall open without a network and be installed as an app. Put it behind
 a reverse proxy that has a certificate: [how](server.md#https).
-
-## With Coolify
-
-1. In your project choose **+ New → Public Repository**, with `https://github.com/OpenTodoApp/OpenTodoWall` and the branch
-   `main`.
-2. Choose the build pack **Docker Compose**, and write `/coolify.yaml` as its location.
-3. Give the service `wall` your domain, and deploy. Coolify takes care of the certificate and passes the address to Wall.
-4. Open the domain. The code is in the application's logs.
 
 ## Next
 

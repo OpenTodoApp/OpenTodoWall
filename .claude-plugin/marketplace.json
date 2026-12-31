@@ -1,0 +1,12 @@
+{
+  "name": "opentodo-wall",
+  "description": "OpenTodo Wall for Claude Code: connect Claude to your own Wall, with a skill that uses it well.",
+  "owner": { "name": "OpenTodo", "url": "https://wall.open-todo.app" },
+  "plugins": [
+    {
+      "name": "opentodo-wall",
+      "source": "./deploy/claude-plugin/opentodo-wall",
+      "description": "Read your walls and put notes, links, tasks and tables on them from Claude Code, through your own server and a token you control."
+    }
+  ]
+}

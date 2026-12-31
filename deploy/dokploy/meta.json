@@ -1,0 +1,16 @@
+{
+  "id": "opentodowall",
+  "name": "OpenTodo Wall",
+  "version": "0.1.0",
+  "description": "Pictures, notes, links and tasks side by side, on a wall of your own",
+  "logo": "opentodowall.svg",
+  "links": {
+    "github": "https://github.com/OpenTodoApp/OpenTodoWall",
+    "website": "https://github.com/OpenTodoApp/OpenTodoWall",
+    "docs": "https://github.com/OpenTodoApp/OpenTodoWall/blob/main/docs/platforms.md#dokploy"
+  },
+  "tags": [
+    "productivity",
+    "self-hosted"
+  ]
+}

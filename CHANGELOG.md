@@ -5,6 +5,8 @@ until 1.0, a new 0.x may need a step, and it is written here.
 
 ## Unreleased
 
+## 0.1.0 - 2026-12-31
+
 - **Your wall.** Notes, lists, headlines, pictures, colours, links, drawings, sections and walls inside walls, on a
   board that moves smoothly with 1,000 cards on it. Zoom into a wall to open it.
 - **Without a network too.** Everything opens and changes offline, and meets your other devices when the network is back.
@@ -36,4 +38,8 @@ until 1.0, a new 0.x may need a step, and it is written here.
   own, with the walls inside it.
 - **Files on the wall:** PDFs, films, recordings and anything else, up to 200 MB each. Films and recordings play over the wall.
 - **Yours to take away:** a wall as a picture, or with everything in it as JSON Canvas, which Obsidian opens.
+- **Installed with one command,** which says where to open it with the code already filled in; the same command updates it. Files
+  for Unraid, Home Assistant, CasaOS, Umbrel, Runtipi, Synology, Coolify, Kubernetes and others are in [deploy](deploy/README.md),
+  and programs for Linux, macOS and Windows with each release.
+- **A plugin for Claude,** with the connection and how to use a wall well.
 - **Guides** for installing, using, sharing, connecting and running Wall, in [docs](docs/README.md).

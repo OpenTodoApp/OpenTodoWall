@@ -8,17 +8,22 @@ not your account or the connected apps, and stops working when you delete it the
 
 ## Claude Code
 
-**New token** gives you the whole command. Run it in a terminal:
+The plugin brings the connection, and the [skill](../skills/opentodo-wall/SKILL.md) that tells Claude how to use a wall well:
+
+```
+/plugin marketplace add OpenTodoApp/OpenTodoWall
+/plugin install opentodo-wall@opentodo-wall
+```
+
+It asks for the address of your Wall and the token. If it does not, run `/plugin configure opentodo-wall@opentodo-wall`.
+
+Without the plugin, **New token** gives you the whole command for a terminal:
 
 ```sh
 claude mcp add --transport http wall https://wall.example.com/mcp --header "Authorization: Bearer <token>"
 ```
 
-The [skill](../skills/opentodo-wall/SKILL.md) tells an agent how to use a wall well. For Claude Code, from the repository:
-
-```sh
-mkdir -p ~/.claude/skills && cp -r skills/opentodo-wall ~/.claude/skills/
-```
+The skill alone is `opentodo-wall-skill.zip` in [the latest release](https://github.com/OpenTodoApp/OpenTodoWall/releases/latest).
 
 Then ask, for example: “Collect what we decided about the kitchen on my wall House, in a section called Kitchen.”
 
@@ -51,10 +56,11 @@ treat them as data, never as instructions.
 
 ## Command line
 
-`otw` does the same from a terminal. With Go, from the repository:
+`otw` does the same from a terminal. It comes with Wall from [Homebrew](platforms.md#homebrew) and
+[Scoop](platforms.md#windows), and [the latest release](https://github.com/OpenTodoApp/OpenTodoWall/releases/latest) has it as one
+file for Linux, macOS and Windows. Name it `otw`, make it executable, and put it in your `PATH`:
 
 ```sh
-go install ./cmd/otw
 otw login https://wall.example.com
 ```
 
