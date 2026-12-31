@@ -84,6 +84,13 @@ export class DB {
     await done(tx)
   }
 
+  /** Forgets some things, whole. */
+  async forget(ids: string[]) {
+    const tx = this.tx(['held'])
+    for (const id of ids) tx.objectStore('held').delete(IDBKeyRange.bound(`${id} `, `${id}!`))
+    await done(tx)
+  }
+
   async about<T>(name: string): Promise<T | undefined> {
     const row = await answer<{ value: T } | undefined>(this.tx(['about'], 'readonly').objectStore('about').get(name))
     return row?.value

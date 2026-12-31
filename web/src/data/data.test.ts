@@ -218,6 +218,22 @@ describe('sync', () => {
     expect(s.state).toBe('signed out')
     expect((await a.db.outbox(99)).length).toBeGreaterThan(0)
   })
+  it('forgets what a guest does not see any more, but not what still waits to be sent', async () => {
+    const at = server()
+    const [a, b] = [await device(), await device()]
+    let id = ''
+    a.edit((d) => (id = d.add('card', { wall: 'w', text: 'moved away' })))
+    await connect(a, at).run()
+    const s = connect(b, at)
+    await s.run()
+    expect(texts(b)).toEqual(['moved away'])
+    b.edit((d) => d.add('card', { wall: 'w', text: 'mine' }))
+    await b.settled()
+    await b.keepOnly([])
+    expect(texts(b)).toEqual(['mine'])
+    expect(b.state.value('card', id, 'text')).toBeUndefined()
+    expect(texts(await Store.open(b.db))).toEqual(['mine'])
+  })
 })
 
 it('shows a wall as it was after each step, in the order things were made', async () => {

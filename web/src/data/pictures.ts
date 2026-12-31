@@ -28,7 +28,11 @@ export class Pictures {
   private queue: [string, Level][] = []
   private loading = 0
 
-  constructor(private readonly db: DB) {}
+  constructor(
+    private readonly db: DB,
+    /** Where the server has them (api.ts). */
+    private readonly base = '/api/v1',
+  ) {}
 
   async start() {
     for (const p of await this.db.pictures()) this.keep(p)
@@ -43,7 +47,7 @@ export class Pictures {
   url(hash: string, small = false): string {
     const local = this.urls.get(hash)
     if (local) return small ? local.small : local.file
-    return `/api/v1/pictures/${hash}${small ? '?small' : ''}`
+    return `${this.base}/pictures/${hash}${small ? '?small' : ''}`
   }
 
   /** Takes a file in: its size, its colours and a small version, kept here until the server has them. */
@@ -127,11 +131,11 @@ export class Pictures {
   async copy(hashes: string[]) {
     if (!('caches' in globalThis)) return
     const cache = await caches.open(CACHE)
-    const here = new Set((await cache.keys()).map((r) => new URL(r.url).pathname.split('/').pop()))
-    const missing = [...new Set(hashes)].filter((h) => h && !here.has(h))
+    const here = new Set((await cache.keys()).map((r) => new URL(r.url).pathname))
+    const missing = [...new Set(hashes)].filter((h) => h && !here.has(`${this.base}/pictures/${h}`))
     const work = async () => {
       for (let hash = missing.pop(); hash; hash = missing.pop()) {
-        const url = `/api/v1/pictures/${hash}?small`
+        const url = `${this.base}/pictures/${hash}?small`
         const r = await fetch(url)
         if (r.ok) await cache.put(url, r)
       }
@@ -139,8 +143,11 @@ export class Pictures {
     await Promise.all([work(), work(), work()])
   }
 
-  static async forget() {
-    if ('caches' in globalThis) await caches.delete(CACHE)
+  static async forget(base = '/api/v1') {
+    if (!('caches' in globalThis)) return
+    const cache = await caches.open(CACHE)
+    for (const r of await cache.keys())
+      if (new URL(r.url).pathname.startsWith(`${base}/pictures/`)) await cache.delete(r)
   }
 }
 

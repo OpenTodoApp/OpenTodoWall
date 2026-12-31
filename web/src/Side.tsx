@@ -1,24 +1,47 @@
 import { useState } from 'react'
+import type { OtherApp } from './api'
 import type { Wall } from './data/model'
 import type { Store } from './data/store'
 import { t } from './i18n'
-import { Button, Icon, Mark } from './ui/ui'
+import { Button, hasMark, Icon, Mark, type MarkedApp } from './ui/ui'
+
+const NAMES: Record<MarkedApp, string> = {
+  opentodo: 'OpenTodo',
+  family: 'OpenTodo Family',
+  read: 'OpenTodo Read',
+  wall: 'OpenTodo Wall',
+}
+
+/** The apps this version can draw, each with its name, and its host when the same app is there twice. */
+function named(others: OtherApp[]) {
+  const known = others.flatMap(({ app, url }) => (hasMark(app) ? [{ app, url }] : []))
+  return known.map((a) => ({
+    ...a,
+    name: known.some((b) => b !== a && b.app === a.app) ? `${NAMES[a.app]} (${new URL(a.url).host})` : NAMES[a.app],
+  }))
+}
 
 export function Side({
   store,
   wall,
   phone,
+  guest,
+  others,
   onWall,
   onFind,
   onAccount,
+  onAbout,
   onClose,
 }: {
   store: Store
   wall: string
   phone: boolean
+  guest: boolean
+  others: OtherApp[]
   onWall: (id: string) => void
   onFind: () => void
   onAccount: () => void
+  onAbout: () => void
   onClose: () => void
 }) {
   const [trash, setTrash] = useState(false)
@@ -72,40 +95,55 @@ export function Side({
         </button>
         <header>
           <h2>{t.walls}</h2>
-          <Button icon="plus" label={t.newWall} onClick={add} />
+          {!guest && <Button icon="plus" label={t.newWall} onClick={add} />}
         </header>
         <ul className="walls">{store.tops().map((w) => row(w, 0))}</ul>
-        <footer>
-          {trash && (
-            <ul>
-              {deleted.map((w) => (
-                <li key={w.id} className="row">
-                  <span>{w.title}</span>
-                  <Button onClick={() => (store.edit((d) => d.wall(w.id, { gone: false })), onWall(w.id))}>
-                    {t.restore}
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          )}
-          {deleted.length > 0 && (
-            <button type="button" className="row" aria-expanded={trash} onClick={() => setTrash(!trash)}>
-              <Icon name="trash" />
-              <span>{t.deleted}</span>
-              <small>{deleted.length}</small>
+        {!guest && (
+          <footer>
+            {trash && (
+              <ul>
+                {deleted.map((w) => (
+                  <li key={w.id} className="row">
+                    <span>{w.title}</span>
+                    <Button onClick={() => (store.edit((d) => d.wall(w.id, { gone: false })), onWall(w.id))}>
+                      {t.restore}
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {deleted.length > 0 && (
+              <button type="button" className="row" aria-expanded={trash} onClick={() => setTrash(!trash)}>
+                <Icon name="trash" />
+                <span>{t.deleted}</span>
+                <small>{deleted.length}</small>
+              </button>
+            )}
+            {!store.door(wall) && store.tops().length > 1 && (
+              <button type="button" className="row" onClick={() => store.edit((d) => d.wall(wall, { gone: true }))}>
+                <Icon name="close" />
+                <span>{t.deleteWall}</span>
+              </button>
+            )}
+            <button type="button" className="row" onClick={onAccount}>
+              <Icon name="person" />
+              <span>{t.account}</span>
             </button>
-          )}
-          {!store.door(wall) && store.tops().length > 1 && (
-            <button type="button" className="row" onClick={() => store.edit((d) => d.wall(wall, { gone: true }))}>
-              <Icon name="close" />
-              <span>{t.deleteWall}</span>
+            <button type="button" className="row" onClick={onAbout}>
+              <Icon name="info" />
+              <span>{t.aboutWall}</span>
             </button>
-          )}
-          <button type="button" className="row" onClick={onAccount}>
-            <Icon name="person" />
-            <span>{t.account}</span>
-          </button>
-        </footer>
+            {others.length > 0 && (
+              <nav className="others" aria-label={t.yourApps}>
+                {named(others).map((a) => (
+                  <a key={a.url} href={a.url} referrerPolicy="no-referrer" aria-label={a.name} title={a.name}>
+                    <Mark app={a.app} />
+                  </a>
+                ))}
+              </nav>
+            )}
+          </footer>
+        )}
       </aside>
     </>
   )

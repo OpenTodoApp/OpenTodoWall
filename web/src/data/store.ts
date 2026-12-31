@@ -1,6 +1,6 @@
 import { Clock, newID } from './clock'
 import type { DB } from './db'
-import { State, type Card, type Change, type Kind, type Line, type Value, type Wall } from './model'
+import { State, type Card, type Change, type Kind, type Comment, type Line, type Value, type Wall } from './model'
 
 type Write = { kind: Kind; entity: string; field: string; value: Value }
 type Fields<T> = Partial<Omit<T, 'id'>>
@@ -18,6 +18,7 @@ export class Draft {
   add(kind: 'card', fields: Fields<Card>): string
   add(kind: 'line', fields: Fields<Line>): string
   add(kind: 'wall', fields: Fields<Wall>): string
+  add(kind: 'comment', fields: Fields<Comment>): string
   add(kind: Kind, fields: object): string {
     const id = newID()
     this.write(kind, id, fields)
@@ -31,6 +32,9 @@ export class Draft {
   }
   wall(id: string, fields: Fields<Wall>) {
     this.write('wall', id, fields)
+  }
+  comment(id: string, fields: Fields<Comment>) {
+    this.write('comment', id, fields)
   }
   private write(kind: Kind, entity: string, fields: object) {
     for (const [field, value] of Object.entries(fields))
@@ -88,6 +92,16 @@ export class Store {
       news = this.state.apply(c) || news
     }
     if (news) this.tell()
+  }
+
+  /** Only these are in sight any more, for a guest: the rest is forgotten, but for what still waits to be sent. */
+  async keepOnly(ids: string[]) {
+    await this.settled()
+    const waiting = (await this.db.outbox(1_000_000)).map((c) => c.entity)
+    const left = this.state.keepOnly(new Set([...ids, ...waiting]))
+    if (!left.length) return
+    await this.db.forget(left)
+    this.tell()
   }
 
   /** Does one step. Fields that would not change are left out; a step that changes nothing is none. With `join` it is
@@ -210,8 +224,17 @@ export class Store {
     return this.on().lines.get(wall) ?? []
   }
 
+  /** What was said about the cards of a wall that are there, the oldest first. */
+  commentsOf(wall: string): Comment[] {
+    return this.on().comments.get(wall) ?? []
+  }
+
   private onAt = -1
-  private onNow = { cards: new Map<string, Card[]>(), lines: new Map<string, Line[]>() }
+  private onNow = {
+    cards: new Map<string, Card[]>(),
+    lines: new Map<string, Line[]>(),
+    comments: new Map<string, Comment[]>(),
+  }
   private on() {
     if (this.onAt !== this.version) {
       this.onAt = this.version
@@ -225,6 +248,7 @@ export class Store {
 export function byWall(state: State) {
   const cards = new Map<string, Card[]>()
   const lines = new Map<string, Line[]>()
+  const comments = new Map<string, Comment[]>()
   const push = <T>(map: Map<string, T[]>, key: string, value: T) => {
     const list = map.get(key)
     if (list) list.push(value)
@@ -235,7 +259,12 @@ export function byWall(state: State) {
     list.sort((a, b) => Number(b.type === 'zone') - Number(a.type === 'zone') || a.z - b.z || (a.id < b.id ? -1 : 1))
   for (const l of state.lines.values())
     if (!l.gone && !state.cards.get(l.a)?.gone && !state.cards.get(l.b)?.gone) push(lines, l.wall, l)
-  return { cards, lines }
+  for (const c of state.comments.values()) {
+    const card = state.cards.get(c.card)
+    if (!c.gone && c.text && card && !card.gone) push(comments, card.wall, c)
+  }
+  for (const list of comments.values()) list.sort((a, b) => a.when - b.when)
+  return { cards, lines, comments }
 }
 
 const byAge = (state: State) => (a: Wall, b: Wall) => {

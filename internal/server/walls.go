@@ -35,6 +35,7 @@ func (s *Server) wallRoutes() {
 	s.handle("GET /api/v1/changes", signedIn, s.changes)
 	s.handle("POST /api/v1/changes", signedIn.upTo(maxSync), s.addChanges)
 	s.handle("GET /api/v1/news", signedIn, s.newsStream)
+	s.handle("POST /api/v1/here", signedIn, s.here)
 	s.handle("GET /api/v1/walls/{id}/history", signedIn, s.history)
 	s.handle("GET /api/v1/pictures/{hash}", signedIn, s.picture)
 	s.handle("POST /api/v1/fetch-picture", signedIn, s.fetchPicture)
@@ -48,6 +49,8 @@ var schema = map[string]map[string]bool{
 	"wall": fields("title", "gone"),
 	"card": fields("wall", "type", "x", "y", "w", "h", "z", "gone", "text", "color", "picture", "colors", "url", "to", "path", "size", "task", "done", "due"),
 	"line": fields("wall", "a", "b", "text", "gone"),
+	// guest is the server's to say; when is the time it was written, in milliseconds.
+	"comment": fields("wall", "card", "text", "by", "when", "done", "gone", "guest"),
 }
 
 func fields(names ...string) map[string]bool {
@@ -81,32 +84,45 @@ func (s *Server) checkChange(c store.Change) error {
 }
 
 func (s *Server) addChanges(w http.ResponseWriter, r *http.Request, _ *visitor) error {
+	list, err := s.readChanges(r)
+	if err != nil {
+		return err
+	}
+	return s.keep(w, r, list)
+}
+
+func (s *Server) readChanges(r *http.Request) ([]store.Change, error) {
 	var in struct {
 		Changes []store.Change `json:"changes"`
 	}
 	if err := read(r, &in); err != nil {
-		return err
+		return nil, err
 	}
 	if len(in.Changes) > maxChanges {
-		return errTooLarge
+		return nil, errTooLarge
 	}
 	for i, c := range in.Changes {
 		if err := s.checkChange(c); err != nil {
-			return err
+			return nil, err
 		}
 		var small bytes.Buffer
 		if err := json.Compact(&small, c.Value); err != nil {
-			return errUnclear
+			return nil, errUnclear
 		}
 		in.Changes[i].Value = small.Bytes()
 	}
-	fresh, err := s.Store.Apply(r.Context(), in.Changes)
+	return in.Changes, nil
+}
+
+// keep writes changes that may be written, and tells whoever is looking.
+func (s *Server) keep(w http.ResponseWriter, r *http.Request, list []store.Change) error {
+	fresh, err := s.Store.Apply(r.Context(), list)
 	if err != nil {
 		return err
 	}
 	if fresh {
 		s.news.tell()
-		s.lookSoon(in.Changes)
+		s.lookSoon(list)
 	}
 	w.WriteHeader(http.StatusNoContent)
 	return nil
@@ -175,16 +191,34 @@ func (n *news) tell() {
 	}
 }
 
-// newsStream says "changed" to an open app whenever something did; the app then asks for the changes.
+// newsStream says "changed" to an open app whenever something did; the app then asks for the changes. It says too who
+// else is here and what they look at.
 func (s *Server) newsStream(w http.ResponseWriter, r *http.Request, v *visitor) error {
 	out := http.NewResponseController(w)
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("X-Accel-Buffering", "no")
+	key, leave, err := s.comes(r, v)
+	if err != nil {
+		return err
+	}
+	defer leave()
+	reaches, err := s.reachOf(r.Context(), v)
+	if err != nil {
+		return err
+	}
 	beat := time.NewTicker(25 * time.Second) // proxies close what is silent
 	defer beat.Stop()
-	said := ": hello\n\n"
+	said, people := ": hello\n\n", key != ""
+	// Each is asked for again only after it was heard, and before what it tells is written, so that nothing is missed.
+	changed, moved := s.news.next(), s.present.next()
 	for {
-		changed := s.news.next() // before writing, so that nothing is missed meanwhile
+		if people {
+			list, err := json.Marshal(s.present.others(key, reaches))
+			if err != nil {
+				return err
+			}
+			said, people = said+"event: people\ndata: "+string(list)+"\n\n", false
+		}
 		if _, err := io.WriteString(w, said); err != nil {
 			return nil // the app is gone
 		}
@@ -194,7 +228,26 @@ func (s *Server) newsStream(w http.ResponseWriter, r *http.Request, v *visitor) 
 		select {
 		case <-r.Context().Done():
 			return nil
+		case <-moved:
+			said, people = "", key != ""
+			select {
+			case <-r.Context().Done():
+				return nil
+			case <-time.After(calm):
+			}
+			moved = s.present.next()
 		case <-changed:
+			changed = s.news.next()
+			// A guest may see more walls now, or none.
+			if v.share != nil {
+				if again, err := s.visitor(r); err != nil || again == nil {
+					_, _ = io.WriteString(w, "data: changed\n\n") // the app asks, and is told that the link is over
+					return nil
+				}
+				if reaches, err = s.reachOf(r.Context(), v); err != nil {
+					return nil
+				}
+			}
 			said = "data: changed\n\n"
 		case <-beat.C:
 			// A device signed out elsewhere hears no more.
