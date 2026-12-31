@@ -68,6 +68,21 @@ var migrations = []string{
 	   size INTEGER NOT NULL,
 	   added_at INTEGER NOT NULL
 	 ) STRICT;`,
+	`CREATE TABLE tasks ( -- what a card and its task in OpenTodo both said when they were last compared
+	   card TEXT PRIMARY KEY,
+	   task TEXT NOT NULL,
+	   title TEXT NOT NULL,
+	   due TEXT NOT NULL,
+	   done INTEGER NOT NULL
+	 ) STRICT;
+	 CREATE TABLE tokens ( -- for an agent or the command line
+	   id TEXT PRIMARY KEY,
+	   hash BLOB NOT NULL UNIQUE, -- sha256 of the token
+	   name TEXT NOT NULL,
+	   created_at INTEGER NOT NULL,
+	   used_at INTEGER NOT NULL -- 0 before the first time
+	 ) STRICT;
+	 CREATE INDEX changes_type ON changes(value) WHERE field = 'type';`,
 }
 
 // File is the name of the database file in the data folder.

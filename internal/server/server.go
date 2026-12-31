@@ -13,6 +13,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/OpenTodoApp/OpenTodoWall/internal/outbound"
+	"github.com/OpenTodoApp/OpenTodoWall/internal/secrets"
 	"github.com/OpenTodoApp/OpenTodoWall/internal/store"
 )
 
@@ -29,7 +31,9 @@ type Config struct {
 	App     fs.FS
 	// Demo gives each visitor a sandbox of their own (demo.go).
 	Demo bool
-	Log  *slog.Logger
+	// Out reaches the apps the owner connects, and nothing else.
+	Out *outbound.Client
+	Log *slog.Logger
 	// Now is the clock; nothing else here asks for the time.
 	Now func() time.Time
 }
@@ -42,6 +46,9 @@ type Server struct {
 	limit  limiter
 	news   news
 	boxes  sandboxes
+	tokens *secrets.File
+	// soon asks for a look at OpenTodo without waiting for the next one.
+	soon chan struct{}
 }
 
 type route struct {
@@ -52,6 +59,8 @@ type route struct {
 // policy says who may call a route. The zero value is not a policy, so that one cannot be forgotten.
 type policy struct {
 	kind, reason string
+	// tokens says that an agent's token may call it too.
+	tokens bool
 	// body is the most bytes a request may send; 0 is maxBody.
 	body int64
 }
@@ -64,8 +73,16 @@ func public(reason string) policy { return policy{kind: "public", reason: reason
 // upTo lets a route take a larger body.
 func (p policy) upTo(bytes int64) policy { p.body = bytes; return p }
 
+// withToken opens a route to an agent's token as well: only the tools have it, so that a token can reach neither the
+// account nor the other apps.
+func (p policy) withToken() policy { p.tokens = true; return p }
+
 // visitor is who asks; nil on a public route without a sign-in.
-type visitor struct{ session []byte }
+type visitor struct {
+	session []byte
+	// token says that an agent asks, with a token instead of a cookie.
+	token bool
+}
 
 type handler func(w http.ResponseWriter, r *http.Request, v *visitor) error
 
@@ -73,7 +90,7 @@ const maxBody = 64 << 10
 
 // New makes the server.
 func New(c Config) *Server {
-	s := &Server{Config: c, mux: http.NewServeMux(), limit: limiter{every: time.Minute, most: 10}}
+	s := &Server{Config: c, mux: http.NewServeMux(), limit: limiter{every: time.Minute, most: 10}, tokens: secrets.Open(c.Store.Dir(), "links"), soon: make(chan struct{}, 1)}
 	s.handle("GET /healthz", public("the container's health check"), s.health)
 	s.handle("GET /api/v1/status", public("the app asks what this server is and who is signed in before anything else"), s.status)
 	s.handle("/api/", signedIn, func(http.ResponseWriter, *http.Request, *visitor) error { return errNotFound })
@@ -81,6 +98,8 @@ func New(c Config) *Server {
 	s.handle("POST /api/v1/demo", public("a visitor of the public demo gets a sandbox; not found on any other server"), s.demo)
 	s.accountRoutes()
 	s.wallRoutes()
+	s.familyRoutes()
+	s.agentRoutes()
 	return s
 }
 
@@ -97,6 +116,9 @@ func (s *Server) handle(pattern string, p policy, h handler) {
 		v, err := s.visitor(r)
 		if err == nil && v == nil && p.kind != "public" {
 			err = errSignedOut
+		}
+		if err == nil && v != nil && v.token && !p.tokens {
+			err = errNoTokens
 		}
 		if err == nil {
 			err = h(w, r, v)
@@ -136,8 +158,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			s.fail(w, r, errors.New("panic")) // the value may hold data
 		}
 	}()
-	// A browser sends the cookie by itself, so a change must come from this app's page.
-	if r.Method != http.MethodGet && r.Method != http.MethodHead && !s.ownOrigin(r) {
+	// A browser sends the cookie by itself, never a token, so a change must come from this app's page.
+	if r.Method != http.MethodGet && r.Method != http.MethodHead && bearer(r) == "" && !s.ownOrigin(r) {
 		s.fail(w, r, errOrigin)
 		return
 	}
@@ -173,6 +195,7 @@ func (f *failure) Error() string { return f.Code }
 
 var (
 	errSignedOut = &failure{http.StatusUnauthorized, "signed_out", "Sign in first."}
+	errNoTokens  = &failure{http.StatusForbidden, "no_tokens", "A token is only for the tools."}
 	errUnclear   = &failure{http.StatusBadRequest, "unclear", "The request could not be read."}
 	errSlowDown  = &failure{http.StatusTooManyRequests, "slow_down", "Too many attempts. Wait a minute."}
 	errNotFound  = &failure{http.StatusNotFound, "not_found", "There is no such thing here."}
@@ -234,7 +257,7 @@ func (s *Server) app(w http.ResponseWriter, r *http.Request, _ *visitor) error {
 		return errNotFound
 	}
 	name := strings.TrimPrefix(path.Clean(r.URL.Path), "/")
-	if name == "" || strings.HasPrefix(name, "w/") { // a wall's own address is the app's page
+	if name == "" || name == "add" || strings.HasPrefix(name, "w/") { // a wall's own address, and the page that adds to one, are the app's page
 		name = "index.html"
 	}
 	info, err := fs.Stat(s.App, name)

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { api, type Person } from './api'
+import { api, type Links, type Person } from './api'
+import { Connect } from './Connect'
 import { sayRefusal } from './Gate'
 import { t } from './i18n'
 import { Button, Field } from './ui/ui'
@@ -8,6 +9,8 @@ export function Account({
   me,
   version,
   demo,
+  links,
+  onLinks,
   unsent,
   onOut,
   onClose,
@@ -15,6 +18,8 @@ export function Account({
   me: Person
   version: string
   demo: boolean
+  links: Links
+  onLinks: (links: Links) => void
   unsent: () => Promise<boolean>
   onOut: () => Promise<void>
   onClose: () => void
@@ -61,6 +66,7 @@ export function Account({
         <br />
         {demo ? t.demoBody : me.email}
       </p>
+      {!demo && <Connect links={links} onLinks={onLinks} />}
       {!demo && (
         <form onSubmit={change}>
           <input type="hidden" autoComplete="username" value={me.email} readOnly />

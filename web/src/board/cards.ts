@@ -2,7 +2,7 @@ import type { Card } from '../data/model'
 import type { Pictures } from '../data/pictures'
 import { icon } from '../ui/icons'
 import { isDark } from './colour'
-import { LINK_TOP, linkText, PAD } from './geometry'
+import { LINK_TOP, PAD, wordsOf } from './geometry'
 import { site, type Source } from './paint'
 import { linesOf, looksOf } from './text'
 
@@ -64,7 +64,7 @@ export function show(img: HTMLImageElement, c: Card, pictures: Pictures, wide: n
 function words(c: Card, top: number): HTMLElement {
   const box = make('div', 'words')
   const looks = looksOf(c.size)
-  for (const l of linesOf(c.type === 'link' ? linkText(c) : c.text, c.w - 2 * PAD.x, c.size)) {
+  for (const l of linesOf(wordsOf(c), c.w - 2 * PAD.x, c.size)) {
     const line = make('div', `line line-${l.style}`)
     line.dir = 'auto'
     line.style.top = `${top + l.y}px`

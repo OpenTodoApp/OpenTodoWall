@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 
 import { linked } from './board/cards'
 import { contentOf, site } from './board/paint'
-import { inside, reading } from './board/geometry'
+import { inside, reading, wordsOf } from './board/geometry'
 import { styleOf, toggleLine } from './board/text'
 import type { Card } from './data/model'
 import type { Pictures } from './data/pictures'
@@ -104,7 +104,22 @@ export function Page({
           </a>
         )
       default:
-        return writing === c.id ? (
+        return writing === c.id && c.type === 'task' ? (
+          <input
+            key={c.id}
+            className="card card-task"
+            autoFocus
+            dir="auto"
+            defaultValue={c.text}
+            maxLength={500}
+            onKeyDown={(e) => (e.key === 'Enter' || e.key === 'Escape') && e.currentTarget.blur()}
+            onBlur={(e) => {
+              const text = e.target.value.trim()
+              if (text) store.edit((d) => d.card(c.id, { text }))
+              setWriting(null)
+            }}
+          />
+        ) : writing === c.id ? (
           <textarea
             key={c.id}
             className="card card-note"
@@ -122,7 +137,11 @@ export function Page({
           <Note
             key={c.id}
             card={c}
-            onTick={(line) => store.edit((d) => d.card(c.id, { text: toggleLine(c.text, line) }))}
+            onTick={(line) =>
+              store.edit((d) =>
+                d.card(c.id, c.type === 'task' ? { done: !c.done } : { text: toggleLine(c.text, line) }),
+              )
+            }
             onWrite={() => setWriting(c.id)}
           />
         )
@@ -156,49 +175,51 @@ const Bricks = ({ children }: { children: React.ReactNode[] }) => (
 function Note({ card, onTick, onWrite }: { card: Card; onTick: (line: number) => void; onWrite: () => void }) {
   return (
     <div
-      className={`card card-note${card.color ? ` paper-${card.color}` : ''}${card.size === 'big' ? ' big' : ''}`}
+      className={`card card-${card.type}${card.color ? ` paper-${card.color}` : ''}${card.size === 'big' ? ' big' : ''}`}
       onClick={(e) => !(e.target as Element).closest('a, button') && onWrite()}
     >
-      {card.text.split('\n').map((written, i) => {
-        const [style, text] = styleOf(written)
-        if (style === 'heading')
+      {wordsOf(card)
+        .split('\n')
+        .map((written, i) => {
+          const [style, text] = styleOf(written)
+          if (style === 'heading')
+            return (
+              <h3 key={i} dir="auto">
+                {text}
+              </h3>
+            )
+          const done = style === 'done'
           return (
-            <h3 key={i} dir="auto">
-              {text}
-            </h3>
+            <p key={i} className={`line-${style}`} dir="auto">
+              {style === 'item' && <span className="bullet" />}
+              {(done || style === 'todo') && (
+                <button
+                  type="button"
+                  className="tick"
+                  role="checkbox"
+                  aria-checked={done}
+                  aria-label={text}
+                  onClick={() => onTick(i)}
+                >
+                  <Icon name="check" />
+                </button>
+              )}
+              <span>
+                {text
+                  ? linked(text).map((part, k) =>
+                      typeof part === 'string' ? (
+                        part
+                      ) : (
+                        <a key={k} href={(part as HTMLAnchorElement).href} target="_blank" rel="noopener noreferrer">
+                          {part.textContent}
+                        </a>
+                      ),
+                    )
+                  : ' '}
+              </span>
+            </p>
           )
-        const done = style === 'done'
-        return (
-          <p key={i} className={`line-${style}`} dir="auto">
-            {style === 'item' && <span className="bullet" />}
-            {(done || style === 'todo') && (
-              <button
-                type="button"
-                className="tick"
-                role="checkbox"
-                aria-checked={done}
-                aria-label={text}
-                onClick={() => onTick(i)}
-              >
-                <Icon name="check" />
-              </button>
-            )}
-            <span>
-              {text
-                ? linked(text).map((part, k) =>
-                    typeof part === 'string' ? (
-                      part
-                    ) : (
-                      <a key={k} href={(part as HTMLAnchorElement).href} target="_blank" rel="noopener noreferrer">
-                        {part.textContent}
-                      </a>
-                    ),
-                  )
-                : ' '}
-            </span>
-          </p>
-        )
-      })}
+        })}
       <button type="button" className="only-read" onClick={onWrite}>
         {t.edit}
       </button>

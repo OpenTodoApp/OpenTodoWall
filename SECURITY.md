@@ -36,7 +36,8 @@ first through the channel above.
 
 - The server binary and container image
 - The web app embedded in it, and what it keeps on a device
-- The API (`/api/v1/`) and signing in
+- The API (`/api/v1/`), the MCP server (`/mcp`), tokens and signing in
+- The command line (`otw`) and the browser extension
 
 ## Supported versions
 

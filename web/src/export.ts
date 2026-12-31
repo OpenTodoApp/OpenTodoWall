@@ -1,4 +1,5 @@
-import { rectOf } from './board/geometry'
+import { rectOf, wordsOf } from './board/geometry'
+import { SMALL } from './board/text'
 import { contentOf, paintAll, type Colours, type Source } from './board/paint'
 import type { Pictures } from './data/pictures'
 
@@ -84,7 +85,12 @@ export async function asCanvas(wall: string, source: Source, pictures: Pictures)
         nodes.push({
           ...box,
           type: 'text',
-          text: c.type === 'palette' ? c.colors.join('\n') : c.text.replace(/^\[( |x)\] /gim, '- [$1] '),
+          text:
+            c.type === 'palette'
+              ? c.colors.join('\n')
+              : wordsOf(c)
+                  .replaceAll(SMALL, '')
+                  .replace(/^\[( |x)\] /gim, '- [$1] '),
           ...PAPERS[c.color],
         })
     }

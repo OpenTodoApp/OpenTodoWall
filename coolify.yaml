@@ -8,6 +8,7 @@ services:
       - SERVICE_URL_WALL_8080
       - OTW_PUBLIC_URL=${SERVICE_URL_WALL}
       - OTW_DEMO=${OTW_DEMO:-false}
+      - OTW_ALLOW_PRIVATE=${OTW_ALLOW_PRIVATE:-false}
       - TZ=${TZ:-UTC}
     volumes:
       - wall-data:/data

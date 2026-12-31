@@ -1,0 +1,18 @@
+{
+  "manifest_version": 3,
+  "name": "OpenTodo Wall",
+  "version": "0.1.0",
+  "description": "__MSG_description__",
+  "default_locale": "en",
+  "action": { "default_title": "__MSG_add__" },
+  "background": { "service_worker": "background.js", "scripts": ["background.js"], "type": "module" },
+  "options_ui": { "page": "options.html", "open_in_tab": true },
+  "minimum_chrome_version": "121",
+  "commands": { "_execute_action": { "suggested_key": { "default": "Alt+Shift+W" } } },
+  "permissions": ["activeTab", "contextMenus", "storage"],
+  "content_security_policy": { "extension_pages": "default-src 'none'; script-src 'self'; style-src 'self'" },
+  "icons": { "192": "icon-192.png", "512": "icon-512.png" },
+  "browser_specific_settings": {
+    "gecko": { "id": "wall@open-todo.app", "strict_min_version": "128.0", "data_collection_permissions": { "required": ["none"] } }
+  }
+}

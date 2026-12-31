@@ -22,6 +22,7 @@ import {
   type Guide,
   type Point,
   type Rect,
+  wordsOf,
 } from './geometry'
 import {
   coloursOf,
@@ -34,7 +35,7 @@ import {
   type Colours,
   type Source,
 } from './paint'
-import { heightOf, linesOf, nextLine, toggleLine } from './text'
+import { heightOf, linesOf, nextLine, tasksIn, toggleLine } from './text'
 import { tidy, type Order } from './tidy'
 
 /** From this many cards in view on, they are painted on the canvas: they are small by then, and a browser moves one
@@ -817,10 +818,17 @@ export class Board {
     if (dx || dy) void this.fly({ z: cam.z, x: cam.x + dx, y: cam.y + dy }, this.writing ? 0 : 350)
   }
 
-  write(kind: 'note' | 'todo' | 'big' = 'note', at?: Point) {
+  write(kind: 'note' | 'todo' | 'big' | 'task' = 'note', at?: Point) {
     const text = kind === 'todo' ? '[ ] ' : kind === 'big' ? '# ' : ''
     const [id] = this.add(
-      [{ type: 'note', text, w: kind === 'big' ? 640 : 280, size: kind === 'big' ? 'big' : '' }],
+      [
+        {
+          type: kind === 'task' ? 'task' : 'note',
+          text,
+          w: kind === 'big' ? 640 : 280,
+          size: kind === 'big' ? 'big' : '',
+        },
+      ],
       at && { x: at.x + 130, y: at.y + 30 },
     )
     if (id) this.edit(id, true)
@@ -905,6 +913,33 @@ export class Board {
     this.store.edit((d) => this.chosen.forEach((c) => c.type === 'note' && d.card(c.id, { color })))
   }
 
+  /** The boxes of the note selected, as tasks under what is left of it. */
+  makeTasks() {
+    const [c] = this.chosen
+    if (this.past || c?.type !== 'note') return
+    const { tasks, rest } = tasksIn(c.text)
+    if (!tasks.length) return
+    const { top } = this
+    const left = { ...c, text: rest }
+    const cards = tasks.map((task) => ({ ...c, ...task, type: 'task' as const, color: '', size: '' }))
+    const heights = cards.map((o) => rectOf({ ...o }).h + 10)
+    const size = { w: c.w, h: heights.reduce((a, b) => a + b, -10) }
+    let p: Point = { x: c.x, y: rest ? c.y + rectOf(left).h + 10 : c.y }
+    if (this.cards.some((o) => o.id !== c.id && o.type !== 'zone' && meets(rectOf(o), { ...p, ...size })))
+      p = this.freeSpot({ x: 0, y: 0, ...size })
+    const ids: string[] = []
+    this.store.edit((d) => {
+      d.card(c.id, rest ? { text: rest } : { gone: true })
+      cards.forEach(({ text, done, w }, i) => {
+        const y = heights.slice(0, i).reduce((a, b) => a + b, p.y)
+        const at = { x: Math.round(p.x), y: Math.round(y), z: top + 1 + i }
+        ids.push(d.add('card', { type: 'task', wall: this.wall, text, done, w, ...at }))
+      })
+    })
+    this.select(ids)
+    this.reveal(bounds(this.chosen.map(rectOf)))
+  }
+
   /** The colours of the picture selected, as a card under it. */
   palette() {
     const [c] = this.chosen
@@ -972,7 +1007,7 @@ export class Board {
   /** Opens a card's words. A card is written in place, in a field that looks like it. */
   edit(id: string, fresh = false) {
     const c = this.card(id)
-    if (!c || this.past || !['note', 'link', 'zone', 'wall'].includes(c.type)) return
+    if (!c || this.past || !['note', 'link', 'zone', 'wall', 'task'].includes(c.type)) return
     this.finish()
     if (this.cam.z < 0.55)
       this.look({ ...this.fitting(rectOf(c), 1), z: Math.max(0.55, Math.min(1, this.fitting(rectOf(c), 1).z)) })
@@ -997,7 +1032,15 @@ export class Board {
     const grow = () => {
       if (!(field instanceof HTMLTextAreaElement) || !el) return
       field.style.height = '0'
-      const words = heightOf(linesOf(field.value, c.w - 2 * PAD.x, c.size)) + 2 * PAD.y
+      const words =
+        heightOf(
+          linesOf(
+            wordsOf({ ...c, type: c.type === 'task' ? 'task' : 'note', text: field.value }),
+            c.w - 2 * PAD.x,
+            c.size,
+          ),
+        ) +
+        2 * PAD.y
       const h = Math.max(words, field.scrollHeight)
       field.style.height = `${h}px`
       el.style.height = `${h}px`
@@ -1008,7 +1051,7 @@ export class Board {
       e.stopPropagation()
       if ((e as KeyboardEvent).isComposing) return
       const { key, metaKey, ctrlKey, shiftKey } = e as KeyboardEvent
-      if (key === 'Escape' || (key === 'Enter' && (title || metaKey || ctrlKey))) {
+      if (key === 'Escape' || (key === 'Enter' && (title || c.type === 'task' || metaKey || ctrlKey))) {
         e.preventDefault()
         this.finish()
         this.stage.focus()
@@ -1047,9 +1090,10 @@ export class Board {
     if (c) {
       const empty = !text.replace(/^(# |- |\[.\] )/, '').trim()
       this.store.edit((d) => {
-        if (c.type === 'note' && empty) d.card(c.id, { gone: true })
+        if ((c.type === 'note' || (c.type === 'task' && !c.task)) && empty) d.card(c.id, { gone: true })
         else if (empty) return
         else if (c.type === 'wall') d.wall(c.to, { title: text.trim() })
+        else if (c.type === 'task') d.card(c.id, { text: text.replace(/\s+/g, ' ').trim().slice(0, 500) })
         else d.card(c.id, { text })
       }, this.fresh)
     }
@@ -1393,7 +1437,8 @@ export class Board {
   /** Ticks a box in a note. */
   tick(card: string, source: number) {
     const c = this.live.cards(this.wall).find((o) => o.id === card)
-    if (c && !this.past) this.store.edit((d) => d.card(card, { text: toggleLine(c.text, source) }))
+    if (c && !this.past)
+      this.store.edit((d) => d.card(card, c.type === 'task' ? { done: !c.done } : { text: toggleLine(c.text, source) }))
   }
 
   /** Names the line selected. */
@@ -1446,5 +1491,5 @@ function resized(c: Card, r: Rect, dx: number, dy: number): Rect {
   return { ...r, w, h: Math.max(c.type === 'wall' ? HEAD + 60 : 70, r.h + dy) }
 }
 
-const INSIDE = ['type', 'text', 'color', 'picture', 'colors', 'url', 'to', 'path', 'size', 'w'] as const
+const INSIDE = ['type', 'text', 'color', 'picture', 'colors', 'url', 'to', 'path', 'size', 'w', 'done', 'due'] as const
 const differs = (a: Card, b: Card) => INSIDE.some((k) => a[k] !== b[k])

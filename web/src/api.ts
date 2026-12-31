@@ -47,6 +47,37 @@ export interface Page {
   more: boolean
 }
 
+/** An app of the family the server is connected to. */
+export interface Link {
+  url: string
+  account: string
+  /** Where new tasks go in OpenTodo; none is the Inbox. */
+  project?: string
+  /** What was wrong at the last look: the code of a refusal. */
+  problem?: string
+}
+export type App = 'opentodo' | 'read'
+export type Links = Partial<Record<App, Link>>
+export interface ShelfTask {
+  id: string
+  title: string
+  due: string
+}
+export interface Article {
+  id: number
+  url: string
+  title: string
+  source: string
+  quote?: string
+}
+
+export interface Token {
+  id: string
+  name: string
+  /** When it was last used, in seconds; 0 for never. */
+  used: number
+}
+
 export const api = {
   status: () => json<Status>(call('GET', '/status')),
   setup: (code: string, name: string, email: string, password: string) =>
@@ -55,6 +86,19 @@ export const api = {
   demo: () => json<{ me: Person }>(call('POST', '/demo')),
   signOut: () => call('POST', '/signout'),
   password: (old: string, next: string) => call('POST', '/password', { old, new: next }),
+  links: () => json<Links>(call('GET', '/links')),
+  link: (app: App, url: string, token: string, project = '') =>
+    json<Link>(call('PUT', `/links/${app}`, { url, token, project })),
+  unlink: (app: App) => call('DELETE', `/links/${app}`),
+  projects: () => json<{ projects: { id: string; name: string }[] }>(call('GET', '/links/opentodo/projects')),
+  shelfTasks: (q: string, signal: AbortSignal) =>
+    json<{ tasks: ShelfTask[] }>(call('GET', `/shelf/tasks?q=${encodeURIComponent(q)}`, undefined, signal)),
+  articles: (q: string, signal: AbortSignal) =>
+    json<{ articles: Article[] }>(call('GET', `/shelf/articles?q=${encodeURIComponent(q)}`, undefined, signal)),
+  tokens: () => json<{ tokens: Token[] }>(call('GET', '/tokens')),
+  addToken: (name: string) => json<{ secret: string }>(call('POST', '/tokens', { name })),
+  endToken: (id: string) => call('DELETE', `/tokens/${id}`),
+  fetchPicture: (url: string) => call('POST', '/fetch-picture', { url }),
   changes: (after: number) => json<Page>(call('GET', `/changes?after=${after}`)),
   send: (changes: Change[]) => call('POST', '/changes', { changes }),
   history: (wall: string, after: number) => json<Page>(call('GET', `/walls/${wall}/history?after=${after}`)),

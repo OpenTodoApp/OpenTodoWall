@@ -4,6 +4,8 @@
 // walls themselves are in the app's own database on the device.
 const SHELL = 'wall-shell-1'
 const PICTURES = 'wall-pictures'
+// What another app shared, until the page takes it (src/incoming.ts)
+const SHARED = 'wall-shared'
 
 self.addEventListener('install', (e) => {
   e.waitUntil(copyApp())
@@ -13,7 +15,7 @@ self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== SHELL && k !== PICTURES).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== SHELL && k !== PICTURES && k !== SHARED).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   )
 })
@@ -44,12 +46,27 @@ async function forgetOld(cache, page) {
 self.addEventListener('fetch', (e) => {
   const { request } = e
   const url = new URL(request.url)
+  if (request.method === 'POST' && url.pathname === '/add' && url.origin === self.location.origin)
+    return e.respondWith(shared(request))
   if (request.method !== 'GET' || url.origin !== self.location.origin) return
   if (url.pathname.startsWith('/api/v1/pictures/')) return e.respondWith(picture(request, url))
   if (url.pathname.startsWith('/api/') || url.pathname === '/healthz') return
   if (url.pathname.startsWith('/assets/')) return e.respondWith(copyFirst(request))
   e.respondWith(networkFirst(request, request.mode === 'navigate' ? '/' : request))
 })
+
+// A phone shares to the app by sending a form: its words go in the address, its pictures in a cache.
+async function shared(request) {
+  const form = await request.formData()
+  const to = new URLSearchParams()
+  for (const name of ['title', 'text', 'url']) if (form.get(name)) to.set(name, String(form.get(name)).slice(0, 20_000))
+  await caches.delete(SHARED)
+  const cache = await caches.open(SHARED)
+  const pictures = form.getAll('pictures').filter((f) => f instanceof File)
+  await Promise.all(pictures.map((f, i) => cache.put(`/shared/${i}/${encodeURIComponent(f.name)}`, new Response(f))))
+  if (pictures.length) to.set('shared', '1')
+  return Response.redirect(`/add?${to}`, 303)
+}
 
 async function picture(request, url) {
   const cache = await caches.open(PICTURES)

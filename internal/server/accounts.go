@@ -32,7 +32,20 @@ func (s *Server) setCookie(w http.ResponseWriter, r *http.Request, secret string
 		HttpOnly: true, Secure: s.secure(r), SameSite: http.SameSiteLaxMode})
 }
 
+// bearer is the token a request comes with, or "".
+func bearer(r *http.Request) string {
+	token, _ := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	return strings.TrimSpace(token)
+}
+
 func (s *Server) visitor(r *http.Request) (*visitor, error) {
+	if token := bearer(r); token != "" { // with a token, a cookie does not count
+		err := s.Store.UseToken(r.Context(), token, s.Now())
+		if errors.Is(err, store.ErrNotFound) {
+			return nil, nil
+		}
+		return &visitor{token: true}, err
+	}
 	c, err := r.Cookie(s.cookieName(r))
 	if err != nil {
 		return nil, nil

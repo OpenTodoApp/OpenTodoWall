@@ -32,7 +32,24 @@ What an attacker could try, what stops them, the test that shows it, and what is
 | --- | --- | --- |
 | Running a script from a note, a name or a link | The app writes text as text, never as HTML; a link opens only when it is http or https; the content security policy allows no inline script and nobody else's | `TestApp` for the policy |
 | A file that is not a picture, served as a page | The kind comes from the first bytes, five kinds are allowed (no SVG), with `nosniff` | `TestPictures` |
-| Telling a site that its link was pasted | Nothing is fetched: the server makes no request at all, and the app only to the server | the content security policy (`connect-src 'self'`) |
+| Telling a site that its link was pasted | A link is never fetched, and the app makes requests only to the server | the content security policy (`connect-src 'self'`) |
+
+## The other apps, and addresses
+
+| Threat | What stops it | Test |
+| --- | --- | --- |
+| Making the server read the network it is in (SSRF) | It asks only the two addresses the owner connects, and for a picture the owner adds by its address. The address is checked when connecting to it, after DNS: private ones are refused unless `OTW_ALLOW_PRIVATE=true`, those of cloud metadata always. Of an answer that is not a picture nothing is shown | `internal/outbound` tests, `TestFetchPicture` |
+| Taking the tokens of OpenTodo and Read | They never go to the browser, are encrypted in the database with a key kept in a file beside it, and are not sent on a redirect to another site | `internal/outbound` and `internal/server/family_test.go` |
+| Using the demo to reach others | Connecting apps, tokens and pictures by address are refused there | `TestDemoRefusesConnections` |
+
+## Agents, tokens and sending in
+
+| Threat | What stops it | Test |
+| --- | --- | --- |
+| A stolen token | It opens only the tools and `/mcp`: not the account, other tokens or the connected apps. It is kept hashed, shown once, and deleted in Account | `TestTokens` |
+| An agent told what to do by words on a wall | Those who write on the wall are the owner and what they connect; what an agent removes is a step in the history and can be taken back. The skill says to treat what it reads as data | not testable here |
+| A website adding things to a wall | `/add` only shows what would be added; nothing happens before the person presses Add | `scripts/e2e/family.mjs` |
+| The browser extension reading pages | It asks for no site's permission and holds no token: it opens `/add` with the address or words that were pressed | `extension/manifest.json` |
 
 ## A stolen or shared device
 
@@ -42,8 +59,8 @@ What an attacker could try, what stops them, the test that shows it, and what is
 
 ## Not defended
 
-- **Whoever can read the data folder reads everything.** Nothing in it is encrypted; the password and the sessions are
-  hashed.
+- **Whoever can read the data folder reads everything.** The walls are not encrypted; the password, sessions
+  and tokens are hashed, and the key to the other apps' tokens is in the same folder.
 - **Whoever can use an unlocked, signed-in device** reads the walls on it, without a network too.
 - **Http.** Without https, the password and the walls cross the network in the clear.
 - **The history keeps what was deleted.** A word taken off a wall is still in its history; there is no way yet to delete

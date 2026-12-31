@@ -127,3 +127,11 @@ func TestNoDemoWithoutAsking(t *testing.T) {
 	r := newRig(t)
 	r.want(r.call("POST", "/api/v1/demo", ""), http.StatusNotFound, "not_found")
 }
+
+func TestDemoRefusesConnections(t *testing.T) {
+	r := newDemo(t)
+	r.try()
+	r.want(r.call("PUT", "/api/v1/links/read", `{"url":"https://example.com","token":"x"}`), 403, "demo_app")
+	r.want(r.call("POST", "/api/v1/tokens", `{"name":"x"}`), 403, "demo_app")
+	r.want(r.call("POST", "/api/v1/fetch-picture", `{"url":"https://example.com/a.png"}`), 403, "demo_app")
+}

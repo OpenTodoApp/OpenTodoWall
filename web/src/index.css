@@ -567,6 +567,10 @@ dialog.panel small {
 .line-done {
   font: 400 15px/24px var(--font);
 }
+.line-small {
+  font: 400 13px/20px var(--font);
+  color: var(--color-muted);
+}
 .line-done {
   color: var(--color-muted);
   text-decoration: line-through;
@@ -622,6 +626,7 @@ dialog.panel small {
 .card.writing {
   z-index: 100001 !important;
 }
+.card-task.writing > .words,
 .card-note.writing > .words,
 .card-link.writing > :not(.field) {
   visibility: hidden;
@@ -640,6 +645,10 @@ dialog.panel small {
   -webkit-user-select: text;
   font: 400 15px/22px var(--font);
   padding: 13px 15px;
+}
+.field-task {
+  padding-inline-start: 43px;
+  line-height: 24px;
 }
 .field-big {
   font: 650 40px/44px var(--font);
@@ -871,6 +880,152 @@ dialog.panel small {
 .nothing {
   padding: 9px;
 }
+.shelf {
+  width: 286px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 10px;
+  background: var(--color-side);
+  border-inline-start: 1px solid var(--color-line);
+}
+.shelf > header,
+.shelf [role='tablist'] {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.shelf > header {
+  justify-content: space-between;
+}
+.shelf [role='tab'] {
+  min-height: 34px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  font-weight: 600;
+  color: var(--color-muted);
+}
+.shelf [aria-selected='true'] {
+  color: var(--color-default);
+  background: var(--color-selected);
+}
+.shelf > input {
+  flex: none;
+  height: 38px;
+  padding: 0 11px;
+  border: 1px solid var(--color-line);
+  border-radius: 9px;
+  background: var(--color-surface);
+}
+.shelf > ul {
+  flex: 1;
+  overflow: auto;
+  display: grid;
+  align-content: start;
+  gap: 7px;
+  margin: 0 -10px;
+  padding: 2px 10px;
+}
+.shelf li {
+  border-radius: 10px;
+  background: var(--color-surface);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+.shelf li button {
+  display: grid;
+  width: 100%;
+  padding: 9px 12px;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.shelf li button:hover {
+  background: var(--color-hover);
+}
+.shelf li small {
+  color: var(--color-muted);
+}
+.shelf li .quote {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
+  padding-block: 0;
+  margin: 8px 0;
+  border-inline-start: 3px solid var(--color-accent-text);
+  color: var(--color-muted);
+}
+.apps {
+  display: grid;
+  gap: 14px;
+  padding-block: 14px;
+  border-block: 1px solid var(--color-line);
+}
+.apps li {
+  display: grid;
+  gap: 10px;
+}
+.apps li > div:not(.made) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.apps li > div:not(.made) .button {
+  flex: none;
+}
+.apps label:has(select) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--color-muted);
+}
+.apps select {
+  max-width: 60%;
+  height: 36px;
+  padding: 0 8px;
+  font: inherit;
+  color: var(--color-default);
+  background: var(--color-surface);
+  border: 1px solid var(--color-input);
+  border-radius: 8px;
+}
+.apps .made,
+.add-to .coming {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--color-hover);
+  overflow-wrap: anywhere;
+}
+.apps .made code {
+  font-size: 12px;
+  user-select: all;
+}
+.add-to .coming {
+  max-height: 40vh;
+  overflow: auto;
+}
+.add-to .coming small {
+  display: block;
+}
+.add-to .coming img {
+  max-width: 100%;
+  max-height: 180px;
+  border-radius: 8px;
+}
+.add-to select {
+  height: 42px;
+  padding: 0 10px;
+  font: inherit;
+  color: inherit;
+  background: var(--color-surface);
+  border: 1px solid var(--color-input);
+  border-radius: 9px;
+}
 .time {
   position: absolute;
   z-index: 6;
@@ -982,6 +1137,7 @@ dialog.panel small {
 .page .card-image img {
   height: 100%;
 }
+.page .card-task,
 .page .card-note {
   padding: 13px 15px;
   font-size: 16px;
@@ -1004,12 +1160,18 @@ dialog.panel small {
   font-weight: 720;
   letter-spacing: -0.045em;
 }
+.page .card-task p,
 .page .card-note p {
   display: flex;
   align-items: baseline;
   gap: 10px;
   position: relative;
   font: inherit;
+}
+/* The day of a task, under its words */
+.page .card-task p.line-small {
+  padding-inline-start: 32px;
+  font-size: 13px;
 }
 .page .line-done > span {
   color: var(--color-muted);
@@ -1078,6 +1240,14 @@ dialog.panel small {
     z-index: 41;
     inset: 0 auto 0 0;
     width: 286px;
+    padding-top: max(16px, env(safe-area-inset-top));
+    box-shadow: var(--lift);
+  }
+  .shelf {
+    position: fixed;
+    z-index: 41;
+    inset: 0 0 0 auto;
+    width: min(330px, 88%);
     padding-top: max(16px, env(safe-area-inset-top));
     box-shadow: var(--lift);
   }
