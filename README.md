@@ -32,7 +32,7 @@ Free, open source, on your own server. Part of the <a href="https://github.com/O
 <p align="center"><strong>A wall can hold another wall.</strong> Zoom in and you are inside it. Zoom out and you are back.</p>
 
 > [!NOTE]
-> **Early work.** There is no release yet: build it from this repository. Sharing a wall and importing from Milanote come next.
+> **Early work.** There is no release yet: build it from this repository. Importing from Milanote comes next.
 
 ## Throw it all on. Tidy up later.
 
@@ -60,6 +60,16 @@ Nobody likes pinching around a poster. On a phone the same wall reads from top t
 to tick. The wall itself is one tap away.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/phones-dark.webp"><img src="docs/images/phones-light.webp" alt="Three phone screens: the festival's wall as a page, its Poster section with a list to tick, and another wall shown as a wall"></picture>
+
+## Send a link. That is all they need.
+
+To look, to comment or to edit, without an account. See who is here and where they point, follow what they look at, and
+talk about a card beside it. A link opens that wall and the walls inside it, nothing else, and you can end it at any time.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/together-dark.webp"><img src="docs/images/together-light.webp" alt="Three people on the festival's wall: the pointers of Grace and Linus with their names, and beside the wall the comments on a palette and on a painting, with an answer"></picture>
+
+Then press <kbd>P</kbd> and the wall is a talk: all of it first, then one section after another. Whoever has the link can
+follow from afar.
 
 ## Next to the rest of your life
 
@@ -94,6 +104,7 @@ English and Italian, light and dark.
 | <kbd>D</kbd> | Draw | <kbd>0</kbd> | The whole wall |
 | <kbd>K</kbd> | Task, with OpenTodo connected | <kbd>+</kbd> <kbd>-</kbd> | Zoom |
 | <kbd>Enter</kbd> | Write in a card, or open a wall | <kbd>Space</kbd> and drag | Move around |
+| <kbd>P</kbd> | Present | <kbd>M</kbd> | Comments |
 | <kbd>Esc</kbd> | Let go, then out to the wall around | Arrows | Move what is selected |
 
 With <kbd>Ctrl</kbd> or <kbd>⌘</kbd>: <kbd>Z</kbd> undo, <kbd>D</kbd> duplicate, <kbd>A</kbd> select all. In a note, `# `
@@ -106,8 +117,9 @@ makes a heading, `- ` a bullet and `[ ] ` a box.
 **You gain** a board with no limit on cards ([Milanote's free plan holds 100](https://help.milanote.com/en/articles/3600885-is-there-a-trial-version-of-the-pro-plan)),
 that opens without a network, remembers every step, and stays on your own server.
 
-**You would miss,** for now, sharing a board, working on it together, and bringing your boards along. If you need those
-today, wait a little. They come next.
+You also keep what boards are for: a link to share one, comments, and working on it together.
+
+**You would miss,** for now, a way to bring your boards along. It comes next.
 
 ## Run it
 
@@ -119,7 +131,8 @@ docker compose up -d
 docker compose logs wall
 ```
 
-Open http://localhost:8083 and make your account with the code in the log. A server is for one person.
+Open http://localhost:8083 and make your account with the code in the log. A server has one owner; everyone else
+comes in with a link.
 
 Give it a domain with https (a reverse proxy such as Caddy, or Coolify with [`coolify.yaml`](coolify.yaml)): browsers let
 an app open without a network, and be installed, only over https or on localhost.
@@ -144,7 +157,7 @@ put the copy in place of `wall.db`.
 ## Connect it
 
 **OpenTodo and Read:** Account › Connect, with a token made in each of them. Tasks of an OpenTodo account with end-to-end
-encryption cannot be read by a server, so they cannot be shown.
+encryption cannot be read by a server, so they cannot be shown. Your other OpenTodo apps are then icons at the side of Wall.
 
 **Claude and other agents:** Account › New token gives the command for Claude Code. Any other client: `https://<your
 wall>/mcp` (Streamable HTTP) with `Authorization: Bearer <token>`. The [skill](skills/opentodo-wall/SKILL.md) tells an

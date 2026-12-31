@@ -3,7 +3,8 @@
 // Needs Playwright (as `make app`) and ffmpeg with WebP. family-*.webp needs an OpenTodo and a Read with something in
 // them: OPENTODO and READ, each "address token".
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createHash, randomUUID } from 'node:crypto'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { enter, HOME, start, watch } from './e2e/server.mjs'
@@ -48,14 +49,19 @@ class Film {
 }
 
 const app = await start({ OTW_DEMO: 'true' })
+// One demo for light and one for dark: an address gets three at most.
+const demos = {}
 const visit = async (colorScheme, options, clock = false) => {
-  const context = await app.browser.newContext({ locale: 'en-GB', timezoneId: 'Europe/Rome', colorScheme, ...options })
+  const context = await app.browser.newContext({
+    locale: 'en-GB', timezoneId: 'Europe/Rome', colorScheme, storageState: demos[colorScheme], ...options,
+  })
   const page = await context.newPage()
   if (clock) await page.clock.install()
   await watch(page)
   await page.goto(HOME)
-  await page.getByRole('button', { name: 'Try the demo' }).click()
+  if (!demos[colorScheme]) await page.getByRole('button', { name: 'Try the demo' }).click()
   await page.waitForFunction(() => window.board?.wall)
+  demos[colorScheme] ??= await context.storageState()
   await page.waitForLoadState('networkidle').catch(() => {})
   await page.waitForTimeout(800)
   return page
@@ -103,36 +109,6 @@ const theme = async (scheme) => {
     film.save(`history-${scheme}`)
     await page.context().close()
   }
-  if (wanted('tidy')) {
-    const page = await visit(scheme, COMPUTER, true)
-    await page.getByRole('button', { name: 'Walls', exact: true }).click()
-    await page.evaluate(() => {
-      const { store, board } = window
-      let seed = 11
-      const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
-      const all = [...store.state.cards.values()].filter((c) => c.type === 'image' && !c.gone)
-      let id = ''
-      store.edit((d) => {
-        id = d.add('wall', { title: 'Everything we like' })
-        all.forEach((c, i) => {
-          const w = 200
-          d.add('card', { wall: id, type: 'image', picture: c.picture, colors: c.colors, text: c.text, w, h: Math.round((c.h * w) / c.w),
-            x: Math.round((i % 6) * 165 + random() * 110), y: Math.round(Math.floor(i / 6) * 150 + random() * 100), z: i + 1 })
-        })
-      })
-      board.open(id)
-    })
-    await page.waitForTimeout(1200)
-    await stop(page)
-    const film = new Film(page)
-    await page.evaluate(() => document.activeElement.blur())
-    await film.frame(1500)
-    await page.keyboard.press('c')
-    await film.run(1240)
-    await film.frame(2600)
-    film.save(`tidy-${scheme}`)
-    await page.context().close()
-  }
   if (wanted('colour')) {
     const page = await visit(scheme, { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1.5 })
     await page.getByRole('button', { name: 'Walls', exact: true }).click()
@@ -168,11 +144,140 @@ const theme = async (scheme) => {
     still(await frame.screenshot({ omitBackground: true }), `phones-${scheme}`)
     await page.context().close()
   }
+  // Last, as it adds a wall.
+  if (wanted('tidy')) {
+    const page = await visit(scheme, COMPUTER, true)
+    await page.getByRole('button', { name: 'Walls', exact: true }).click()
+    await page.evaluate(() => {
+      const { store, board } = window
+      let seed = 11
+      const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+      const all = [...store.state.cards.values()].filter((c) => c.type === 'image' && !c.gone)
+      let id = ''
+      store.edit((d) => {
+        id = d.add('wall', { title: 'Everything we like' })
+        all.forEach((c, i) => {
+          const w = 200
+          d.add('card', { wall: id, type: 'image', picture: c.picture, colors: c.colors, text: c.text, w, h: Math.round((c.h * w) / c.w),
+            x: Math.round((i % 6) * 165 + random() * 110), y: Math.round(Math.floor(i / 6) * 150 + random() * 100), z: i + 1 })
+        })
+      })
+      board.open(id)
+    })
+    await page.waitForTimeout(1200)
+    await stop(page)
+    const film = new Film(page)
+    await page.evaluate(() => document.activeElement.blur())
+    await film.frame(1500)
+    await page.keyboard.press('c')
+    await film.run(1240)
+    await film.frame(2600)
+    film.save(`tidy-${scheme}`)
+    await page.context().close()
+  }
 }
 try {
   for (const scheme of ['light', 'dark']) await theme(scheme)
 } finally {
   await app.end()
+}
+
+/** Puts the demo's walls in the owner's account, as the demo makes no links. */
+async function sample(page) {
+  const folder = 'internal/server/sample'
+  for (const name of readdirSync(folder).filter((n) => n.endsWith('.jpg'))) {
+    const file = readFileSync(join(folder, name))
+    const hash = createHash('sha256').update(file).digest('hex')
+    await page.evaluate(async ([hash, data]) => {
+      const file = new Blob([Uint8Array.from(atob(data), (c) => c.charCodeAt(0))], { type: 'image/jpeg' })
+      const { ok } = await fetch(`/api/v1/pictures/${hash}`, { method: 'PUT', body: file })
+      if (!ok) throw new Error('a picture was refused')
+    }, [hash, file.toString('base64')])
+  }
+  const steps = JSON.parse(readFileSync(join(folder, 'sample.json'), 'utf8'))
+  const changes = steps.flatMap(({ day, things }, i) =>
+    things.flatMap(({ kind, id, set }) =>
+      Object.entries({ ...set, gone: false }).map(([field, value]) => ({
+        id: randomUUID().replaceAll('-', ''), kind, entity: id, field, value, step: `demo-${i}`,
+        at: `${String(Date.now() + day * 86_400_000 + i).padStart(13, '0')}-0000-demo`,
+      }))))
+  await page.evaluate(async (changes) => {
+    const r = await fetch('/api/v1/changes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ changes }) })
+    if (!r.ok) throw new Error(await r.text())
+  }, changes)
+  await page.waitForFunction(() => window.store.isOpen('demo-marea') && window.store.cardsOf('demo-marea').length > 30)
+  await page.evaluate(() => {
+    const first = window.board.wall
+    window.board.open('demo-marea')
+    window.store.edit((d) => d.wall(first, { gone: true }))
+  })
+  await page.waitForTimeout(1500)
+}
+
+// Three people on one wall: the owner, and two who came with a link.
+if (wanted('together')) {
+  const own = await start()
+  try {
+    const open = async (options) => {
+      const page = await (await own.browser.newContext({ ...COMPUTER, deviceScaleFactor: 1.5, locale: 'en-GB', ...options })).newPage()
+      page.setDefaultTimeout(8000)
+      await watch(page)
+      return page
+    }
+    const owner = await open()
+    await enter(owner, true)
+    await sample(owner)
+    await owner.getByRole('button', { name: 'Walls', exact: true }).click()
+    await owner.getByRole('button', { name: 'Share', exact: true }).click()
+    await owner.getByLabel('Whoever has the link').selectOption('edit')
+    await owner.getByRole('button', { name: 'Make a link' }).click()
+    const link = await owner.locator('.share > div input').first().inputValue()
+    await owner.getByRole('button', { name: 'Share', exact: true }).click()
+    const guests = []
+    for (const name of ['Grace', 'Linus']) {
+      const page = await open()
+      await page.goto(link)
+      await page.getByLabel('Your name').fill(name)
+      await page.keyboard.press('Enter')
+      await page.waitForFunction(() => window.board?.wall)
+      guests.push(page)
+    }
+    const says = async (page, card, words) => {
+      await page.evaluate((id) => window.board.select([id]), card)
+      if (!(await page.locator('.comments').count())) await page.getByRole('button', { name: 'Comments' }).click()
+      await page.getByLabel('Say something').first().fill(words)
+      await page.keyboard.press('Enter')
+      await page.waitForTimeout(600)
+    }
+    await says(guests[0], 'demo-pal', 'Can the rust be a little warmer?')
+    await says(owner, 'demo-pal', 'Yes. I will try it on newsprint first.')
+    await says(guests[1], 'demo-gui', 'Him, but with his back to the sea.')
+    for (const g of guests) await g.locator('.comments').getByRole('button', { name: 'Close' }).click()
+    for (const scheme of ['light', 'dark']) {
+      await owner.emulateMedia({ colorScheme: scheme })
+      await owner.evaluate(() => window.board.select(['demo-pal']))
+      await owner.waitForTimeout(300)
+      await owner.evaluate(() => {
+        document.activeElement.blur()
+        void window.board.fit(false)
+      })
+      // Where each points, on the wall
+      for (const [i, [x, y]] of [[1060, 330], [1500, 720]].entries()) {
+        const at = await guests[i].evaluate(([x, y]) => {
+          const { cam } = window.board
+          const box = document.querySelector('.stage').getBoundingClientRect()
+          return [box.left + cam.x + x * cam.z, box.top + cam.y + y * cam.z]
+        }, [x, y])
+        await guests[i].mouse.move(at[0] - 5, at[1])
+        await guests[i].waitForTimeout(200)
+        await guests[i].mouse.move(...at)
+      }
+      await owner.waitForTimeout(900)
+      still(await owner.screenshot(), `together-${scheme}`)
+    }
+  } finally {
+    await own.end()
+  }
 }
 
 // A wall of its owner's, as nothing can be connected to the demo.
