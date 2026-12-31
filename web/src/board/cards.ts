@@ -5,6 +5,7 @@ import { icon } from '../ui/icons'
 import { isDark } from './colour'
 import { headed, LINK_TOP, PAD, wordsOf } from './geometry'
 import type { Source } from './paint'
+import { CELL, layOut } from './table'
 import { linesOf, looksOf } from './text'
 
 /** A card's inside, as elements: what the canvas paints when the card is far (paint.ts), sharp and with words that can be
@@ -51,6 +52,9 @@ export function fill(el: HTMLElement, c: Card, pictures: Pictures, source: Sourc
       el.replaceChildren(a, words(c, LINK_TOP))
       return
     }
+    case 'table':
+      el.replaceChildren(table(c))
+      return
     case 'file':
       if (c.picture) {
         const img = document.createElement('img')
@@ -72,6 +76,31 @@ export function show(img: HTMLImageElement, c: Card, pictures: Pictures, wide: n
   if (img.dataset.src === src || (img.dataset.src && wide <= 640)) return
   img.dataset.src = src
   img.src = src
+}
+
+/** A table, to be read as one; also on the page of a phone (Page.tsx). */
+export function table(c: Card, width = c.w): HTMLElement {
+  const { columns, rows, height } = layOut(c.text, width)
+  const box = make('div', 'table')
+  box.role = 'table'
+  box.style.height = `${height}px`
+  rows.forEach((r, n) => {
+    const row = make('div', 'row-of')
+    row.role = 'row'
+    row.style.transform = `translateY(${r.y}px)`
+    row.style.height = `${r.h}px`
+    r.cells.forEach((lines, i) => {
+      const { x, w, number } = columns[i]!
+      const cell = make('div', `cell${n ? '' : ' names'}${number && n ? ' number' : ''}`)
+      cell.role = n ? 'cell' : 'columnheader'
+      cell.dir = 'auto'
+      Object.assign(cell.style, { left: `${x}px`, width: `${w}px`, padding: `${CELL.y}px ${CELL.x}px` })
+      cell.append(...linked(lines.join('\n')))
+      row.append(cell)
+    })
+    box.append(row)
+  })
+  return box
 }
 
 function words(c: Card, top: number): HTMLElement {

@@ -27,6 +27,7 @@ until 1.0, a new 0.x may need a step, and it is written here.
   beside it.
 - **Present:** a wall becomes a talk, one section after another, and whoever is on it can follow from afar.
 - `OTW_ALLOW_PRIVATE=true` lets Wall reach an OpenTodo or Read on a private address.
+- **Tables:** write them on the wall, or paste cells from a spreadsheet. Milanote tables come as tables, CSV files open as one.
 - **Bring your Milanote boards:** press the browser extension on a board, and it comes whole: places, columns, colours,
   pictures, lines and the boards inside it.
 - **Open what you have:** drop a canvas from Obsidian, a page of Markdown or a zip of them on a wall.

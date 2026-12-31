@@ -22,7 +22,7 @@ The boards inside it come too, up to 300. To bring everything, do it once for ea
 | Link with a preview | Picture that opens the page. Without one, a link |
 | Line between two cards | The same. A line on its own is drawn |
 | Colour | Colour |
-| Table | Note, a line for each row |
+| Table | Table. What its formulas gave stays, the formulas do not |
 | Comments | Yellow note |
 | File, video | The same, kept on your server, up to 40 MB each. A larger one stays a link to Milanote: download it before you close your account |
 | Unsorted | Section **Unsorted** at the right |

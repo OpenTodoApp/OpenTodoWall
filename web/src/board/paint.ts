@@ -4,6 +4,7 @@ import { isDark } from './colour'
 import { about, aboutLine } from '../data/files'
 import { bounds, curve, HEAD, headed, lens, LINK_TOP, PAD, rectOf, wordsOf, type Rect } from './geometry'
 import { linesOf, looksOf } from './text'
+import { CELL, CELL_LOOKS, layOut } from './table'
 
 export interface Colours {
   canvas: string
@@ -139,9 +140,44 @@ export function paintCard(brush: Brush, c: Card, r: Rect, depth = 0) {
     g.stroke()
   }
   if (c.type === 'wall') return paintDoor(brush, c, r, depth)
+  if (c.type === 'table') return paintTable(brush, c, r)
   const head = headed(c)
   if (head !== null) paintWords(brush, head, r.x + PAD.x, r.y + 20, 13, colours.muted)
   paintText(brush, c, r)
+}
+
+function paintTable({ g, scale, colours }: Brush, c: Card, r: Rect) {
+  const { columns, rows } = layOut(c.text, c.w)
+  g.textBaseline = 'middle'
+  rows.forEach((row, n) => {
+    const look = CELL_LOOKS[n ? 1 : 0]
+    g.fillStyle = colours.line
+    if (n) g.fillRect(r.x, r.y + row.y, r.w, 1)
+    g.font = look.font
+    row.cells.forEach((lines, i) => {
+      const column = columns[i]!
+      if (i && scale > 0.15) {
+        g.fillStyle = colours.line
+        g.fillRect(r.x + column.x, r.y + row.y, 1, row.h)
+      }
+      lines.forEach((line, k) => {
+        if (!line) return
+        const y = r.y + row.y + CELL.y + (k + 0.5) * look.height
+        const x = r.x + column.x + CELL.x
+        if (look.size * scale < 4) {
+          g.fillStyle = colours.muted
+          g.globalAlpha *= 0.45
+          g.fillRect(x, y - 3, Math.min(column.w - 2 * CELL.x, line.length * 7.5), 6)
+          g.globalAlpha /= 0.45
+          return
+        }
+        g.fillStyle = colours.text
+        g.textAlign = column.number && n ? 'end' : 'start'
+        g.fillText(line, column.number && n ? x + column.w - 2 * CELL.x : x, y + 0.5)
+      })
+    })
+  })
+  g.textAlign = 'start'
 }
 
 /** On the picture of any other file. */

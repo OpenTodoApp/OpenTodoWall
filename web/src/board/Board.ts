@@ -3,6 +3,7 @@ import type { Card, Line } from '../data/model'
 import type { Pictures } from '../data/pictures'
 import type { Store } from '../data/store'
 import { fill, show } from './cards'
+import { gridOf } from './grid'
 import {
   bounds,
   clamp,
@@ -128,7 +129,9 @@ export class Board {
   private tween = 0
   private lastTap = { at: 0, p: { x: 0, y: 0 } }
   private calm: ReturnType<typeof setTimeout> | undefined
-  private field: HTMLTextAreaElement | HTMLInputElement | null = null
+  private field: HTMLElement | null = null
+  /** What is written in the field now. */
+  private written = () => ''
   private readonly stops: (() => void)[] = []
   private readonly live: Source
 
@@ -880,6 +883,12 @@ export class Board {
     if (dx || dy) void this.fly({ z: cam.z, x: cam.x + dx, y: cam.y + dy }, this.writing ? 0 : 350)
   }
 
+  /** A new table, with room to begin. */
+  addTable() {
+    const [id] = this.add([{ type: 'table', text: '\t\t\n\t\t\n\t\t', w: 480 }])
+    if (id) this.edit(id, true)
+  }
+
   write(kind: 'note' | 'todo' | 'big' | 'task' = 'note', at?: Point) {
     const text = kind === 'todo' ? '[ ] ' : kind === 'big' ? '# ' : ''
     const [id] = this.add(
@@ -1072,7 +1081,7 @@ export class Board {
   /** Opens a card's words. A card is written in place, in a field that looks like it. */
   edit(id: string, fresh = false) {
     const c = this.card(id)
-    if (!c || this.fixed || !['note', 'link', 'zone', 'wall', 'task', 'file'].includes(c.type)) return
+    if (!c || this.fixed || !['note', 'link', 'zone', 'wall', 'task', 'file', 'table'].includes(c.type)) return
     if (c.type === 'file' && c.picture) return
     this.finish()
     if (this.cam.z < 0.55)
@@ -1080,9 +1089,11 @@ export class Board {
     this.writing = id
     this.fresh = fresh
     this.frame()
+    if (c.type === 'table') return this.editTable(c)
     const title = c.type === 'zone' || c.type === 'wall'
     const field = document.createElement(title ? 'input' : 'textarea')
     this.field = field
+    this.written = () => field.value
     field.className = `field field-${c.type}${c.size === 'big' ? ' field-big' : ''}`
     field.value = c.type === 'wall' ? this.live.title(c.to) : c.text
     field.dir = 'auto'
@@ -1142,12 +1153,31 @@ export class Board {
     this.onChange()
   }
 
+  private editTable(c: Card) {
+    const el = this.nodes.get(c.id)?.el
+    if (!el) return
+    const done = () => {
+      if (this.writing !== c.id) return
+      this.finish()
+      this.stage.focus()
+    }
+    const grid = gridOf(c.text, c.w, (h) => (el.style.height = `${h}px`), done)
+    this.field = grid.el
+    this.written = grid.text
+    el.classList.add('writing')
+    el.append(grid.el)
+    const first = grid.el.querySelector('textarea')!
+    first.focus({ preventScroll: true })
+    first.select()
+    this.onChange()
+  }
+
   /** Keeps what was written. A note left empty goes away. */
   finish() {
     const { field, writing } = this
     if (!field || !writing) return
     this.field = this.writing = null
-    const text = field.value.trimEnd().slice(0, 100_000)
+    const text = this.written().trimEnd().slice(0, 100_000)
     field.remove()
     const n = this.nodes.get(writing)
     n?.el.remove()
@@ -1156,7 +1186,8 @@ export class Board {
     if (c) {
       const empty = !text.replace(/^(# |- |\[.\] )/, '').trim()
       this.store.edit((d) => {
-        if ((c.type === 'note' || (c.type === 'task' && !c.task)) && empty) d.card(c.id, { gone: true })
+        if ((c.type === 'note' || c.type === 'table' || (c.type === 'task' && !c.task)) && empty)
+          d.card(c.id, { gone: true })
         else if (empty) return
         else if (c.type === 'wall') d.wall(c.to, { title: text.trim() })
         else if (c.type === 'task') d.card(c.id, { text: text.replace(/\s+/g, ' ').trim().slice(0, 500) })

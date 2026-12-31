@@ -82,3 +82,22 @@ A file that is not a picture SHALL be a card with its name, kind and size, and a
 
 - **WHEN** a file is added without a network
 - **THEN** its card is there, and the file is sent when the network is back
+
+### Requirement: Tables
+
+A table SHALL be a card with rows and columns, the first row their names, written cell by cell where it is. Its columns SHALL take the room their words need within the width of the card. Cells pasted from a spreadsheet, a Markdown table and a CSV file SHALL become one. Rows and columns with nothing in them SHALL not be kept. A table SHALL have at most 200 rows and 30 columns.
+
+#### Scenario: From a spreadsheet
+
+- **WHEN** the person pastes cells copied from a spreadsheet on a wall
+- **THEN** they are a table there, and one undo takes it back
+
+#### Scenario: A new row
+
+- **WHEN** the person presses Tab in the last cell of the last row
+- **THEN** a new row is there and its first cell is being written
+
+#### Scenario: To a spreadsheet
+
+- **WHEN** a cell that begins like a formula is saved as CSV
+- **THEN** a spreadsheet shows it as words and runs nothing

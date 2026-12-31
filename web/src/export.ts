@@ -1,4 +1,5 @@
 import { rectOf, wordsOf } from './board/geometry'
+import { asMarkdown } from './board/table'
 import { SMALL } from './board/text'
 import { contentOf, paintAll, type Colours, type Source } from './board/paint'
 import { about } from './data/files'
@@ -93,9 +94,11 @@ export async function asCanvas(wall: string, source: Source, pictures: Pictures)
           text:
             c.type === 'palette'
               ? c.colors.join('\n')
-              : wordsOf(c)
-                  .replaceAll(SMALL, '')
-                  .replace(/^\[( |x)\] /gim, '- [$1] '),
+              : c.type === 'table'
+                ? asMarkdown(c.text)
+                : wordsOf(c)
+                    .replaceAll(SMALL, '')
+                    .replace(/^\[( |x)\] /gim, '- [$1] '),
           ...PAPERS[c.color],
         })
     }

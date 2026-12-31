@@ -853,6 +853,88 @@ dialog.panel small {
   background: var(--color-surface);
 }
 
+/* Tables: the same places on the wall, in the fields and on the canvas (board/table.ts) */
+.table {
+  position: relative;
+}
+.row-of {
+  position: absolute;
+  inset: 0 0 auto;
+}
+.row-of + .row-of {
+  border-top: 1px solid var(--color-line);
+}
+.cell {
+  position: absolute;
+  height: 100%;
+  overflow: hidden;
+  font: 400 15px/22px var(--font);
+  white-space: pre;
+}
+.row-of .cell + .cell {
+  border-inline-start: 1px solid var(--color-line);
+}
+.cell.names {
+  font-weight: 650;
+}
+.cell.number {
+  text-align: end;
+  font-variant-numeric: normal;
+}
+.card.writing > .table {
+  visibility: hidden;
+}
+.grid {
+  position: absolute;
+  inset: 0;
+}
+.grid .cell {
+  inset: 0 auto auto 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  outline: 0;
+  resize: none;
+  color: inherit;
+  background: none;
+  box-shadow: 0 0 0 0.5px var(--color-line);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.grid .cell:focus {
+  z-index: 1;
+  box-shadow: 0 0 0 2px var(--color-accent-text);
+}
+.more {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  color: var(--color-muted);
+  background: var(--color-selected);
+}
+.more:hover {
+  color: var(--color-default);
+}
+.more .icon {
+  width: 16px;
+  height: 16px;
+}
+.more-row {
+  inset: calc(100% + 6px) 0 auto;
+  height: 24px;
+}
+.more-column {
+  inset: 0 auto 0 calc(100% + 6px);
+  width: 24px;
+}
+.card-table .site,
+.card-table .inline {
+  color: inherit;
+}
+
 /* What floats over the wall */
 .float {
   display: flex;
@@ -1579,6 +1661,13 @@ dialog.panel small {
 .page .card-palette {
   display: flex;
   height: 104px;
+}
+.page .card-table.written {
+  padding-bottom: 36px;
+}
+.page .card-table {
+  overflow-x: auto;
+  padding: 0;
 }
 .page .card-link {
   text-align: start;

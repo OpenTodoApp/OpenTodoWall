@@ -1,5 +1,6 @@
+import { withTables } from '../board/table'
 import { newPlanned, isWeb, type PlannedWall } from './plan'
-import { plain } from './words'
+import { inline, plain } from './words'
 
 const PICTURE = /!\[([^\]]*)\]\(<?([^)>]+?)>?(?:\s+"[^"]*")?\)|!\[\[([^\]|]+)[^\]]*\]\]/g
 
@@ -8,7 +9,10 @@ export const pageWords = (markdown: string) => markdown.replace(/^\uFEFF?---\r?\
 
 /** A short page is a note. */
 export const isShort = (markdown: string) =>
-  markdown.length < 2000 && (markdown.match(/^#{1,2}\s/gm) ?? []).length < 2 && !markdown.match(PICTURE)
+  markdown.length < 2000 &&
+  (markdown.match(/^#{1,2}\s/gm) ?? []).length < 2 &&
+  !markdown.match(PICTURE) &&
+  !/^\s*\|?[\s:|-]*-{2,}[\s:|-]*$/m.test(markdown.replace(/^-+$/gm, ''))
 
 /** A page as a wall: every headline a column, with its words and pictures under it. */
 export function pageWall(markdown: string, title: string, pictureAt: (path: string) => string | null): PlannedWall {
@@ -37,9 +41,12 @@ export function pageWall(markdown: string, title: string, pictureAt: (path: stri
       y: Math.floor(i / across) * 30,
       w: 360,
     })
-    const note = (words: string) => {
-      const text = plain(words)
-      if (text) wall.pieces.push({ key: `${column}-${wall.pieces.length}`, column, type: 'note', text })
+    const note = (page: string) => {
+      for (const { words, table } of withTables(page)) {
+        const text = table ?? plain(words!)
+        const key = `${column}-${wall.pieces.length}`
+        if (text) wall.pieces.push({ key, column, type: table ? 'table' : 'note', text: table ? inline(text) : text })
+      }
     }
     let from = 0
     for (const m of s.body.matchAll(PICTURE)) {

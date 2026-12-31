@@ -1,3 +1,4 @@
+import { pastedTable } from '../board/table'
 import { newPlanned, isWeb, paperOf, type Piece, type PlannedWall } from './plan'
 import { plain } from './words'
 
@@ -40,6 +41,8 @@ function pieceOf(n: Record<string, unknown>, color: string, fileOf: FileOf): Par
   if (n.type !== 'file') {
     const words = text(n.text) || text(n.url)
     const colors = words.toLowerCase().split('\n')
+    const table = pastedTable(words)
+    if (table && words.includes('|')) return { type: 'table', text: table }
     return colors.every((c) => /^#[0-9a-f]{6}$/.test(c))
       ? { type: 'palette', colors }
       : { type: 'note', color, text: plain(words) }

@@ -6,7 +6,7 @@ import { Button } from './ui/ui'
 
 /** What a card is called where it is talked about. */
 const nameOf = (c: Card, store: Store) =>
-  (c.type === 'wall' ? (store.state.walls.get(c.to)?.title ?? '') : c.text)
+  (c.type === 'wall' ? (store.state.walls.get(c.to)?.title ?? '') : c.text.replaceAll('\t', '  '))
     .replace(/(^|\n)(# |- |\[.\] )/g, ' ')
     .trim()
     .slice(0, 120) || (c.type === 'image' ? t.picture : c.type === 'palette' ? t.palette : t.drawing)

@@ -10,6 +10,7 @@ import { tasksIn } from './board/text'
 import { coloursOf } from './board/paint'
 import type { Card } from './data/model'
 import { isBoard, planOf } from './bring/files'
+import { asCsv, naturalWidth, pastedTable } from './board/table'
 import { had } from './bring/pictures'
 import { countOf, fill, put, type Plan, type PlannedWall } from './bring/plan'
 import { about, MOST } from './data/files'
@@ -301,6 +302,11 @@ export function Shell({
   const bring = useCallback(
     async (plan: Plan, onto: string, at?: { x: number; y: number }) => {
       if (!board) return
+      const [only, more] = plan.walls.get(plan.first)!.pieces
+      if (onto && only && !more && ['note', 'table'].includes(only.type!)) {
+        if (board.wall !== onto) board.open(onto)
+        return void board.add([{ ...only, key: undefined } as Partial<Card>], at)
+      }
       const most = session.demo ? DEMO_PICTURE : Infinity
       const { found, missing } = await had(plan, pictures, most, (n, of) =>
         setToast({ text: t.bringing(n, of), stays: true }),
@@ -365,8 +371,13 @@ export function Shell({
   )
   const addText = useCallback(
     (text: string, at?: { x: number; y: number }) => {
-      text = text.replaceAll('\r\n', '\n').trim().slice(0, 100_000)
+      text = text
+        .replaceAll('\r\n', '\n')
+        .replace(/^\s*\n|\s+$/g, '')
+        .slice(0, 100_000)
       if (!text || !board || !mayEdit) return
+      const rows = pastedTable(text)
+      if (rows) return void board.add([{ type: 'table', text: rows, w: naturalWidth(rows) }], at)
       const alone = /^https?:\/\/\S+$/.test(text)
       if (alone) {
         const u = new URL(text)
@@ -533,6 +544,7 @@ export function Shell({
         l: () => write('todo'),
         ...(links.opentodo && { k: () => write('task') }),
         h: () => write('big'),
+        b: () => (page && asBoard(), board.addTable()),
         d: () => board.setPen(!board.pen),
         t: () => tidy('reading'),
         c: () => tidy('colour'),
@@ -789,6 +801,13 @@ export function Shell({
                 )}
               </>
             )}
+            {one?.type === 'table' && (
+              <Button
+                icon="save"
+                label={t.download}
+                onClick={() => save(new Blob([asCsv(one.text)], { type: 'text/csv' }), `${fileName(title)}.csv`)}
+              />
+            )}
             {one?.type === 'wall' && (
               <Button icon="open" onClick={() => void board.visit(one.to)}>
                 {t.enter}
@@ -857,6 +876,7 @@ export function Shell({
                 <Button icon="zone" onClick={() => board?.addZone(t.zoneTitle)}>
                   {t.zone}
                 </Button>
+                {!phone && <Button icon="table" label={t.table} onClick={() => board?.addTable()} />}
                 {!phone && <Button icon="heading" label={t.headline} onClick={() => write('big')} />}
                 <Button icon="pen" label={t.draw} aria-pressed={board?.pen} onClick={() => board?.setPen(!board.pen)} />
                 <hr />

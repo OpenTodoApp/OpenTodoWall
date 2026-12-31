@@ -1,6 +1,7 @@
 import type { Card, Line } from '../data/model'
 import { aboutLine } from '../data/files'
 import { t } from '../i18n'
+import { layOut } from './table'
 import { heightOf, linesOf, SMALL } from './text'
 
 export interface Rect {
@@ -28,6 +29,7 @@ export const LINK_TOP = 36
 const heights = new WeakMap<Card, number>()
 /** How tall a card is: as it was made, or as its text needs. */
 export function heightOfCard(c: Card): number {
+  if (c.type === 'table') return layOut(c.text, c.w).height
   if (!isWords(c)) return c.h || 120
   let h = heights.get(c)
   if (h === undefined) {
@@ -40,7 +42,7 @@ export function heightOfCard(c: Card): number {
 
 /** Whether a card is as tall as its words. */
 export const isWords = (c: Card) =>
-  c.type === 'note' || c.type === 'link' || c.type === 'task' || (c.type === 'file' && !c.picture)
+  c.type === 'table' || c.type === 'note' || c.type === 'link' || c.type === 'task' || (c.type === 'file' && !c.picture)
 
 /** The small line above a card's name: the site of a link, the kind and size of a file. */
 export function headed(c: Card): string | null {

@@ -71,7 +71,7 @@ export function find(store: Store, query: string, color?: string): Found[] {
     let ok = open.get(card.wall)
     if (ok === undefined) open.set(card.wall, (ok = store.isOpen(card.wall)))
     if (!ok) continue
-    const text = card.type === 'wall' ? (store.state.walls.get(card.to)?.title ?? '') : card.text
+    const text = card.type === 'wall' ? (store.state.walls.get(card.to)?.title ?? '') : card.text.replaceAll('\t', '  ')
     const all = plain(`${text} ${card.url} ${card.type === 'palette' ? card.colors.join(' ') : ''}`)
     if ((wanted && isNear(card.colors, wanted)) || (!color && words.length > 0 && words.every((w) => all.includes(w))))
       found.push({ card, wall: card.wall, text })
