@@ -1,0 +1,92 @@
+# Using it
+
+A wall holds cards: notes, lists, headlines, pictures, colours, links, drawings, tasks, sections and other walls. It never
+ends, and it saves by itself.
+
+## Put things on it
+
+- **Pictures:** drop them, paste them, or press **Picture**. PNG, JPEG, WebP, GIF and AVIF, up to 40 MB each.
+- **Links:** paste one. The card shows its address; Wall never visits the page.
+- **Notes:** double-click where you want to write, or press <kbd>N</kbd>. `# ` makes a heading, `- ` a bullet and `[ ] ` a box
+  to tick.
+- **Drawings:** <kbd>D</kbd>, then draw. <kbd>Esc</kbd> when you are done.
+
+Select a note to give it another paper: white, yellow, blue, green or pink.
+
+## Move around
+
+Drag with <kbd>Space</kbd> held, scroll, or use two fingers. Zoom with <kbd>Ctrl</kbd> or <kbd>⌘</kbd> and the wheel, by
+pinching, or with <kbd>+</kbd> and <kbd>-</kbd>. <kbd>0</kbd> shows the whole wall.
+
+## Connect cards
+
+Select a card and drag the handle beside it to another one. Let go over the empty wall, and a new note is there at the end of
+the line. Select a line to give it a name.
+
+## Sections
+
+Select some cards and press **Section**: they get a frame with a name, and move together. Sections are also the titles of
+the page on a phone, and the steps of a [presentation](sharing.md#present).
+
+## Walls inside walls
+
+Press **Wall** to put one on the wall. Zoom into it, or double-click it, and you are inside. Zoom out, or press
+<kbd>Esc</kbd>, and you are back. All of them are listed at the side.
+
+A deleted wall waits in **Deleted walls** at the side, where it can be restored.
+
+## Tidy up
+
+<kbd>T</kbd> puts the wall in columns, <kbd>C</kbd> sorts it by colour. With cards selected, only those move. One undo puts
+everything back where it was.
+
+## Search
+
+<kbd>/</kbd> searches every wall, by word or by colour: write “blue”, or press a dot. With a picture selected, **Similar** finds
+those with the same colours, and **Take its colours** puts its palette on the wall.
+
+## History
+
+The clock at the top opens the history of a wall. Drag to any moment, or press **Play** to watch it being made. **Go back to
+this** makes the wall as it was then, and one undo takes that back too.
+
+It keeps what you deleted as well, for good: [what that means](security/threat-model.md#not-defended).
+
+## On a phone
+
+A wall opens as a page, from top to bottom, section by section. The button at the top shows it as the wall instead. There, a
+finger moves the wall; tap a card first to move the card.
+
+To have Wall as an app, choose **Install** or **Add to Home Screen** in the browser's menu. It needs [https](server.md#https).
+
+## Without a network
+
+Everything opens and changes offline, and is sent when the network is back. Only the history needs a connection. Changed the
+same card on two devices? Both changes hold, unless they are to the same thing, such as its words: then the later one does.
+
+Signing out deletes the walls from that device, and asks first when something has not been sent.
+
+## Take it away
+
+**Share → Picture (PNG)** saves the wall as one picture. **Share → JSON Canvas (.zip)** saves it with the walls inside it and
+all their pictures, as [JSON Canvas](https://jsoncanvas.org). Unpack it into an Obsidian vault and the walls open there.
+
+There is no import from Milanote yet.
+
+## Every key
+
+| Key | | Key | |
+| --- | --- | --- | --- |
+| <kbd>N</kbd> | Note | <kbd>T</kbd> | Tidy up |
+| <kbd>L</kbd> | List | <kbd>C</kbd> | Tidy up by colour |
+| <kbd>H</kbd> | Headline | <kbd>/</kbd> | Search |
+| <kbd>D</kbd> | Draw | <kbd>0</kbd> | The whole wall |
+| <kbd>K</kbd> | Task, with OpenTodo connected | <kbd>+</kbd> <kbd>-</kbd> | Zoom |
+| <kbd>M</kbd> | Comments | <kbd>P</kbd> | Present |
+| <kbd>Enter</kbd> | Write in a card, or open a wall | <kbd>Tab</kbd> | The next card |
+| <kbd>Delete</kbd> | Delete | Arrows | Move what is selected; further with <kbd>Shift</kbd> |
+| <kbd>Space</kbd> and drag | Move around | <kbd>Esc</kbd> | Let go, then out to the wall around |
+
+With <kbd>Ctrl</kbd> or <kbd>⌘</kbd>: <kbd>Z</kbd> undo, <kbd>Shift</kbd> <kbd>Z</kbd> redo, <kbd>D</kbd> duplicate, <kbd>A</kbd>
+select all. Hold <kbd>Alt</kbd> while dragging to put a card down without it lining up with the others, and <kbd>Shift</kbd>
+while clicking to select more than one.
