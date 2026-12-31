@@ -1,0 +1,14 @@
+# Review owners for sensitive paths. Later lines win, so the catch-all comes first.
+*                               @pixari
+
+/.github/                       @pixari
+/Dockerfile                     @pixari
+/Makefile                       @pixari
+/go.mod                         @pixari
+/go.sum                         @pixari
+/web/package.json               @pixari
+/web/package-lock.json          @pixari
+/scripts/                       @pixari
+/internal/                      @pixari
+/SECURITY.md                    @pixari
+/docs/security/                 @pixari

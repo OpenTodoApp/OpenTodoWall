@@ -1,0 +1,300 @@
+package server
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"regexp"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/OpenTodoApp/OpenTodoWall/internal/store"
+)
+
+const (
+	maxChanges = 500       // in one request
+	maxValue   = 128 << 10 // of one field: a long note, or a long drawing
+	maxSync    = 4 << 20
+	maxPage    = 2000 // changes in one answer
+	maxPicture = 40 << 20
+	maxSmall   = 1 << 20
+	// aheadMost is how far ahead a device's clock may be: a change from the far future would win for ever.
+	aheadMost = 5 * time.Minute
+)
+
+func (s *Server) wallRoutes() {
+	picture := int64(maxPicture)
+	if s.Demo {
+		picture = demoPicture
+	}
+	s.handle("GET /api/v1/changes", signedIn, s.changes)
+	s.handle("POST /api/v1/changes", signedIn.upTo(maxSync), s.addChanges)
+	s.handle("GET /api/v1/news", signedIn, s.newsStream)
+	s.handle("GET /api/v1/walls/{id}/history", signedIn, s.history)
+	s.handle("GET /api/v1/pictures/{hash}", signedIn, s.picture)
+	s.handle("PUT /api/v1/pictures/{hash}", signedIn.upTo(picture), s.addPicture)
+	s.handle("PUT /api/v1/pictures/{hash}/small", signedIn.upTo(maxSmall), s.addSmall)
+}
+
+// schema is what can be written: the fields of each kind of thing. Only ever added to; the app's half is
+// web/src/data/model.ts.
+var schema = map[string]map[string]bool{
+	"wall": fields("title", "gone"),
+	"card": fields("wall", "type", "x", "y", "w", "h", "z", "gone", "text", "color", "picture", "colors", "url", "to", "path", "size"),
+	"line": fields("wall", "a", "b", "text", "gone"),
+}
+
+func fields(names ...string) map[string]bool {
+	set := map[string]bool{}
+	for _, name := range names {
+		set[name] = true
+	}
+	return set
+}
+
+var (
+	isID = regexp.MustCompile(`^[0-9A-Za-z_-]{4,40}$`).MatchString
+	// A clock is milliseconds, a counter for what happened in the same one, and the device: text order is time order.
+	isClock  = regexp.MustCompile(`^[0-9]{13}-[0-9a-f]{4}-[0-9A-Za-z_-]{4,40}$`).MatchString
+	errAhead = &failure{http.StatusConflict, "clock", "This device's clock is ahead of the server's."}
+)
+
+func (s *Server) checkChange(c store.Change) error {
+	if !isID(c.ID) || !isID(c.Entity) || !isID(c.Step) || !isClock(c.At) || !schema[c.Kind][c.Field] || c.Seq != 0 ||
+		len(c.Value) == 0 || len(c.Value) > maxValue {
+		return errUnclear
+	}
+	at, err := strconv.ParseInt(c.At[:13], 10, 64)
+	if err != nil {
+		return errUnclear
+	}
+	if time.UnixMilli(at).After(s.Now().Add(aheadMost)) {
+		return errAhead
+	}
+	return nil
+}
+
+func (s *Server) addChanges(w http.ResponseWriter, r *http.Request, _ *visitor) error {
+	var in struct {
+		Changes []store.Change `json:"changes"`
+	}
+	if err := read(r, &in); err != nil {
+		return err
+	}
+	if len(in.Changes) > maxChanges {
+		return errTooLarge
+	}
+	for i, c := range in.Changes {
+		if err := s.checkChange(c); err != nil {
+			return err
+		}
+		var small bytes.Buffer
+		if err := json.Compact(&small, c.Value); err != nil {
+			return errUnclear
+		}
+		in.Changes[i].Value = small.Bytes()
+	}
+	fresh, err := s.Store.Apply(r.Context(), in.Changes)
+	if err != nil {
+		return err
+	}
+	if fresh {
+		s.news.tell()
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+// after is the place in the log a request goes on from.
+func after(r *http.Request) (int64, error) {
+	v := r.URL.Query().Get("after")
+	if v == "" {
+		return 0, nil
+	}
+	n, err := strconv.ParseInt(v, 10, 64)
+	if err != nil || n < 0 {
+		return 0, errUnclear
+	}
+	return n, nil
+}
+
+func (s *Server) changes(w http.ResponseWriter, r *http.Request, _ *visitor) error {
+	seq, err := after(r)
+	if err != nil {
+		return err
+	}
+	list, more, err := s.Store.Since(r.Context(), seq, maxPage)
+	if err != nil {
+		return err
+	}
+	s.answer(w, http.StatusOK, map[string]any{"changes": list, "more": more})
+	return nil
+}
+
+func (s *Server) history(w http.ResponseWriter, r *http.Request, _ *visitor) error {
+	seq, err := after(r)
+	if err != nil {
+		return err
+	}
+	list, more, err := s.Store.History(r.Context(), r.PathValue("id"), seq, maxPage)
+	if err != nil {
+		return err
+	}
+	s.answer(w, http.StatusOK, map[string]any{"changes": list, "more": more})
+	return nil
+}
+
+// news wakes the open apps when something changed.
+type news struct {
+	mu   sync.Mutex
+	wait chan struct{}
+}
+
+func (n *news) next() <-chan struct{} {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if n.wait == nil {
+		n.wait = make(chan struct{})
+	}
+	return n.wait
+}
+
+func (n *news) tell() {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if n.wait != nil {
+		close(n.wait)
+		n.wait = nil
+	}
+}
+
+// newsStream says "changed" to an open app whenever something did; the app then asks for the changes.
+func (s *Server) newsStream(w http.ResponseWriter, r *http.Request, v *visitor) error {
+	out := http.NewResponseController(w)
+	w.Header().Set("Content-Type", "text/event-stream")
+	w.Header().Set("X-Accel-Buffering", "no")
+	beat := time.NewTicker(25 * time.Second) // proxies close what is silent
+	defer beat.Stop()
+	said := ": hello\n\n"
+	for {
+		changed := s.news.next() // before writing, so that nothing is missed meanwhile
+		if _, err := io.WriteString(w, said); err != nil {
+			return nil // the app is gone
+		}
+		if err := out.Flush(); err != nil {
+			return nil
+		}
+		select {
+		case <-r.Context().Done():
+			return nil
+		case <-changed:
+			said = "data: changed\n\n"
+		case <-beat.C:
+			// A device signed out elsewhere hears no more.
+			if again, err := s.visitor(r); err != nil || again == nil {
+				return nil
+			}
+			said = ": still here\n\n"
+		}
+	}
+}
+
+var (
+	errPicture = &failure{http.StatusUnsupportedMediaType, "picture", "Only PNG, JPEG, WebP, GIF and AVIF pictures."}
+	errHash    = &failure{http.StatusBadRequest, "hash", "The picture did not arrive whole. Send it again."}
+)
+
+// pictureKind is the media type of a picture by its first bytes; what the sender says does not count.
+func pictureKind(head []byte) (string, bool) {
+	if len(head) >= 12 && string(head[4:12]) == "ftypavif" {
+		return "image/avif", true
+	}
+	switch kind := http.DetectContentType(head); kind {
+	case "image/png", "image/jpeg", "image/webp", "image/gif":
+		return kind, true
+	}
+	return "", false
+}
+
+// arriving gives a large body on a slow connection the time it needs, and returns it with its kind.
+func arriving(w http.ResponseWriter, r *http.Request) (io.Reader, string, error) {
+	if err := http.NewResponseController(w).SetReadDeadline(time.Now().Add(10 * time.Minute)); err != nil && !errors.Is(err, http.ErrNotSupported) {
+		return nil, "", err
+	}
+	head := make([]byte, 512)
+	n, err := io.ReadFull(r.Body, head)
+	if err != nil && !errors.Is(err, io.ErrUnexpectedEOF) && !errors.Is(err, io.EOF) {
+		return nil, "", err
+	}
+	kind, ok := pictureKind(head[:n])
+	if !ok {
+		return nil, "", errPicture
+	}
+	return io.MultiReader(bytes.NewReader(head[:n]), r.Body), kind, nil
+}
+
+func (s *Server) addPicture(w http.ResponseWriter, r *http.Request, _ *visitor) error {
+	body, kind, err := arriving(w, r)
+	if err != nil {
+		return err
+	}
+	switch err := s.Store.KeepPicture(r.Context(), r.PathValue("hash"), kind, body, s.Now()); {
+	case errors.Is(err, store.ErrNotFound), errors.Is(err, store.ErrWrongHash):
+		return errHash
+	case err != nil:
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+func (s *Server) addSmall(w http.ResponseWriter, r *http.Request, _ *visitor) error {
+	body, _, err := arriving(w, r)
+	if err != nil {
+		return err
+	}
+	if err := s.Store.KeepSmall(r.Context(), r.PathValue("hash"), body); errors.Is(err, store.ErrNotFound) {
+		return errNotFound
+	} else if err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+func (s *Server) picture(w http.ResponseWriter, r *http.Request, _ *visitor) error {
+	hash := r.PathValue("hash")
+	f, err := s.Store.OpenPicture(hash, r.URL.Query().Has("small"))
+	if errors.Is(err, store.ErrNotFound) {
+		return errNotFound
+	}
+	if err != nil {
+		return err
+	}
+	defer func() { _ = f.Close() }()
+	head := make([]byte, 512)
+	n, err := f.ReadAt(head, 0)
+	if err != nil && !errors.Is(err, io.EOF) {
+		return err
+	}
+	kind, ok := pictureKind(head[:n])
+	if !ok {
+		return fmt.Errorf("picture %s is not one any more", hash)
+	}
+	h := w.Header()
+	h.Set("Content-Type", kind)
+	// The small one may arrive after the picture, so it is asked for again.
+	if r.URL.Query().Has("small") {
+		h.Set("Cache-Control", "private, max-age=86400")
+	} else {
+		h.Set("Cache-Control", "private, max-age=31536000, immutable")
+	}
+	h.Set("Content-Disposition", `inline; filename="`+hash[:12]+"."+strings.TrimPrefix(kind, "image/")+`"`)
+	http.ServeContent(w, r, "", time.Time{}, f)
+	return nil
+}

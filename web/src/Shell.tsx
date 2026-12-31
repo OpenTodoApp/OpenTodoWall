@@ -1,0 +1,730 @@
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { Account } from './Account'
+import type { Session } from './App'
+import { Board } from './board/Board'
+import { rectOf } from './board/geometry'
+import { coloursOf } from './board/paint'
+import type { Card } from './data/model'
+import { ACCEPT } from './data/pictures'
+import { asCanvas, asPicture, fileName, save } from './export'
+import { colourNamed, DOTS, find, type Found } from './find'
+import { t } from './i18n'
+import { Page } from './Page'
+import { Side } from './Side'
+import { Time } from './Time'
+import { Button, Icon } from './ui/ui'
+
+/** The largest picture the demo takes (internal/server/demo.go). */
+const DEMO_PICTURE = 10 << 20
+const PHONE = '(max-width: 760px)'
+const usePhone = () =>
+  useSyncExternalStore(
+    (tell) => {
+      const m = matchMedia(PHONE)
+      m.addEventListener('change', tell)
+      return () => m.removeEventListener('change', tell)
+    },
+    () => matchMedia(PHONE).matches,
+  )
+
+const wallInAddress = () => /^\/w\/([\w-]+)$/.exec(location.pathname)?.[1]
+
+export function Shell({
+  session,
+  onOut,
+  onSignIn,
+}: {
+  session: Session
+  onOut: () => Promise<void>
+  onSignIn: () => void
+}) {
+  const { store, pictures, sync, db } = session
+  useSyncExternalStore(store.subscribe, store.getVersion)
+  const phone = usePhone()
+  const stage = useRef<HTMLDivElement>(null)
+  const bar = useRef<HTMLDivElement>(null)
+  const files = useRef<HTMLInputElement>(null)
+  const [board, setBoard] = useState<Board | null>(null)
+  const [, setTick] = useState(0)
+  const [wall, setWall] = useState('')
+  const [page, setPage] = useState(phone)
+  const [side, setSide] = useState(!phone)
+  const [open, setOpen] = useState<'find' | 'time' | 'export' | 'account' | null>(null)
+  const [state, setState] = useState(sync.state)
+  const [dropping, setDropping] = useState(false)
+  const [toast, setToast] = useState<{ text: string; undo?: boolean } | null>(null)
+
+  useEffect(() => {
+    if (!toast) return
+    const timer = setTimeout(() => setToast(null), 4000)
+    return () => clearTimeout(timer)
+  }, [toast])
+
+  // The board, for as long as the shell is there
+  useEffect(() => {
+    const b = new Board(stage.current!, store, pictures)
+    b.onChange = () => setTick((n) => n + 1)
+    b.onWall = (id) => {
+      setWall(id)
+      if (wallInAddress() !== id) history.pushState(null, '', `/w/${id}`)
+    }
+    setBoard(b)
+    // For scripts/e2e, which looks at what is on the wall.
+    if ('wallTest' in window) Object.assign(window, { board: b, store })
+    return () => b.destroy()
+  }, [store, pictures])
+  useEffect(() => {
+    if (board) board.bar = bar.current
+  })
+
+  useEffect(() => board?.sleep(page), [board, page])
+
+  // What the server has
+  const [met, setMet] = useState(false)
+  useEffect(() => {
+    sync.onState = () => setState(sync.state)
+    void sync.start().then(() => setMet(true))
+    return () => sync.stop()
+  }, [sync])
+  useEffect(() => {
+    if (state !== 'saved') return
+    const timer = setTimeout(() => {
+      const hashes = [...store.state.cards.values()].filter((c) => !c.gone && c.picture).map((c) => c.picture)
+      void pictures.copy(hashes).catch(() => {})
+    }, 3000)
+    return () => clearTimeout(timer)
+  }, [state, store, pictures])
+
+  // There is always a wall to look at. A new account gets its first one, once the server has said that there is none.
+  const tops = store.tops()
+  const asked = useRef(wallInAddress())
+  const here = wall !== '' && store.isOpen(wall)
+  useEffect(() => {
+    if (!board || here) return
+    const id = asked.current && store.isOpen(asked.current) ? asked.current : tops[0]?.id
+    if (id) return board.open(id)
+    if (met && sync.state === 'saved') store.edit((d) => d.add('wall', { title: t.firstWall }))
+  }, [board, here, tops, store, sync, met])
+  useEffect(() => {
+    const back = () => {
+      const id = wallInAddress()
+      if (id && store.isOpen(id)) board?.open(id)
+    }
+    addEventListener('popstate', back)
+    return () => removeEventListener('popstate', back)
+  }, [board, store])
+  const title = store.state.walls.get(wall)?.title || t.untitled
+  useEffect(() => {
+    document.title = wall ? `${title} · Wall` : 'OpenTodo Wall'
+  }, [title, wall])
+
+  // Searching
+  const [query, setQuery] = useState('')
+  const [color, setColor] = useState<string>()
+  const version = store.version
+  // The store is one object that changes: its version says when.
+  const found = useMemo<Found[]>(
+    () => (open === 'find' ? find(store, query, color) : []),
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+    [open, store, query, color, version],
+  )
+  const searching = open === 'find' && (query.trim() !== '' || !!color)
+  const foundHere = useMemo(
+    () => (searching ? new Set(found.filter((f) => f.wall === wall).map((f) => f.card.id)) : null),
+    [found, searching, wall],
+  )
+  const key = foundHere && [...foundHere].join()
+  useEffect(() => {
+    board?.setFound(foundHere)
+    // Only when what is found changes, not with every change of the walls.
+    // oxlint-disable-next-line react/exhaustive-deps
+  }, [board, key])
+  const closeFind = useCallback(() => {
+    setOpen(null)
+    setQuery('')
+    setColor(undefined)
+    stage.current?.focus()
+  }, [])
+
+  const asBoard = useCallback(() => {
+    setPage(false)
+    setSide((s) => s && !phone)
+  }, [phone])
+  const goTo = async (id: string, card?: string) => {
+    if (phone) setSide(false)
+    if (open) closeFind()
+    if (card) asBoard()
+    if (page && !card) board?.open(id)
+    else await board?.visit(id, card)
+    if (card) board?.select([card])
+    if (page) document.querySelector('.page')?.scrollTo(0, 0)
+  }
+
+  // Adding
+  const addFiles = useCallback(
+    async (list: File[], at?: { x: number; y: number }) => {
+      const images = list.filter((f) => f.type.startsWith('image/'))
+      if (!images.length || !board) return
+      setToast({ text: t.adding(images.length) })
+      const cards: Partial<Card>[] = []
+      let failed = ''
+      for (const f of images) {
+        if (session.demo && f.size > DEMO_PICTURE) {
+          failed = t.tooHeavy(f.name)
+          continue
+        }
+        try {
+          const { picture, w, h, colors } = await pictures.add(f)
+          const wide = Math.round(Math.min(320, w))
+          cards.push({
+            type: 'image',
+            picture,
+            colors,
+            w: wide,
+            h: Math.round((h * wide) / w),
+            text: f.name.replace(/\.\w+$/, '').replace(/^image$/, ''),
+          })
+        } catch {
+          failed = t.notOpened(f.name)
+        }
+      }
+      setToast(failed ? { text: failed } : null)
+      if (cards.length) board.add(cards, at)
+    },
+    [board, pictures, session.demo],
+  )
+  const addText = useCallback(
+    (text: string, at?: { x: number; y: number }) => {
+      text = text.replaceAll('\r\n', '\n').trim().slice(0, 100_000)
+      if (!text || !board) return
+      const alone = /^https?:\/\/\S+$/.test(text)
+      if (alone) {
+        const u = new URL(text)
+        const last = decodeURIComponent(u.pathname.split('/').filter(Boolean).at(-1) ?? '')
+          .replace(/\.\w{2,4}$/, '')
+          .replace(/[-_]+/g, ' ')
+        board.add([{ type: 'link', url: text, text: last || u.hostname.replace(/^www\./, ''), w: 300 }], at)
+      } else board.add([{ type: 'note', text, w: 280 }], at)
+    },
+    [board],
+  )
+  useEffect(() => {
+    if (!board) return
+    const isField = (e: Event) => (e.target as Element).closest?.('input, textarea, dialog')
+    const files = (d: DataTransfer | null) => [...(d?.files ?? [])]
+    const over = (e: DragEvent) => {
+      e.preventDefault()
+      setDropping(true)
+    }
+    const leave = (e: DragEvent) => !e.relatedTarget && setDropping(false)
+    const drop = (e: DragEvent) => {
+      e.preventDefault()
+      setDropping(false)
+      const at = board.spot(e)
+      const list = files(e.dataTransfer)
+      if (list.length) void addFiles(list, at)
+      else addText(e.dataTransfer?.getData('text/uri-list') || e.dataTransfer?.getData('text/plain') || '', at)
+    }
+    const paste = (e: ClipboardEvent) => {
+      if (isField(e)) return
+      const list = files(e.clipboardData)
+      if (list.length) void addFiles(list)
+      else addText(e.clipboardData?.getData('text/plain') ?? '')
+    }
+    const all = { dragover: over, dragleave: leave, drop, paste } as const
+    for (const [name, f] of Object.entries(all)) addEventListener(name, f as EventListener)
+    return () => {
+      for (const [name, f] of Object.entries(all)) removeEventListener(name, f as EventListener)
+    }
+  }, [board, addFiles, addText])
+
+  // Doing
+  const remove = () => {
+    const n = board?.remove()
+    if (n) setToast({ text: t.removed(n), undo: true })
+  }
+  const tidy = (order: 'reading' | 'colour') => {
+    board?.tidy(order)
+    setToast({ text: t.tidied, undo: true })
+  }
+  const similar = (c: Card) => {
+    setOpen('find')
+    setQuery('')
+    setColor(c.colors[0])
+  }
+  const write = (kind: 'note' | 'todo' | 'big') => {
+    if (page) asBoard()
+    board?.write(kind)
+  }
+  const takeOut = async (what: 'picture' | 'canvas') => {
+    setOpen(null)
+    if (!board) return
+    try {
+      const { source } = board
+      if (what === 'canvas') save(await asCanvas(wall, source, pictures), `${fileName(title)}.zip`)
+      else save(await asPicture(wall, source, pictures, coloursOf(stage.current!)), `${fileName(title)}.png`)
+    } catch {
+      setToast({ text: t.exportFailed })
+    }
+  }
+
+  // Keys
+  useEffect(() => {
+    if (!board) return
+    const down = (e: KeyboardEvent) => {
+      if ((e.target as Element).closest?.('input, textarea, dialog')) return
+      const k = e.key.toLowerCase()
+      const does = (f: () => void) => {
+        e.preventDefault()
+        f()
+      }
+      if (e.metaKey || e.ctrlKey) {
+        if (k === 'k' || k === 'f') return does(() => setOpen('find'))
+        if (open === 'time' || page) return
+        if (k === 'z') return does(() => board.undo(e.shiftKey))
+        if (k === 'y') return does(() => board.undo(true))
+        if (k === 'd') return does(() => board.duplicate())
+        if (k === 'a') return does(() => board.selectAll())
+        return
+      }
+      if (e.altKey) return
+      if (k === 'escape') {
+        if (open) return does(closeFind)
+        if (board.pen) return board.setPen(false)
+        if (board.selected.size || board.line) return board.select([])
+        const up = store.door(wall)?.wall
+        if (up) void board.visit(up)
+        return
+      }
+      if (k === '/') return does(() => setOpen('find'))
+      if (page || open === 'time') return
+      const onButton = (e.target as Element).closest('button, a')
+      if (k === ' ' && !onButton) return does(() => board.hold(true))
+      if (k === 'tab' && document.activeElement === stage.current && (board.selected.size || !e.shiftKey)) {
+        const [last] = board.chosen
+        if (last || !board.selected.size) return does(() => board.step(e.shiftKey))
+      }
+      if (k === 'enter' && !onButton && board.chosen.length === 1) {
+        const c = board.chosen[0]!
+        return does(() => (c.type === 'wall' ? void board.visit(c.to) : board.edit(c.id)))
+      }
+      if (k.startsWith('arrow') && board.selected.size) {
+        const by = e.shiftKey ? 20 : 2
+        return does(() =>
+          board.nudge(
+            k === 'arrowleft' ? -by : k === 'arrowright' ? by : 0,
+            k === 'arrowup' ? -by : k === 'arrowdown' ? by : 0,
+          ),
+        )
+      }
+      const plain: Record<string, () => void> = {
+        n: () => write('note'),
+        l: () => write('todo'),
+        h: () => write('big'),
+        d: () => board.setPen(!board.pen),
+        t: () => tidy('reading'),
+        c: () => tidy('colour'),
+        backspace: remove,
+        delete: remove,
+        '0': () => void board.fit(),
+        '+': () => board.zoomBy(1.3),
+        '=': () => board.zoomBy(1.3),
+        '-': () => board.zoomBy(1 / 1.3),
+      }
+      const f = plain[k]
+      if (f) does(f)
+    }
+    const up = (e: KeyboardEvent) => e.key === ' ' && board.hold(false)
+    addEventListener('keydown', down)
+    addEventListener('keyup', up)
+    return () => {
+      removeEventListener('keydown', down)
+      removeEventListener('keyup', up)
+    }
+  })
+
+  const chosen = board?.chosen ?? []
+  const one = chosen.length === 1 ? chosen[0] : undefined
+  const trail = here ? store.trail(wall) : []
+  const time = open === 'time'
+  const line = board?.lineNow
+  const spot = board?.lineSpot
+
+  return (
+    <div className={`shell${phone ? ' on-phone' : ''}${page ? ' as-page' : ''}`}>
+      {side && (
+        <Side
+          store={store}
+          wall={wall}
+          phone={phone}
+          onWall={(id) => void goTo(id)}
+          onFind={() => setOpen('find')}
+          onAccount={() => setOpen('account')}
+          onClose={() => setSide(false)}
+        />
+      )}
+      <main>
+        <div
+          ref={stage}
+          className="stage"
+          tabIndex={0}
+          role="application"
+          aria-label={title}
+          inert={page}
+          onClick={(e) => {
+            const tick = (e.target as Element).closest<HTMLElement>('[data-tick]')
+            const card = tick?.closest<HTMLElement>('[data-id]')
+            if (tick && card) board?.tick(card.dataset.id!, Number(tick.dataset.tick))
+          }}
+        />
+        {!page && here && !store.cardsOf(wall).length && !board?.past && <p className="hint">{t.empty}</p>}
+        {page && here && (
+          <Page
+            store={store}
+            pictures={pictures}
+            wall={wall}
+            found={foundHere}
+            onWall={(id) => void goTo(id)}
+            onPicture={(id) => void goTo(wall, id)}
+          />
+        )}
+
+        <header className="top">
+          <div className="float">
+            <Button icon="menu" label={t.menu} aria-expanded={side} onClick={() => setSide(!side)} />
+          </div>
+          <nav className="float trail" aria-label={t.walls}>
+            {trail.slice(0, -1).map((id) => (
+              <span key={id}>
+                <button type="button" onClick={() => void goTo(id)}>
+                  {store.state.walls.get(id)?.title || t.untitled}
+                </button>
+                /
+              </span>
+            ))}
+            <Title key={wall} title={title} onName={(name) => store.edit((d) => d.wall(wall, { title: name }))} />
+          </nav>
+          <span className={`sync sync-${state.replace(' ', '-')}`} role="status" title={t.sync[state]}>
+            {store.broken ? (
+              t.notKept
+            ) : state === 'signed out' ? (
+              <button type="button" onClick={onSignIn}>
+                {t.sync[state]}
+              </button>
+            ) : state === 'offline' ? (
+              t.sync[state]
+            ) : (
+              <span className="only-read">{t.sync[state]}</span>
+            )}
+          </span>
+          <div className="float">
+            {phone && <Button icon="search" label={t.search} onClick={() => setOpen('find')} />}
+            {phone && (
+              <Button
+                icon={page ? 'map' : 'page'}
+                label={page ? t.asWall : t.asPage}
+                onClick={() => (page ? asBoard() : setPage(true))}
+              />
+            )}
+            <Button
+              icon="clock"
+              label={t.history}
+              aria-pressed={time}
+              onClick={() => {
+                if (searching) closeFind()
+                asBoard()
+                setOpen(time ? null : 'time')
+              }}
+            />
+            <Button
+              icon="export"
+              label={t.export}
+              aria-expanded={open === 'export'}
+              onClick={() => setOpen(open === 'export' ? null : 'export')}
+            />
+          </div>
+          {open === 'export' && (
+            <div className="float menu" onClick={(e) => e.stopPropagation()}>
+              <Button icon="image" onClick={() => void takeOut('picture')}>
+                {t.exportPicture}
+              </Button>
+              <Button icon="page" onClick={() => void takeOut('canvas')}>
+                {t.exportCanvas}
+              </Button>
+            </div>
+          )}
+        </header>
+
+        {board && !page && (
+          <div ref={bar} className="float bar" role="toolbar" aria-label={t.edit}>
+            {one?.type === 'note' &&
+              Object.entries(t.papers).map(([name, label]) => (
+                <button
+                  key={name}
+                  type="button"
+                  className={`dot paper-${name || 'white'}`}
+                  aria-label={label}
+                  title={label}
+                  aria-pressed={one.color === name}
+                  onClick={() => board.paper(name)}
+                />
+              ))}
+            {one?.type === 'image' && one.colors.length > 0 && (
+              <>
+                <Button icon="drop" onClick={() => board.palette()}>
+                  {t.takeColours}
+                </Button>
+                <Button icon="search" onClick={() => similar(one)}>
+                  {t.similar}
+                </Button>
+              </>
+            )}
+            {one?.type === 'wall' && (
+              <Button icon="open" onClick={() => void board.visit(one.to)}>
+                {t.enter}
+              </Button>
+            )}
+            {(chosen.length > 1 || one?.type === 'zone') && (
+              <>
+                <Button icon="tidy" onClick={() => tidy('reading')}>
+                  {t.tidy}
+                </Button>
+                <Button icon="drop" onClick={() => tidy('colour')}>
+                  {t.byColour}
+                </Button>
+              </>
+            )}
+            {chosen.length > 1 && (
+              <Button icon="zone" onClick={() => board.addZone(t.zoneTitle)}>
+                {t.group}
+              </Button>
+            )}
+            {one && one.type !== 'ink' && one.type !== 'palette' && one.type !== 'image' && (
+              <Button icon="pen" label={t.edit} onClick={() => board.edit(one.id)} />
+            )}
+            {one?.type !== 'wall' && <Button icon="copy" label={t.duplicate} onClick={() => board.duplicate()} />}
+            <Button icon="trash" label={t.delete} onClick={remove} />
+          </div>
+        )}
+        {line && spot && !page && (
+          <div className="float line-bar" style={{ left: spot.x, top: spot.y }}>
+            <input
+              key={line.id}
+              defaultValue={line.text}
+              placeholder={t.lineName}
+              aria-label={t.lineName}
+              maxLength={200}
+              onBlur={(e) => store.edit((d) => d.line(line.id, { text: e.target.value.trim() }))}
+              onKeyDown={(e) =>
+                (e.key === 'Enter' || e.key === 'Escape') && (board!.select([]), stage.current?.focus())
+              }
+            />
+            <Button icon="trash" label={t.delete} onClick={remove} />
+          </div>
+        )}
+
+        {!time && (
+          <div className="float tools" role="toolbar" aria-label={t.add}>
+            <Button icon="note" onClick={() => write('note')}>
+              {t.note}
+            </Button>
+            <Button icon="image" onClick={() => files.current?.click()}>
+              {t.image}
+            </Button>
+            <Button icon="list" onClick={() => write('todo')}>
+              {t.todo}
+            </Button>
+            {!page && (
+              <>
+                <Button icon="wall" onClick={() => board?.addWall(t.newWall)}>
+                  {t.wall}
+                </Button>
+                <Button icon="zone" onClick={() => board?.addZone(t.zoneTitle)}>
+                  {t.zone}
+                </Button>
+                {!phone && <Button icon="heading" label={t.headline} onClick={() => write('big')} />}
+                <Button icon="pen" label={t.draw} aria-pressed={board?.pen} onClick={() => board?.setPen(!board.pen)} />
+                <hr />
+                <Button icon="tidy" label={t.tidy} onClick={() => tidy('reading')} />
+              </>
+            )}
+            <Button icon="undo" label={t.undo} disabled={!store.canUndo} onClick={() => board?.undo()} />
+            {!phone && (
+              <Button icon="redo" label={t.redo} disabled={!store.canRedo} onClick={() => board?.undo(true)} />
+            )}
+          </div>
+        )}
+        {!page && !phone && !time && board && <Zoom board={board} />}
+
+        {open === 'find' && (
+          <div className="float find" role="dialog" aria-label={t.search}>
+            <input
+              autoFocus
+              type="search"
+              value={query}
+              placeholder={t.searchHint}
+              aria-label={t.searchHint}
+              autoComplete="off"
+              enterKeyHint="search"
+              onChange={(e) => {
+                setQuery(e.target.value)
+                setColor(undefined)
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') closeFind()
+                if (e.key === 'Enter' && found[0]) void goTo(found[0].wall, found[0].card.id)
+              }}
+            />
+            <Button icon="close" label={t.close} onClick={closeFind} />
+            <div className="dots">
+              {DOTS.map((d) => (
+                <button
+                  key={d}
+                  type="button"
+                  aria-label={t.color(d)}
+                  aria-pressed={d === (color ?? colourNamed(query))}
+                  style={{ backgroundColor: d }}
+                  onClick={() => (setColor(color === d ? undefined : d), setQuery(''))}
+                />
+              ))}
+            </div>
+            {searching && (
+              <ul>
+                {found.slice(0, 40).map(({ card, wall: w, text }) => (
+                  <li key={card.id}>
+                    <button type="button" onClick={() => void goTo(w, card.id)}>
+                      {card.type === 'image' ? (
+                        <img src={pictures.url(card.picture, true)} alt="" loading="lazy" />
+                      ) : (
+                        <Icon
+                          name={
+                            card.type === 'wall'
+                              ? 'wall'
+                              : card.type === 'zone'
+                                ? 'zone'
+                                : card.type === 'palette'
+                                  ? 'drop'
+                                  : 'note'
+                          }
+                        />
+                      )}
+                      <span>
+                        {text.replace(/(^|\n)(# |- |\[.\] )/g, ' ').trim() ||
+                          (card.type === 'palette' ? t.palette : t.picture)}
+                      </span>
+                      <small>{store.state.walls.get(w)?.title}</small>
+                    </button>
+                  </li>
+                ))}
+                {!found.length && <li className="nothing">{t.nothing}</li>}
+              </ul>
+            )}
+          </div>
+        )}
+        {time && board && (
+          <Time
+            key={wall}
+            board={board}
+            store={store}
+            wall={wall}
+            onClose={() => setOpen(null)}
+            onBack={() => setToast({ text: t.wentBack, undo: true })}
+          />
+        )}
+        {open === 'account' && (
+          <Account
+            me={session.me}
+            version={session.version}
+            demo={session.demo}
+            unsent={async () => (await db.outbox(1)).length > 0 || (await db.pictures()).length > 0}
+            onOut={onOut}
+            onClose={() => setOpen(null)}
+          />
+        )}
+        {toast && (
+          <div className="toast" role="status">
+            {toast.text}
+            {toast.undo && (
+              <button type="button" onClick={() => (board?.undo(), setToast(null))}>
+                {t.undo}
+              </button>
+            )}
+          </div>
+        )}
+        {dropping && <div className="dropping">{t.drop}</div>}
+        <input
+          ref={files}
+          type="file"
+          accept={ACCEPT}
+          multiple
+          hidden
+          onChange={(e) => {
+            const list = [...(e.target.files ?? [])]
+            e.target.value = ''
+            const rects = store.cardsOf(wall).map(rectOf)
+            const at =
+              page && rects.length
+                ? { x: rects[0]!.x + 200, y: Math.max(...rects.map((r) => r.y + r.h)) + 260 }
+                : undefined
+            void addFiles(list, at)
+          }}
+        />
+      </main>
+    </div>
+  )
+}
+
+/** The name of the wall, which a click changes. */
+function Title({ title, onName }: { title: string; onName: (name: string) => void }) {
+  const [editing, setEditing] = useState(false)
+  if (!editing)
+    return (
+      <button type="button" className="name" aria-current="page" onClick={() => setEditing(true)}>
+        {title}
+      </button>
+    )
+  return (
+    <input
+      autoFocus
+      className="name"
+      defaultValue={title}
+      aria-label={t.lineName}
+      maxLength={200}
+      onFocus={(e) => e.target.select()}
+      onBlur={(e) => {
+        if (e.target.value.trim()) onName(e.target.value.trim())
+        setEditing(false)
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') e.currentTarget.blur()
+        if (e.key === 'Escape') setEditing(false)
+      }}
+    />
+  )
+}
+
+/** Its number changes with every frame of a zoom, so it is drawn apart. */
+function Zoom({ board }: { board: Board }) {
+  const [zoom, setZoom] = useState(board.cam.z)
+  useEffect(() => {
+    board.onZoom = setZoom
+    return () => {
+      board.onZoom = () => {}
+    }
+  }, [board])
+  return (
+    <div className="float zoom">
+      <Button icon="minus" label={t.zoomOut} onClick={() => board.zoomBy(1 / 1.3)} />
+      <button
+        type="button"
+        className="button"
+        aria-label={t.wholeWall}
+        title={t.wholeWall}
+        onClick={() => void board.fit()}
+      >
+        {Math.round(zoom * 100)}%
+      </button>
+      <Button icon="plus" label={t.zoomIn} onClick={() => board.zoomBy(1.3)} />
+    </div>
+  )
+}

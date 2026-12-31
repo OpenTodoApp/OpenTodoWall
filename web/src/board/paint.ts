@@ -1,0 +1,319 @@
+import type { Card, Line } from '../data/model'
+import type { Pictures } from '../data/pictures'
+import { isDark } from './colour'
+import { bounds, curve, HEAD, lens, LINK_TOP, linkText, PAD, rectOf, type Rect } from './geometry'
+import { linesOf, looksOf } from './text'
+
+export interface Colours {
+  canvas: string
+  dot: string
+  surface: string
+  zone: string
+  text: string
+  muted: string
+  line: string
+  accent: string
+  onAccent: string
+  paper: Record<string, string>
+}
+
+export function coloursOf(el: Element): Colours {
+  const style = getComputedStyle(el)
+  const c = (name: string) => style.getPropertyValue(`--color-${name}`).trim()
+  return {
+    canvas: c('wall'),
+    dot: c('dot'),
+    surface: c('surface'),
+    zone: c('zone'),
+    text: c('default'),
+    muted: c('muted'),
+    line: c('line'),
+    accent: c('accent-text'),
+    onAccent: c('surface'),
+    paper: { yellow: c('paper-yellow'), blue: c('paper-blue'), green: c('paper-green'), pink: c('paper-pink') },
+  }
+}
+
+/** What there is to paint: the walls as they are, or as they were. */
+export interface Source {
+  title(wall: string): string
+  cards(wall: string): Card[]
+  lines(wall: string): Line[]
+}
+
+export interface Brush {
+  g: CanvasRenderingContext2D
+  /** How many pixels of the canvas a unit of the wall is: words too small to read become bars. */
+  scale: number
+  colours: Colours
+  pictures: Pick<Pictures, 'bitmap'>
+  source: Source
+}
+
+const FONT = "'OpenTodo Inter', system-ui, sans-serif"
+
+export function paintZone({ g, colours }: Brush, c: Card, r: Rect, title = true) {
+  box(g, r, 18)
+  g.fillStyle = colours.zone
+  g.fill()
+  g.lineWidth = 1
+  g.strokeStyle = colours.line
+  g.stroke()
+  if (!title) return
+  g.save()
+  box(g, r, 18)
+  g.clip()
+  g.fillStyle = colours.text
+  g.font = `680 25px ${FONT}`
+  g.textBaseline = 'middle'
+  g.fillText(c.text, r.x + 22, r.y + 33)
+  g.restore()
+}
+
+export function paintLine({ g, colours }: Brush, l: Pick<Line, 'text'>, a: Rect, b: Rect, on = false) {
+  const c = curve(a, b)
+  g.strokeStyle = g.fillStyle = on ? colours.accent : colours.muted
+  g.lineWidth = on ? 3 : 2.2
+  g.lineCap = 'round'
+  g.beginPath()
+  g.moveTo(c.from.x, c.from.y)
+  const back = { x: c.to.x - Math.cos(c.turn) * 8, y: c.to.y - Math.sin(c.turn) * 8 }
+  g.bezierCurveTo(c.c1.x, c.c1.y, c.c2.x, c.c2.y, back.x, back.y)
+  g.stroke()
+  const [cos, sin] = [Math.cos(c.turn), Math.sin(c.turn)]
+  g.beginPath()
+  g.moveTo(c.to.x, c.to.y)
+  g.lineTo(c.to.x - cos * 10 + sin * 6, c.to.y - sin * 10 - cos * 6)
+  g.lineTo(c.to.x - cos * 10 - sin * 6, c.to.y - sin * 10 + cos * 6)
+  g.fill()
+  if (!l.text) return
+  g.font = `500 13px ${FONT}`
+  g.textAlign = 'center'
+  g.textBaseline = 'middle'
+  g.lineJoin = 'round'
+  g.lineWidth = 6
+  g.strokeStyle = colours.canvas
+  g.strokeText(l.text, c.mid.x, c.mid.y)
+  g.fillStyle = colours.text
+  g.fillText(l.text, c.mid.x, c.mid.y)
+  g.textAlign = 'start'
+}
+
+export function paintCard(brush: Brush, c: Card, r: Rect, depth = 0) {
+  const { g, colours, pictures, scale } = brush
+  if (c.type === 'zone') return paintZone(brush, c, r)
+  if (c.type === 'ink') return paintInk(brush, c, r)
+  const bare = c.size === 'big'
+  if (!bare) {
+    box(g, r, 10)
+    g.fillStyle =
+      c.type === 'image'
+        ? (c.colors[0] ?? colours.line)
+        : c.type === 'wall'
+          ? colours.canvas
+          : (colours.paper[c.color] ?? colours.surface)
+    g.fill()
+  }
+  if (c.type === 'image') {
+    const map = pictures.bitmap(c.picture, c.w * scale)
+    if (!map) return
+    g.save()
+    if (scale > 0.15) {
+      box(g, r, 10)
+      g.clip()
+    }
+    // As object-fit: cover does.
+    const k = Math.max(r.w / map.width, r.h / map.height)
+    const [w, h] = [r.w / k, r.h / k]
+    g.drawImage(map, (map.width - w) / 2, (map.height - h) / 2, w, h, r.x, r.y, r.w, r.h)
+    g.restore()
+    return
+  }
+  if (c.type === 'palette') return paintPalette(brush, c, r)
+  if (!bare) {
+    g.lineWidth = 1
+    g.strokeStyle = colours.line
+    g.stroke()
+  }
+  if (c.type === 'wall') return paintDoor(brush, c, r, depth)
+  if (c.type === 'link') paintWords(brush, site(c.url), r.x + PAD.x, r.y + 20, 13, colours.muted)
+  paintText(brush, c, r)
+}
+
+export const site = (url: string) => {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '')
+  } catch {
+    return url
+  }
+}
+
+function paintWords(
+  { g, scale, colours }: Brush,
+  text: string,
+  x: number,
+  y: number,
+  size: number,
+  color: string,
+  weight = 400,
+) {
+  if (size * scale < 4) {
+    g.fillStyle = colours.line
+    g.fillRect(x, y - size * 0.3, text.length * size * 0.5, size * 0.6)
+    return
+  }
+  g.font = `${weight} ${size}px ${FONT}`
+  g.textBaseline = 'middle'
+  g.fillStyle = color
+  g.fillText(text, x, y)
+}
+
+function paintText({ g, scale, colours }: Brush, c: Card, r: Rect) {
+  const top = r.y + (c.type === 'link' ? LINK_TOP : PAD.y)
+  const looks = looksOf(c.size)
+  for (const l of linesOf(c.type === 'link' ? linkText(c) : c.text, c.w - 2 * PAD.x, c.size)) {
+    const look = looks[l.style]
+    const x = r.x + PAD.x + look.indent
+    const y = top + l.y + l.height / 2
+    if (look.size * scale < 4) {
+      if (!l.text) continue
+      g.fillStyle = colours.muted
+      g.globalAlpha *= 0.45
+      g.fillRect(
+        x,
+        y - look.size * 0.22,
+        Math.min(c.w - 2 * PAD.x - look.indent, l.text.length * look.size * 0.5),
+        look.size * 0.44,
+      )
+      g.globalAlpha /= 0.45
+      continue
+    }
+    g.fillStyle = l.style === 'done' ? colours.muted : colours.text
+    if (l.first && l.style === 'item') dot(g, r.x + PAD.x + 6, y, 2.4)
+    if (l.first && (l.style === 'todo' || l.style === 'done'))
+      paintBox(g, r.x + PAD.x + 9, y, l.style === 'done', colours)
+    g.fillStyle = l.style === 'done' || (c.size === 'big' && l.style === 'text') ? colours.muted : colours.text
+    g.font = look.font
+    g.letterSpacing = `${look.spacing}px`
+    g.textBaseline = 'middle'
+    g.fillText(l.text, x, y + 0.5)
+    if (l.style === 'done') g.fillRect(x, y, g.measureText(l.text).width, 1.2)
+    g.letterSpacing = '0px'
+  }
+}
+
+function paintBox(g: CanvasRenderingContext2D, x: number, y: number, done: boolean, colours: Colours) {
+  g.lineWidth = 1.7
+  g.strokeStyle = g.fillStyle = done ? colours.accent : colours.muted
+  g.beginPath()
+  g.arc(x, y, 8, 0, 7)
+  if (!done) return g.stroke()
+  g.fill()
+  g.strokeStyle = colours.onAccent
+  g.lineWidth = 2
+  g.beginPath()
+  g.moveTo(x - 3.6, y + 0.2)
+  g.lineTo(x - 1, y + 3)
+  g.lineTo(x + 3.8, y - 2.6)
+  g.stroke()
+}
+
+function paintPalette({ g, scale }: Brush, c: Card, r: Rect) {
+  g.save()
+  box(g, r, 10)
+  g.clip()
+  // The main colour is wider, as on the page.
+  const share = r.w / (c.colors.length + 0.8)
+  let x = r.x
+  c.colors.forEach((color, i) => {
+    const w = share * (i ? 1 : 1.8)
+    g.fillStyle = color
+    g.fillRect(x, r.y, w + 1, r.h)
+    if (scale > 0.5) {
+      g.fillStyle = isDark(color) ? '#fff' : '#111'
+      g.font = `500 11px ${FONT}`
+      g.textAlign = 'center'
+      g.fillText(color.slice(1), x + w / 2, r.y + r.h - 14)
+      g.textAlign = 'start'
+    }
+    x += w
+  })
+  g.restore()
+}
+
+function paintInk({ g, colours }: Brush, c: Card, r: Rect) {
+  const [w, h] = c.size.split(' ').map(Number)
+  g.save()
+  g.translate(r.x, r.y)
+  g.scale(r.w / (w || r.w), r.h / (h || r.h))
+  g.strokeStyle = colours.text
+  g.lineWidth = 4
+  g.lineCap = g.lineJoin = 'round'
+  g.stroke(pathOf(c))
+  g.restore()
+}
+
+const paths = new WeakMap<Card, Path2D>()
+function pathOf(c: Card) {
+  let p = paths.get(c)
+  if (!p) paths.set(c, (p = new Path2D(c.path)))
+  return p
+}
+
+/** The card of a wall: its name, and the wall itself, smaller. */
+function paintDoor(brush: Brush, c: Card, r: Rect, depth: number) {
+  const { g, colours, source } = brush
+  g.save()
+  box(g, r, 10)
+  g.clip()
+  g.fillStyle = colours.surface
+  g.fillRect(r.x, r.y, r.w, HEAD)
+  paintWords(brush, source.title(c.to), r.x + 14, r.y + HEAD / 2, 15, colours.text, 620)
+  g.fillStyle = colours.line
+  g.fillRect(r.x, r.y + HEAD, r.w, 1)
+  if (depth < 2) paintInside(brush, c.to, r, depth + 1)
+  g.restore()
+}
+
+/** What is on a wall, where its card shows it. */
+export function paintInside(brush: Brush, wall: string, card: Rect, depth: number) {
+  const { g, source } = brush
+  const cards = source.cards(wall)
+  const to = lens(card, contentOf(cards))
+  g.save()
+  g.translate(to.x, to.y)
+  g.scale(to.m, to.m)
+  paintAll({ ...brush, scale: brush.scale * to.m }, wall, depth)
+  g.restore()
+}
+
+/** The box around all the cards of a wall. */
+const contents = new WeakMap<Card[], Rect>()
+export function contentOf(cards: Card[]): Rect {
+  let r = contents.get(cards)
+  if (!r) contents.set(cards, (r = bounds(cards.map(rectOf))))
+  return r
+}
+
+/** A whole wall, in its own coordinates. */
+export function paintAll(brush: Brush, wall: string, depth = 0) {
+  const cards = brush.source.cards(wall)
+  const rects = new Map(cards.map((c) => [c.id, rectOf(c)]))
+  for (const c of cards) if (c.type === 'zone') paintCard(brush, c, rects.get(c.id)!, depth)
+  for (const l of brush.source.lines(wall)) {
+    const [a, b] = [rects.get(l.a), rects.get(l.b)]
+    if (a && b) paintLine(brush, l, a, b)
+  }
+  for (const c of cards) if (c.type !== 'zone') paintCard(brush, c, rects.get(c.id)!, depth)
+}
+
+function dot(g: CanvasRenderingContext2D, x: number, y: number, r: number) {
+  g.beginPath()
+  g.arc(x, y, r, 0, 7)
+  g.fill()
+}
+
+function box(g: CanvasRenderingContext2D, r: Rect, radius: number) {
+  g.beginPath()
+  g.roundRect(r.x, r.y, r.w, r.h, radius)
+}

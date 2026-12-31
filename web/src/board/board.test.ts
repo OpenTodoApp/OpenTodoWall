@@ -1,0 +1,115 @@
+import { describe, expect, it } from 'vitest'
+import type { Card } from '../data/model'
+import { hueOf, isNear, standOut } from './colour'
+import { lens, meets, rectOf, snap } from './geometry'
+import { breakLines, LOOKS, nextLine, toggleLine } from './text'
+import { tidy } from './tidy'
+
+const card = (id: string, more: Partial<Card> = {}): Card => ({
+  id,
+  wall: 'w',
+  type: 'image',
+  x: 0,
+  y: 0,
+  w: 200,
+  h: 100,
+  z: 0,
+  gone: false,
+  text: '',
+  color: '',
+  picture: '',
+  colors: [],
+  url: '',
+  to: '',
+  path: '',
+  size: '',
+  ...more,
+})
+
+describe('words', () => {
+  const lines = (text: string, width = 100) => breakLines(text, width, LOOKS, (s) => s.length * 10)
+  const said = (text: string, width?: number) => lines(text, width).map((l) => l.text)
+  it('break where a line is full', () => {
+    expect(said('one two three four')).toEqual(['one two', 'three four'])
+    expect(said('incomprehensible')).toEqual(['incomprehe', 'nsible'])
+    expect(said('木の上に大きな鳥がいる')).toEqual(['木の上に大きな鳥がい', 'る'])
+  })
+  it('keep empty lines, and say which line was written', () => {
+    expect(lines('a\n\n[x] b').map((l) => [l.text, l.style, l.source])).toEqual([
+      ['a', 'text', 0],
+      ['', 'text', 1],
+      ['b', 'done', 2],
+    ])
+  })
+  it('go on with a list, and end it on an empty item', () => {
+    expect(nextLine('[x] a', 5)).toEqual({ text: '[x] a\n[ ] ', at: 10 })
+    expect(nextLine('- a\n- ', 6)).toEqual({ text: '- a\n', at: 4 })
+    expect(nextLine('ab', 1)).toEqual({ text: 'a\nb', at: 2 })
+  })
+  it('tick one box', () => {
+    expect(toggleLine('[ ] a\n[ ] b', 1)).toBe('[ ] a\n[x] b')
+    expect(toggleLine('[x] a\n[ ] b', 0)).toBe('[ ] a\n[ ] b')
+  })
+})
+
+describe('tidying', () => {
+  const heap = Array.from({ length: 30 }, (_, i) =>
+    card(`${i}`, { x: (i * 37) % 300, y: (i * 53) % 200, h: 60 + ((i * 31) % 200) }),
+  )
+  const apart = (cards: Card[]) => cards.every((a, i) => cards.slice(i + 1).every((b) => !meets(rectOf(a), rectOf(b))))
+  it('leaves no card on another, and every picture in its shape', () => {
+    const done = tidy(heap, [], 'reading')
+    expect(done).toHaveLength(30)
+    expect(apart(done)).toBe(true)
+    for (const c of done) {
+      const was = heap.find((o) => o.id === c.id)!
+      expect(c.h / c.w).toBeCloseTo(was.h / was.w, 1)
+    }
+  })
+  it('keeps what is in a section in it, and the sections apart', () => {
+    const zones = [
+      card('z1', { type: 'zone', w: 520, h: 420 }),
+      card('z2', { type: 'zone', x: 300, y: 10, w: 520, h: 420 }),
+    ]
+    const done = tidy([...zones, ...heap.map((c) => ({ ...c, x: c.x - 90 }))], [], 'reading')
+    const after = done.filter((c) => c.type === 'zone')
+    expect(apart(after)).toBe(true)
+    expect(apart(done.filter((c) => c.type !== 'zone'))).toBe(true)
+  })
+  it('puts colours in the order of the rainbow, and the greys last', () => {
+    const colors = ['#808080', '#0000ff', '#ff0000', '#00aa00']
+    const done = tidy(
+      colors.map((c, i) => card(c, { x: i * 300, colors: [c] })),
+      [],
+      'colour',
+    )
+    expect(done.map((c) => c.id)).toEqual(['#ff0000', '#00aa00', '#0000ff', '#808080'])
+    expect(hueOf([])).toBeGreaterThan(hueOf(['#808080']))
+  })
+})
+
+it('finds colours that look alike', () => {
+  expect(isNear(['#0a4678'], '#054372')).toBe(true)
+  expect(isNear(['#96351e'], '#054372')).toBe(false)
+  expect(isNear(['#888888'], '#8a8f98')).toBe(true)
+  const half = new Uint8ClampedArray(800).map((_, i) =>
+    i % 4 === 3 ? 255 : i < 400 ? [200, 0, 0][i % 4]! : [0, 0, 200][i % 4]!,
+  )
+  expect(standOut(half).sort()).toEqual(['#0000c8', '#c80000'])
+})
+
+it('lines a card up with its neighbours, within reach', () => {
+  const at = { x: 0, y: 0, w: 100, h: 50 }
+  expect(snap({ x: 4, y: 200, w: 100, h: 50 }, [at], 6)).toMatchObject({ dx: -4, dy: 0 })
+  expect(snap({ x: 20, y: 200, w: 100, h: 50 }, [at], 6).guides).toEqual([])
+})
+
+it('shows a nested wall whole in its card', () => {
+  const box = { x: 100, y: 100, w: 380, h: 270 }
+  const content = { x: -500, y: 40, w: 2000, h: 900 }
+  const { m, x, y } = lens(box, content)
+  expect(x + content.x * m).toBeGreaterThanOrEqual(box.x)
+  expect(x + (content.x + content.w) * m).toBeLessThanOrEqual(box.x + box.w)
+  expect(y + content.y * m).toBeGreaterThanOrEqual(box.y)
+  expect(y + (content.y + content.h) * m).toBeLessThanOrEqual(box.y + box.h)
+})

@@ -1,0 +1,53 @@
+# Working on OpenTodo Wall
+
+Self-hosted walls for pictures, notes, links and drawings, in the OpenTodo family: Go server + SQLite, React app embedded
+in the binary. AGPL-3.0. It follows [OpenTodo](https://github.com/OpenTodoApp/OpenTodo) and
+[Read](https://github.com/OpenTodoApp/OpenTodoRead) in look, security, pipeline and conventions; when in doubt, do what
+they do, and read their code rather than guess.
+
+## The bar
+
+People who try Wall see no reason to stay on Milanote: it is faster, works without a network, and is theirs. Simple
+purpose, simple architecture, simple design, simple implementation. If a screen needs a sentence to make sense, fix the
+screen instead.
+
+## How it works
+
+- **Everything written is a change**: one field of one thing, with a stamp of the device's hybrid clock and the step it
+  belongs to. The latest stamp of a field wins, on every device and on the server, so two devices always end up with the
+  same walls. The server keeps every change: that is the history. `internal/server/walls.go`, `internal/store/changes.go`;
+  `web/src/data/` (`store.ts` for steps and undo, `sync.ts`, `db.ts` for what the device keeps).
+- **The board is its own engine** (`web/src/board/Board.ts`), outside React. Sections and lines are painted on a canvas;
+  cards are elements while few are in sight and painted when many are. `text.ts` breaks lines itself, so that both, a
+  nested wall and an exported picture show the same words in the same places. React draws what is around the board.
+- **Pictures** are files named by the hash of their content; the device makes the small version.
+
+## Non-negotiables
+
+1. **Specs before behaviour.** A change starts as an OpenSpec change under `openspec/changes/<name>/` and is archived into
+   `openspec/specs/` in the pull request that finishes it. `make specs` validates them.
+2. **Everything goes through `store.edit()`** in the app and `POST /api/v1/changes` on the server. One thing a person does
+   is one `edit`, so that one undo takes it back.
+3. **Fields are only added**, never renamed, removed or given another meaning: devices that were offline still send the
+   old ones. Add them on both sides (`schema` in `walls.go`, `model.ts`).
+4. **Every route has a policy.** `s.handle(pattern, policy, handler)`: `signedIn`, or `public("reason")` only when a spec
+   says so.
+5. **No request to anyone but the server.** No telemetry, no third-party fonts or previews, no required variable.
+6. **One server, one owner.** No accounts for others, no roles.
+7. **It stays fast.** 1,000 cards move and zoom without a hitch on a phone: `make speed`.
+8. **Keep it small.** A dependency needs an AGPL-compatible licence and no network calls of its own; the pull request
+   names it and its size. The app has two: `react` and `react-dom`.
+
+## On every change
+
+- `make check` is what CI runs. `make image` builds and starts the image read-only.
+- Migrations in `internal/store` are only added after the last one on main (`scripts/check-migrations.sh`, in CI).
+- A change to signing in, route policies, what a device keeps or what is shown from a change updates
+  `docs/security/threat-model.md` in the same pull request.
+- Time in request logic comes from `Server.Now`, never `time.Now()`.
+- Colours, sizes and shadows are the tokens at the top of `web/src/index.css`, in light and dark.
+- Text people read is in `web/src/i18n.ts`, in English and Italian.
+- A change a person sees: look at it at 390 and 1280 px, in light and dark (`SHOTS=<folder> make app` takes shots), and
+  attach them to the pull request.
+- Changelog: a line under "Unreleased" in `CHANGELOG.md`, written for the people who use or run it.
+- Pull request titles follow Conventional Commits (`feat(board): snap to a grid`).

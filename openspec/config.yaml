@@ -1,0 +1,32 @@
+schema: spec-driven
+
+context: |
+  OpenTodo Wall is a self-hosted app in the OpenTodo family: walls for pictures, notes, links, colours and drawings.
+  Promise: everything that belongs together, on one wall. Every change respects these principles:
+  - It works without a network, and two devices always end up with the same walls.
+  - It stays fast: 1,000 cards move and zoom smoothly on a phone.
+  - Anything can be taken back: one undo for one thing done, and the history keeps every change.
+  - The walls are the owner's: full export in an open format, no lock-in.
+  - Private: no telemetry, no request to anyone but the owner's server.
+  - One server, one owner.
+  Stack: Go (standard library HTTP) and SQLite (modernc, no cgo); React, TypeScript, Vite, plain CSS; one container.
+  Artifacts, code and commits are in English; the app is in English and Italian.
+
+rules:
+  proposal:
+    - State what is out of scope
+    - Flag a change to stored data that needs a step when updating as **BREAKING**
+  specs:
+    - Describe what a person notices, not the implementation
+    - Every new server route needs a signed-out scenario and an error scenario
+  design:
+    - Name every new dependency with its licence, size and what it replaces
+    - For a screen, name its one main action and how it looks at 390 px and at 1280 px
+    - Say how a change to the board keeps it fast
+  tasks:
+    - Each task names the test, command or observable behaviour that verifies it
+
+operations:
+  archive:
+    guidance:
+      - Confirm `openspec validate --all --strict` passes after archiving

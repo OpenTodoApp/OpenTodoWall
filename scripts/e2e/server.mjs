@@ -1,0 +1,60 @@
+// Starts the built app with an empty data folder, and a browser with its owner signed in.
+import { spawn } from 'node:child_process'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+const require = createRequire(import.meta.url)
+const { chromium } = require(process.env.PLAYWRIGHT ?? 'playwright')
+
+export const PORT = Number(process.env.PORT ?? 8399)
+export const HOME = `http://localhost:${PORT}`
+export const OWNER = { code: 'TEST-TEST-TEST', name: 'Ada', email: 'ada@example.com', password: 'correct horse battery' }
+
+export async function start(more = {}) {
+  const data = mkdtempSync(join(tmpdir(), 'wall-'))
+  const run = () =>
+    spawn(process.env.WALL ?? './opentodowall', [], {
+      env: { ...process.env, OTW_DATA_DIR: data, OTW_ADDR: `127.0.0.1:${PORT}`, OTW_SETUP_CODE: OWNER.code, ...more },
+      stdio: ['ignore', 'ignore', process.env.VERBOSE ? 'inherit' : 'ignore'],
+    })
+  const ready = async () => {
+    for (let i = 0; i < 100; i++) {
+      if (await fetch(`${HOME}/healthz`).then((r) => r.ok, () => false)) return
+      await new Promise((ok) => setTimeout(ok, 100))
+    }
+    throw new Error('the server did not start')
+  }
+  let server = run()
+  await ready()
+  const browser = await chromium.launch({ executablePath: process.env.CHROME, args: ['--no-sandbox'] })
+  return {
+    browser,
+    /** The server goes away, as a network does. */
+    stop: () => new Promise((ok) => (server.once('exit', ok), server.kill())),
+    again: () => ((server = run()), ready()),
+    async end() {
+      await browser.close()
+      server.kill()
+      rmSync(data, { recursive: true, force: true })
+    },
+  }
+}
+
+/** Lets a page show the test what is on its wall (web/src/Shell.tsx). */
+export const watch = (page) => page.addInitScript(() => (window.wallTest = true))
+
+/** Makes the account the first time, signs in after that, and waits for a wall. */
+export async function enter(page, first = false) {
+  await watch(page)
+  await page.goto(HOME)
+  if (first) {
+    await page.getByLabel('Code').fill(OWNER.code)
+    await page.getByLabel('Your name').fill(OWNER.name)
+  }
+  await page.getByLabel('Email address').fill(OWNER.email)
+  await page.getByLabel('Password').fill(OWNER.password)
+  await page.keyboard.press('Enter')
+  await page.waitForFunction(() => window.board?.wall)
+}

@@ -1,0 +1,18 @@
+# OpenTodo Wall on your own server, built from this repository. Nothing to set first: `docker compose up -d`, then open
+# http://<this computer>:8083
+services:
+  wall:
+    build: .
+    restart: unless-stopped
+    ports: ['${WALL_PORT:-8083}:8080']
+    environment:
+      # The address people open, once it has a domain: https://wall.example.com
+      OTW_PUBLIC_URL: ${OTW_PUBLIC_URL:-}
+      TZ: ${TZ:-UTC}
+    volumes: ['wall:/data']
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+
+volumes:
+  wall:

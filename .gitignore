@@ -1,0 +1,7 @@
+.env
+node_modules/
+web/dist/
+*.db
+*.db-*
+.data/
+/opentodowall
