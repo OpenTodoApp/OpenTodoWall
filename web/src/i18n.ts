@@ -37,6 +37,7 @@ const en = {
     link_address: 'The app is not at this address.',
     link_unreachable: 'The app does not answer right now.',
     demo_app: 'The demo connects to no other app.',
+    demo_many: 'Several demos are open from your address already. Go on with one of them, or come back later.',
     demo_full: 'Many people are trying the demo right now. Try again in a few minutes.',
   } as Record<string, string>,
   walls: 'Walls',
@@ -107,6 +108,7 @@ const en = {
   exportFailed: 'The export did not work. Some pictures may need a connection.',
   removed: (n: number) => (n === 1 ? 'Deleted' : `${n} deleted`),
   tidied: 'Tidied up',
+  tooHeavy: (name: string) => `${name} is more than 10 MB, too much for the demo.`,
   notOpened: (name: string) => `${name} could not be opened.`,
   adding: (n: number) => (n === 1 ? 'Adding the picture…' : `Adding ${n} pictures…`),
   sync: {
@@ -190,6 +192,7 @@ const it: Words = {
     link_address: 'L’app non è a questo indirizzo.',
     link_unreachable: 'In questo momento l’app non risponde.',
     demo_app: 'La demo non si collega ad altre app.',
+    demo_many: 'Dal tuo indirizzo sono già aperte più demo. Continua con una di quelle o torna più tardi.',
     demo_full: 'In questo momento molte persone provano la demo. Riprova tra qualche minuto.',
   },
   walls: 'Muri',
@@ -260,6 +263,7 @@ const it: Words = {
   exportFailed: 'L’esportazione non è riuscita. Per alcune immagini può servire la connessione.',
   removed: (n) => (n === 1 ? 'Eliminata' : `${n} eliminate`),
   tidied: 'Riordinato',
+  tooHeavy: (name) => `${name} pesa più di 10 MB, troppo per la demo.`,
   notOpened: (name) => `${name} non si apre.`,
   adding: (n) => (n === 1 ? 'Aggiungo l’immagine…' : `Aggiungo ${n} immagini…`),
   sync: {

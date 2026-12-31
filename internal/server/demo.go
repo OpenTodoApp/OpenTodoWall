@@ -29,17 +29,25 @@ const (
 	demoLasts = 24 * time.Hour
 	demoMost  = 40
 	demoIdle  = 20 * time.Minute
+	// demoEach is how many sandboxes one address may have at once, so that nobody takes every place.
+	demoEach = 3
 	// demoRoom is the most bytes a visitor may send: 40 of them must fit on the disk.
 	demoRoom = 50 << 20
+	// demoPicture is the largest picture the demo takes; the app says so before it sends one (Shell.tsx).
+	demoPicture = 10 << 20
 	// demoFolder holds the sandboxes, in the data folder; it is emptied when the server starts.
 	demoFolder = "demo"
 )
 
 var errDemoFull = &failure{http.StatusServiceUnavailable, "demo_full", "Many people are trying the demo right now. Try again in a few minutes."}
 
+var errDemoMany = &failure{http.StatusTooManyRequests, "demo_many", "Several demos are open from your address already. Go on with one of them, or come back later."}
+
 // sandbox is one visitor's Wall.
 type sandbox struct {
 	*Server
+	// who is the network of whoever opened it.
+	who   string
 	dir   string
 	until time.Time
 	used  time.Time // guarded by sandboxes.mu
@@ -87,13 +95,18 @@ func (s *Server) demo(w http.ResponseWriter, r *http.Request, _ *visitor) error 
 	}
 	s.boxes.making.Lock()
 	defer s.boxes.making.Unlock()
-	if !s.roomForSandbox() {
+	who := network(clientAddress(r))
+	if !s.roomForSandbox(func(b *sandbox) bool { return b.who == who }, demoEach) {
+		return errDemoMany
+	}
+	if !s.roomForSandbox(func(*sandbox) bool { return true }, demoMost) {
 		return errDemoFull
 	}
 	b, err := s.newSandbox(r.Context())
 	if err != nil {
 		return err
 	}
+	b.who = who
 	owner, err := b.Store.Owner(r.Context())
 	if err != nil {
 		return errors.Join(err, b.close())
@@ -186,16 +199,21 @@ func sampleWalls(ctx context.Context, st *store.Store, now time.Time) error {
 	return err
 }
 
-// roomForSandbox says whether one more fits, closing the one unused for longest when they are too many.
-func (s *Server) roomForSandbox() bool {
+// roomForSandbox says whether one more of these fits, closing the one unused for longest when they are too many.
+func (s *Server) roomForSandbox(among func(*sandbox) bool, most int) bool {
 	s.boxes.mu.Lock()
 	var oldest string
+	n := 0
 	for secret, b := range s.boxes.all {
+		if !among(b) {
+			continue
+		}
+		n++
 		if oldest == "" || b.used.Before(s.boxes.all[oldest].used) {
 			oldest = secret
 		}
 	}
-	if len(s.boxes.all) < demoMost {
+	if n < most {
 		s.boxes.mu.Unlock()
 		return true
 	}

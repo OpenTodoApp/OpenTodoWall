@@ -4,6 +4,7 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -52,9 +53,36 @@ func (l *limiter) allow(key string, now time.Time) bool {
 	return w.n <= l.most
 }
 
-// clientAddress is who asks: the connection's address, or, when that is a proxy on a private network (Coolify's,
-// Docker's), the last address the proxy added.
+// clientAddress is who asks. When the request came through Cloudflare, that is whom Cloudflare names; its header counts
+// for nothing from any other address, as whoever reaches the server directly can write what they like in it.
 func clientAddress(r *http.Request) string {
+	from := comesFrom(r)
+	ip, err := netip.ParseAddr(from)
+	if err != nil || !slices.ContainsFunc(cloudflare, func(p netip.Prefix) bool { return p.Contains(ip.Unmap()) }) {
+		return from
+	}
+	named, err := netip.ParseAddr(r.Header.Get("CF-Connecting-IP"))
+	if err != nil {
+		return from
+	}
+	return named.Unmap().String()
+}
+
+// cloudflare is where Cloudflare connects from: https://www.cloudflare.com/ips. An address missing here only means that
+// the people behind it are counted as one.
+var cloudflare = func() (all []netip.Prefix) {
+	for _, p := range strings.Fields(`173.245.48.0/20 103.21.244.0/22 103.22.200.0/22 103.31.4.0/22 141.101.64.0/18
+		108.162.192.0/18 190.93.240.0/20 188.114.96.0/20 197.234.240.0/22 198.41.128.0/17 162.158.0.0/15 104.16.0.0/13
+		104.24.0.0/14 172.64.0.0/13 131.0.72.0/22 2400:cb00::/32 2606:4700::/32 2803:f800::/32 2405:b500::/32 2405:8100::/32
+		2a06:98c0::/29 2c0f:f248::/32`) {
+		all = append(all, netip.MustParsePrefix(p))
+	}
+	return all
+}()
+
+// comesFrom is the connection's address, or, when that is a proxy on a private network (Coolify's, Docker's), the last
+// address the proxy added.
+func comesFrom(r *http.Request) string {
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
 		host = r.RemoteAddr
