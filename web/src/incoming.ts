@@ -60,3 +60,6 @@ export async function fetched(address: string): Promise<File> {
   const name = decodeURIComponent(new URL(address).pathname.split('/').at(-1) ?? '')
   return new File([blob], name, { type: blob.type })
 }
+
+/** Any other file at an address, by the server too. */
+export const fetchedFile = async (address: string): Promise<Blob> => (await api.fetchFile(address)).blob()

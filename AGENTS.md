@@ -35,7 +35,8 @@ screen instead.
   guest's device (`things`, `keepOnly`). In the app they get the same screens with another `API` (`web/src/api.ts`).
 - **Who is here** (`web/src/people.ts`) is only in memory, told over the same stream as the news. Presenting is
   `web/src/Present.tsx`.
-- **Pictures** are files named by the hash of their content; the device makes the small version.
+- **Pictures** are files named by the hash of their content; the device makes the small version. Other files are kept beside
+  them and served by `internal/server/files.go`, which decides what a browser may show.
 
 ## Non-negotiables
 

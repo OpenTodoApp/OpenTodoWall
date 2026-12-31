@@ -58,8 +58,12 @@ export async function planOf(dropped: File[]): Promise<Plan> {
     if (extension(found) === 'canvas') return { wall: found }
     if (isPage(found)) return { words: plain(pageWords(texts.get(found)!)).slice(0, 60_000) }
     const kept = picture(path)
+    if (!kept) {
+      plan.files.set(found, files.get(found)!)
+      return { file: found }
+    }
     if (extension(found) === 'svg') return { ink: texts.get(found)! }
-    return kept ? { picture: kept } : null
+    return { picture: kept }
   }
   for (const p of paths) if (extension(p) === 'canvas') plan.walls.set(p, canvasWall(texts.get(p)!, nameOf(p), fileOf))
   // A drawing taken in as one needs no picture; a picture in SVG is known by the path the canvas used.
@@ -82,7 +86,10 @@ export async function planOf(dropped: File[]): Promise<Plan> {
   for (const p of paths)
     if (!used.has(p) && !plan.walls.has(p) && !isPage(p)) {
       if (picture(p)) loose.push({ key: p, type: 'image', picture: p, text: nameOf(p), w: 300 })
-      else plan.left++
+      else {
+        plan.files.set(p, files.get(p)!)
+        loose.push({ key: p, type: 'file', file: p, text: p.split('/').at(-1)!, w: 300 })
+      }
     }
   if (loose.length === 1 && loose[0]!.type === 'wall') plan.first = loose[0]!.to!
   else if (!loose.length && plan.walls.size) plan.first = plan.walls.keys().next().value!

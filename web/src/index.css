@@ -32,6 +32,7 @@
   --color-paper-pink: light-dark(oklch(0.925 0.035 12), oklch(0.37 0.055 8));
   --color-coffee: oklch(0.9 0.19 100);
   --color-on-coffee: oklch(0.17 0.0447 282.6);
+  --color-shade: oklch(0 0 0 / 0.55);
   --color-scrim: oklch(0.1288 0.0406 264.7 / 0.35);
   --shadow:
     0 1px 2px light-dark(oklch(0.21 0.03 265 / 0.08), oklch(0 0 0 / 0.3)),
@@ -666,6 +667,56 @@ dialog.panel small {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+/* On the picture of a file: a sign to play it, or what it is. */
+.play {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+.play::before {
+  content: '';
+  grid-area: 1 / 1;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--color-shade);
+}
+.play::after {
+  content: '';
+  grid-area: 1 / 1;
+  margin-left: 5px;
+  border: 11px solid transparent;
+  border-right: 0;
+  border-left: 19px solid var(--color-on-accent);
+}
+.kind {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  padding: 3px 8px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  color: var(--color-on-accent);
+  background: var(--color-shade);
+}
+.panel.player {
+  width: min(960px, 100vw - 24px);
+}
+.player :is(video, audio) {
+  display: block;
+  width: 100%;
+  max-height: 72vh;
+  border-radius: 10px;
+}
+.player h1 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-inline-end: auto;
 }
 .site {
   color: var(--color-muted);
@@ -1530,6 +1581,7 @@ dialog.panel small {
   height: 104px;
 }
 .page .card-link {
+  text-align: start;
   padding: 13px 15px;
   text-decoration: none;
   font-size: 16px;

@@ -8,8 +8,10 @@ import {
   clamp,
   curve,
   HEAD,
+  heightOfCard,
   holds,
   inside,
+  isWords,
   lens,
   lineAt,
   meets,
@@ -89,6 +91,8 @@ export class Board {
   onChange: () => void = () => {}
   /** The wall shown is another one. */
   onWall: (wall: string) => void = () => {}
+  /** Told when a file is to be opened. */
+  onOpen: (file: Card) => void = () => {}
   onZoom: (z: number) => void = () => {}
   /** Another part of the wall is seen. */
   onLook: () => void = () => {}
@@ -521,7 +525,7 @@ export class Board {
     if (this.far) return
     for (const n of this.nodes.values()) {
       const wide = n.card.w * this.cam.z * this.view.ratio
-      if (n.card.type === 'image') {
+      if (n.card.picture) {
         const img = n.el.querySelector('img')
         if (img) show(img, n.card, this.pictures, wide)
       }
@@ -798,8 +802,8 @@ export class Board {
   add(cards: Partial<Card>[], at?: Point): string[] {
     if (this.fixed) return []
     let ids: string[] = []
-    const made = cards.map((c) => ({ w: 260, x: 0, y: 0, ...c }) as Card)
-    const h = (c: Card) => c.h || 60
+    const made = cards.map((c) => ({ w: 260, x: 0, y: 0, text: '', size: '', url: '', due: '', ...c }) as Card)
+    const h = (c: Card) => (isWords(c) ? heightOfCard(c) : c.h || 60)
     // A few come side by side; the person tidies them, or leaves them.
     const columns = Math.ceil(Math.sqrt(made.length))
     const wide = Math.max(...made.map((c) => c.w)) + 20
@@ -1068,7 +1072,8 @@ export class Board {
   /** Opens a card's words. A card is written in place, in a field that looks like it. */
   edit(id: string, fresh = false) {
     const c = this.card(id)
-    if (!c || this.fixed || !['note', 'link', 'zone', 'wall', 'task'].includes(c.type)) return
+    if (!c || this.fixed || !['note', 'link', 'zone', 'wall', 'task', 'file'].includes(c.type)) return
+    if (c.type === 'file' && c.picture) return
     this.finish()
     if (this.cam.z < 0.55)
       this.look({ ...this.fitting(rectOf(c), 1), z: Math.max(0.55, Math.min(1, this.fitting(rectOf(c), 1).z)) })
@@ -1408,6 +1413,7 @@ export class Board {
     if (this.past) return
     if (!c) return this.readonly ? undefined : this.write('note', w)
     if (c.type === 'wall') return void this.visit(c.to)
+    if (c.type === 'file') return this.onOpen(c)
     if (c.type === 'image') return void this.fly(this.fitting(rectOf(c), 4, 20), 450)
     this.edit(c.id)
   }
@@ -1548,10 +1554,24 @@ const distanceTo = (r: Rect, p: Point) =>
 /** Pictures and drawings keep their shape; text finds its own height. */
 function resized(c: Card, r: Rect, dx: number, dy: number): Rect {
   const w = Math.max(c.type === 'ink' ? 16 : 90, r.w + dx)
-  if (c.type === 'image' || c.type === 'ink') return { ...r, w, h: (r.h * w) / r.w }
+  if (c.type === 'image' || c.type === 'ink' || (c.type === 'file' && c.picture)) return { ...r, w, h: (r.h * w) / r.w }
   if (!c.h) return { ...r, w, h: rectOf({ ...c, w: Math.round(w) }).h }
   return { ...r, w, h: Math.max(c.type === 'wall' ? HEAD + 60 : 70, r.h + dy) }
 }
 
-const INSIDE = ['type', 'text', 'color', 'picture', 'colors', 'url', 'to', 'path', 'size', 'w', 'done', 'due'] as const
+const INSIDE = [
+  'type',
+  'text',
+  'color',
+  'picture',
+  'colors',
+  'url',
+  'to',
+  'path',
+  'size',
+  'w',
+  'done',
+  'due',
+  'file',
+] as const
 const differs = (a: Card, b: Card) => INSIDE.some((k) => a[k] !== b[k])

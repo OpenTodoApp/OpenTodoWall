@@ -110,6 +110,10 @@ const en = {
   untitled: 'Untitled',
   deleted: 'Deleted walls',
   deleteWall: 'Delete this wall',
+  notSent: (name: string) => `The server did not take ${name}. It may be too large.`,
+  playFile: 'Play',
+  openFile: 'Open',
+  download: 'Download',
   copyWall: 'Duplicate this wall',
   copyOf: (title: string) => `${title}, copy`,
   restore: 'Restore',
@@ -125,7 +129,7 @@ const en = {
   emptyPhone: 'Add a note or a picture to begin.',
   note: 'Note',
   todo: 'List',
-  image: 'Picture',
+  image: 'Upload',
   wall: 'Wall',
   zone: 'Section',
   zoneTitle: 'Section',
@@ -173,9 +177,10 @@ const en = {
   exportFailed: 'The export did not work. Some pictures may need a connection.',
   removed: (n: number) => (n === 1 ? 'Deleted' : `${n} deleted`),
   tidied: 'Tidied up',
-  tooHeavy: (name: string) => `${name} is more than 10 MB, too much for the demo.`,
+  tooHeavy: (name: string, most: number, demo: boolean) =>
+    `${name} is more than ${most} MB, too much${demo ? ' for the demo' : ''}.`,
   notOpened: (name: string) => `${name} could not be opened.`,
-  adding: (n: number) => (n === 1 ? 'Adding the picture…' : `Adding ${n} pictures…`),
+  adding: (n: number) => (n === 1 ? 'Adding the file…' : `Adding ${n} files…`),
   sync: {
     saved: 'Saved',
     saving: 'Saving…',
@@ -198,15 +203,20 @@ const en = {
   unsent: 'Some changes have not reached the server yet. Signing out deletes them from this device.',
   signOutAnyway: 'Delete them and sign out',
   drop: 'Drop to add',
-  counted: ({ walls, cards, pictures }: { walls: number; cards: number; pictures: number }) =>
-    [some(cards, 'card', 'cards'), some(pictures, 'picture', 'pictures'), walls > 1 && some(walls, 'wall', 'walls')]
+  counted: ({ walls, cards, pictures, files }: Record<'walls' | 'cards' | 'pictures' | 'files', number>) =>
+    [
+      some(cards, 'card', 'cards'),
+      some(pictures, 'picture', 'pictures'),
+      files > 0 && some(files, 'file', 'files'),
+      walls > 1 && some(walls, 'wall', 'walls'),
+    ]
       .filter(Boolean)
       .join(', '),
-  bringing: (n: number, of: number) => `Picture ${n} of ${of}…`,
+  bringing: (n: number, of: number) => `${n} of ${of}…`,
   brought: (title: string, cards: number, missing: number, left: number) =>
     [
       `${title}: ${some(cards, 'card', 'cards')} added.`,
-      missing && `${some(missing, 'picture', 'pictures')} could not be fetched and stayed a link.`,
+      missing && `${missing} could not be fetched and stayed a link.`,
       left && `${some(left, 'thing', 'things')} had no place here.`,
     ]
       .filter(Boolean)
@@ -368,6 +378,10 @@ const it: Words = {
   untitled: 'Senza nome',
   deleted: 'Muri eliminati',
   deleteWall: 'Elimina questo muro',
+  notSent: (name) => `Il server non ha preso ${name}. Forse è troppo grande.`,
+  playFile: 'Guarda',
+  openFile: 'Apri',
+  download: 'Scarica',
   copyWall: 'Duplica questo muro',
   copyOf: (title) => `${title}, copia`,
   restore: 'Ripristina',
@@ -383,7 +397,7 @@ const it: Words = {
   emptyPhone: 'Aggiungi una nota o un’immagine per iniziare.',
   note: 'Nota',
   todo: 'Lista',
-  image: 'Immagine',
+  image: 'Carica',
   wall: 'Muro',
   zone: 'Sezione',
   zoneTitle: 'Sezione',
@@ -431,9 +445,9 @@ const it: Words = {
   exportFailed: 'L’esportazione non è riuscita. Per alcune immagini può servire la connessione.',
   removed: (n) => (n === 1 ? 'Eliminata' : `${n} eliminate`),
   tidied: 'Riordinato',
-  tooHeavy: (name) => `${name} pesa più di 10 MB, troppo per la demo.`,
+  tooHeavy: (name, most, demo) => `${name} pesa più di ${most} MB, troppo${demo ? ' per la demo' : ''}.`,
   notOpened: (name) => `${name} non si apre.`,
-  adding: (n) => (n === 1 ? 'Aggiungo l’immagine…' : `Aggiungo ${n} immagini…`),
+  adding: (n) => (n === 1 ? 'Aggiungo il file…' : `Aggiungo ${n} file…`),
   sync: {
     saved: 'Salvato',
     saving: 'Salvo…',
@@ -456,11 +470,16 @@ const it: Words = {
   unsent: 'Alcune modifiche non sono ancora arrivate al server. Se esci, vengono eliminate da questo dispositivo.',
   signOutAnyway: 'Eliminale ed esci',
   drop: 'Lascia per aggiungere',
-  counted: ({ walls, cards, pictures }) =>
-    [some(cards, 'card', 'card'), some(pictures, 'immagine', 'immagini'), walls > 1 && some(walls, 'muro', 'muri')]
+  counted: ({ walls, cards, pictures, files }) =>
+    [
+      some(cards, 'card', 'card'),
+      some(pictures, 'immagine', 'immagini'),
+      files > 0 && some(files, 'file', 'file'),
+      walls > 1 && some(walls, 'muro', 'muri'),
+    ]
       .filter(Boolean)
       .join(', '),
-  bringing: (n, of) => `Immagine ${n} di ${of}…`,
+  bringing: (n, of) => `${n} di ${of}…`,
   brought: (title, cards, missing, left) =>
     [
       `${title}: ${some(cards, 'card aggiunta', 'card aggiunte')}.`,

@@ -34,9 +34,9 @@ func (s *Server) guestRoutes() {
 	s.handle("GET /api/v1/g/{share}/changes", guests("view"), s.guestChanges)
 	s.handle("GET /api/v1/g/{share}/news", guests("view"), s.newsStream)
 	s.handle("POST /api/v1/g/{share}/here", guests("view"), s.here)
-	s.handle("GET /api/v1/g/{share}/pictures/{hash}", guests("view"), s.guestPicture)
+	s.handle("GET /api/v1/g/{share}/pictures/{hash}", guests("view"), s.guestShown(s.picture))
 	s.handle("POST /api/v1/g/{share}/changes", guests("comment").upTo(maxSync), s.addGuestChanges)
-	s.handle("PUT /api/v1/g/{share}/pictures/{hash}", guests("edit").upTo(maxPicture), s.addGuestPicture)
+	s.handle("PUT /api/v1/g/{share}/pictures/{hash}", guests("edit").upTo(maxPicture), s.guestSent(s.addPicture))
 	s.handle("PUT /api/v1/g/{share}/pictures/{hash}/small", guests("edit").upTo(maxSmall), s.addGuestSmall)
 }
 
@@ -175,28 +175,34 @@ func (s *Server) guestChanges(w http.ResponseWriter, r *http.Request, v *visitor
 	return nil
 }
 
-func (s *Server) guestPicture(w http.ResponseWriter, r *http.Request, v *visitor) error {
-	if err := s.index.refresh(r.Context(), s.Store); err != nil {
-		return err
+// guestShown lets a guest have a picture or a file that is on a wall their link reaches.
+func (s *Server) guestShown(show handler) handler {
+	return func(w http.ResponseWriter, r *http.Request, v *visitor) error {
+		if err := s.index.refresh(r.Context(), s.Store); err != nil {
+			return err
+		}
+		if !s.index.shows(v.share.Wall, r.PathValue("hash")) {
+			return errNotFound
+		}
+		return show(w, r, v)
 	}
-	if !s.index.shows(v.share.Wall, r.PathValue("hash")) {
-		return errNotFound
-	}
-	return s.picture(w, r, v)
 }
 
-func (s *Server) addGuestPicture(w http.ResponseWriter, r *http.Request, v *visitor) error {
-	if r.ContentLength < 0 {
-		return errUnclear
+// guestSent takes a picture or a file of a guest, as long as their link has room.
+func (s *Server) guestSent(add handler) handler {
+	return func(w http.ResponseWriter, r *http.Request, v *visitor) error {
+		if r.ContentLength < 0 {
+			return errUnclear
+		}
+		ok, err := s.Store.ShareSent(r.Context(), v.share.ID, r.ContentLength, maxShareSent)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			return errFull
+		}
+		return add(w, r, v)
 	}
-	ok, err := s.Store.ShareSent(r.Context(), v.share.ID, r.ContentLength, maxShareSent)
-	if err != nil {
-		return err
-	}
-	if !ok {
-		return errFull
-	}
-	return s.addPicture(w, r, v)
 }
 
 // addGuestSmall takes the small version of a picture of theirs: one that has none yet, so that a guest cannot put
@@ -403,7 +409,7 @@ func (x *index) since(root string, seq int64) guestPage {
 	return page
 }
 
-// shows says whether a picture is on a wall a link reaches.
+// shows says whether a picture or a file is on a wall a link reaches.
 func (x *index) shows(root, hash string) bool {
 	x.mu.RLock()
 	defer x.mu.RUnlock()
@@ -411,7 +417,7 @@ func (x *index) shows(root, hash string) bool {
 		return false
 	}
 	for id := range x.reach(root, 0) {
-		if e := x.all[id]; e.kind == "card" && e.text("picture") == hash {
+		if e := x.all[id]; e.kind == "card" && (e.text("picture") == hash || e.text("file") == hash) {
 			return true
 		}
 	}

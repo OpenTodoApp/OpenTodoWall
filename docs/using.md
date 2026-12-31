@@ -10,7 +10,9 @@ it. To use a wall of your own as a template, press **Duplicate this wall** at th
 
 ## Put things on it
 
-- **Pictures:** drop them, paste them, or press **Picture**. PNG, JPEG, WebP, GIF and AVIF, up to 40 MB each.
+- **Pictures:** drop them, paste them, or press **Upload**. PNG, JPEG, WebP, GIF and AVIF, up to 40 MB each.
+- **Files:** the same way, up to 200 MB each. Films and recordings play over the wall, a PDF opens beside it, and anything
+  else is saved with its name.
 - **Links:** paste one. The card shows its address; Wall never visits the page.
 - **Notes:** double-click where you want to write, or press <kbd>N</kbd>. `# ` makes a heading, `- ` a bullet and `[ ] ` a box
   to tick.

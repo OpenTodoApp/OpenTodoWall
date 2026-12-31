@@ -140,10 +140,8 @@ export function milanotePlan(said: unknown): Plan {
       case 'FILE': {
         const file = fields(c.file)
         const name = title || string(file.filename)
-        if (picture) return { ...shaped(isWeb(file.url) ? file.url : ''), text: name }
-        return isWeb(file.url)
-          ? { ...at, type: 'link', url: file.url, text: name || new URL(file.url).hostname }
-          : note(name)
+        if (isWeb(file.url)) return { ...at, type: 'file', file: file.url, picture, text: name }
+        return picture ? { ...shaped(), text: name } : note(name)
       }
       case 'TABLE': {
         const rows = list(fields(c.tableContent).data).map((r) =>
