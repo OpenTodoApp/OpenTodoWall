@@ -32,9 +32,6 @@ Free, open source, on your own server. Part of the <a href="https://github.com/O
 
 <p align="center"><strong>A wall can hold another wall.</strong> Zoom in and you are inside it. Zoom out and you are back.</p>
 
-> [!NOTE]
-> **Early work.** There is no release yet, so Docker builds it from this repository.
-
 ## Throw it all on. Tidy up later.
 
 Drop pictures, paste links, double-click to write. Then press <kbd>C</kbd>, and the heap puts itself in order, by colour.
@@ -77,7 +74,7 @@ Tasks from [OpenTodo](https://github.com/OpenTodoApp/OpenTodo), to tick in eithe
 
 - **No network, no problem.** Everything opens and changes offline, and meets your other devices later.
 - **Fast.** 1,000 cards move and zoom smoothly. [Measure it yourself](scripts/e2e/speed.mjs).
-- **Claude can use it.** So can [other agents, and you from a terminal](docs/agents.md).
+- **Claude can use it.** There is [a plugin for Claude Code](docs/agents.md). Other agents can too, and you from a terminal.
 - **From anywhere.** [Send things in](docs/sending.md) from an Android phone's share menu, or with a right-click in Chrome.
 - **Yours to take away.** Save a wall as one picture, or as [JSON Canvas](https://jsoncanvas.org) with everything inside it.
 - **Private.** No telemetry, no third-party fonts, no account with us. A link you paste is never fetched.
@@ -95,18 +92,23 @@ Obsidian canvases and Markdown pages come in too: drop them on a wall.
 
 ## Run it
 
-You need Docker.
+With [Docker](https://docs.docker.com/get-started/get-docker/), on Linux, macOS, or Windows with WSL:
 
 ```sh
-git clone https://github.com/OpenTodoApp/OpenTodoWall && cd OpenTodoWall
-docker compose up -d
-docker compose logs wall
+curl -fsSL https://github.com/OpenTodoApp/OpenTodoWall/releases/latest/download/install.sh | sh
 ```
 
-Open http://localhost:8083 and make your account with the code in the log. A server has one owner; everyone else
-comes in with a link.
+It asks for nothing and ends with a link: open it and make your account. Or start it yourself, on http://localhost:8083, with
+the code in `docker logs wall`:
 
-Nothing has to be set. To use it offline and install it on your phone, give it a domain with https.
+```sh
+docker run -d --name wall --restart unless-stopped -p 8083:8080 -v wall:/data ghcr.io/opentodoapp/opentodowall
+```
+
+**[Unraid, Home Assistant, Umbrel, Coolify and others →](docs/platforms.md)**
+
+A server has one owner; everyone else comes in with a link. To use it offline and install it on your phone, give it a domain
+with https.
 
 [Step by step →](docs/install.md) · [settings, backups and updates →](docs/server.md) · [connect OpenTodo and Read →](docs/connect.md)
 
