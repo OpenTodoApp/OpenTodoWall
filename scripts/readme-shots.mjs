@@ -21,6 +21,43 @@ const still = (png, name) => {
   ffmpeg('-i', join(work, 'still.png'), '-c:v', 'libwebp', '-quality', '86', '-compression_level', '6', join(OUT, `${name}.webp`))
 }
 
+const data = (png) => `data:image/png;base64,${png.toString('base64')}`
+
+/**
+ * Hangs windows and phones of the app on a painting of the demo. Each is [png, x, y, width]; the first one can change.
+ * What does not fit in the picture is cut off.
+ */
+async function hang(browser, scheme, painting, [width, height], things, scale = 1.5) {
+  const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: scale })
+  const dark = scheme === 'dark'
+  await page.setContent(`<style>
+    body { margin: 0; background: none }
+    main { position: relative; height: ${height}px; overflow: hidden; border-radius: 20px; background: #000 }
+    .on { position: absolute; inset: -8px; width: calc(100% + 16px); height: calc(100% + 16px); object-fit: cover; filter: blur(1.5px) saturate(1.15) brightness(${dark ? 0.55 : 1}) }
+    .window, .phone { position: absolute; box-shadow: 0 0 0 1px #0003, 0 12px 28px #0005, 0 32px 80px #0007 }
+    .window { border-radius: 14px }
+    .phone { border-radius: 44px; box-shadow: 0 0 0 9px ${dark ? '#2b3244' : '#10151f'}, 0 0 0 10px #fff3, 0 24px 60px #0009 }
+  </style><main><img class="on" src="data:image/jpeg;base64,${readFileSync(`internal/server/sample/${painting}.jpg`, 'base64')}">
+  ${things.map(([png, x, y, w]) => `<img class="${w < 500 ? 'phone' : 'window'}" src="${data(png)}" style="left:${x}px;top:${y}px;width:${w}px">`).join('')}</main>`)
+  await page.evaluate(() => Promise.all([...document.images].map((i) => i.decode())))
+  return {
+    shot: () => page.screenshot({ omitBackground: true }),
+    async change(png) {
+      await page.evaluate((src) => {
+        const [, first] = document.images
+        first.src = src
+        return first.decode()
+      }, data(png))
+    },
+    close: () => page.close(),
+  }
+}
+const hung = async (name, ...how) => {
+  const picture = await hang(...how)
+  still(await picture.shot(), name)
+  await picture.close()
+}
+
 /** Films a page whose clock stands still between frames, so that every frame is there, however slow the computer. */
 class Film {
   frames = []
@@ -28,9 +65,7 @@ class Film {
     this.page = page
   }
   async frame(ms) {
-    const file = join(work, `${this.frames.length}.png`)
-    writeFileSync(file, await this.page.screenshot())
-    this.frames.push([file, ms])
+    this.frames.push([await this.page.screenshot(), ms])
   }
   /** Films while something moves. */
   async run(ms, each = 33) {
@@ -39,12 +74,21 @@ class Film {
       await this.frame(each)
     }
   }
-  save(name, quality = 80) {
-    const list = this.frames.map(([file, ms]) => `file '${file}'\nduration ${ms / 1000}`).join('\n')
+  async save(name, browser, scheme, painting, size, x, y, more = []) {
+    const { width } = this.page.viewportSize()
+    const picture = await hang(browser, scheme, painting, size, [[this.frames[0][0], x, y, width], ...more], 1)
+    const lines = []
+    for (const [i, [png, ms]] of this.frames.entries()) {
+      await picture.change(png)
+      const file = join(work, `${name}-${i}.png`)
+      writeFileSync(file, await picture.shot())
+      lines.push(`file '${file}'\nduration ${ms / 1000}`)
+    }
+    await picture.close()
     // The last picture is named twice, or its time is not kept.
-    writeFileSync(join(work, 'list'), `${list}\nfile '${this.frames.at(-1)[0]}'\n`)
+    writeFileSync(join(work, 'list'), `${lines.join('\n')}\nfile '${join(work, `${name}-${this.frames.length - 1}.png`)}'\n`)
     ffmpeg('-f', 'concat', '-safe', '0', '-i', join(work, 'list'), '-fps_mode', 'vfr', '-c:v', 'libwebp_anim', '-loop', '0', '-g', '9',
-      '-quality', String(quality), '-compression_level', '6', join(OUT, `${name}.webp`))
+      '-quality', '78', '-compression_level', '6', join(OUT, `${name}.webp`))
   }
 }
 
@@ -66,12 +110,18 @@ const visit = async (colorScheme, options, clock = false) => {
   await page.waitForTimeout(800)
   return page
 }
-const COMPUTER = { viewport: { width: 1280, height: 800 } }
+const COMPUTER = { viewport: { width: 1000, height: 640 } }
+const TALL = { viewport: { width: 960, height: 720 } }
+const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }
 const stop = async (page) => page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000))
 const theme = async (scheme) => {
   if (wanted('zoom')) {
-    const page = await visit(scheme, COMPUTER, true)
+    const phone = await visit(scheme, PHONE)
+    const inHand = await phone.screenshot()
+    await phone.context().close()
+    const page = await visit(scheme, TALL, true)
     await page.getByRole('button', { name: 'Walls', exact: true }).click()
+    await page.waitForTimeout(500)
     await page.evaluate(() => void window.board.fit(false))
     await page.waitForTimeout(500)
     await stop(page)
@@ -81,7 +131,7 @@ const theme = async (scheme) => {
     await film.run(1240)
     await film.frame(1800)
     // Out as fingers do it, until the wall around opens.
-    await page.mouse.move(640, 400)
+    await page.mouse.move(480, 360)
     await page.keyboard.down('Control')
     for (let n = 0; n < 40 && (await page.evaluate(() => window.board.wall)) === 'demo-palco'; n++) {
       await page.mouse.wheel(0, Math.min(7, 1 + n))
@@ -90,37 +140,38 @@ const theme = async (scheme) => {
     await page.keyboard.up('Control')
     await page.evaluate(() => void window.board.fit())
     await film.run(660)
-    film.save(`zoom-${scheme}`)
+    await film.save(`zoom-${scheme}`, app.browser, scheme, 'lily', [1160, 820], 40, 50, [[inHand, 886, 270, 240]])
     await page.context().close()
   }
   if (wanted('history')) {
-    const page = await visit(scheme, COMPUTER, true)
+    const page = await visit(scheme, TALL, true)
     await page.getByRole('button', { name: 'Walls', exact: true }).click()
     await page.getByRole('button', { name: 'History' }).click()
     await page.getByRole('slider').waitFor()
     await page.waitForTimeout(800)
     const film = new Film(page)
     const last = Number(await page.getByRole('slider').getAttribute('max'))
+    await film.frame(1400)
     for (let n = 1; n <= last; n++) {
       await page.getByRole('slider').fill(String(n))
       await page.waitForTimeout(120)
       await film.frame(n === last ? 2600 : 650)
     }
-    film.save(`history-${scheme}`)
+    await film.save(`history-${scheme}`, app.browser, scheme, 'golfo', [1080, 820], 60, 50)
     await page.context().close()
   }
   if (wanted('colour')) {
-    const page = await visit(scheme, { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1.5 })
+    const page = await visit(scheme, { ...COMPUTER, deviceScaleFactor: 1.5 })
     await page.getByRole('button', { name: 'Walls', exact: true }).click()
     await page.evaluate(() => void window.board.fit(false))
     await page.keyboard.press('/')
     await page.getByRole('searchbox').fill('blue')
     await page.waitForTimeout(900)
-    still(await page.screenshot(), `colour-${scheme}`)
+    await hung(`colour-${scheme}`, app.browser, scheme, 'wave', [1120, 740], [[await page.screenshot(), 60, 50, 1000]])
     await page.context().close()
   }
   if (wanted('phones')) {
-    const page = await visit(scheme, { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true })
+    const page = await visit(scheme, PHONE)
     const shots = [await page.screenshot()]
     await page.evaluate(() => {
       const list = [...document.querySelectorAll('.page h2')]
@@ -131,17 +182,11 @@ const theme = async (scheme) => {
     shots.push(await page.screenshot())
     await page.getByRole('button', { name: /as a wall/i }).click()
     await page.waitForTimeout(400)
-    await page.evaluate(() => void window.board.visit('demo-palco'))
+    await page.evaluate(() => void window.board.fitTo({ x: 0, y: 0, w: 680, h: 862 }))
     await page.waitForTimeout(1500)
     shots.push(await page.screenshot())
-    const frame = await page.context().newPage()
-    await frame.setViewportSize({ width: 1290, height: 900 })
-    const line = scheme === 'dark' ? '#39415a' : '#cfd4de'
-    await frame.setContent(`<style>body{margin:0;display:flex;gap:36px;padding:16px;justify-content:center}
-      img{width:390px;border-radius:44px;box-shadow:0 0 0 8px ${line}}</style>
-      ${shots.map((s) => `<img src="data:image/png;base64,${s.toString('base64')}">`).join('')}`)
-    await frame.waitForTimeout(300)
-    still(await frame.screenshot({ omitBackground: true }), `phones-${scheme}`)
+    await hung(`phones-${scheme}`, app.browser, scheme, 'cliff', [1120, 700],
+      shots.map((png, i) => [png, 70 + i * 345, i === 1 ? 50 : 100, 290]))
     await page.context().close()
   }
   // Last, as it adds a wall.
@@ -172,7 +217,7 @@ const theme = async (scheme) => {
     await page.keyboard.press('c')
     await film.run(1240)
     await film.frame(2600)
-    film.save(`tidy-${scheme}`)
+    await film.save(`tidy-${scheme}`, app.browser, scheme, 'seta', [1120, 740], 60, 50)
     await page.context().close()
   }
 }
@@ -259,7 +304,7 @@ if (wanted('together')) {
       await owner.waitForTimeout(300)
       await owner.evaluate(() => {
         document.activeElement.blur()
-        void window.board.fit(false)
+        void window.board.fitTo({ x: 480, y: 0, w: 1580, h: 862 })
       })
       // Where each points, on the wall
       for (const [i, [x, y]] of [[1060, 330], [1500, 720]].entries()) {
@@ -273,7 +318,7 @@ if (wanted('together')) {
         await guests[i].mouse.move(...at)
       }
       await owner.waitForTimeout(900)
-      still(await owner.screenshot(), `together-${scheme}`)
+      await hung(`together-${scheme}`, own.browser, scheme, 'spiaggia', [1120, 740], [[await owner.screenshot(), 60, 50, 1000]])
     }
   } finally {
     await own.end()
@@ -344,7 +389,7 @@ if (process.env.OPENTODO && process.env.READ && wanted('family')) {
       await page.waitForTimeout(500)
       await page.evaluate(() => void window.board.fit(false))
       await page.waitForTimeout(700)
-      still(await page.screenshot(), `family-${scheme}`)
+      await hung(`family-${scheme}`, own.browser, scheme, 'barca', [1120, 740], [[await page.screenshot(), 60, 50, 1000]])
     }
   } finally {
     await own.end()
