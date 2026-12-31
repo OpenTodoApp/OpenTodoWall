@@ -107,7 +107,7 @@ try {
   // From the shelf
   await page.getByRole('button', { name: 'Tasks and articles' }).click()
   await page.getByText('Fabric samples for the curtains').waitFor()
-  await page.locator('.shelf li button').first().dragTo(page.locator('.stage'), { targetPosition: { x: 400, y: 300 } })
+  await page.locator('.shelf li button').first().dragTo(page.locator('.stage'), { targetPosition: { x: 60, y: 300 } })
   let all = await cards()
   check('a task is dragged from the shelf', all.length === 1 && all[0].task === 't2' && all[0].due === '2027-01-04', all)
   await page.locator('.shelf').getByText('Measure the window').click()
