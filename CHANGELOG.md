@@ -30,5 +30,7 @@ until 1.0, a new 0.x may need a step, and it is written here.
 - **Bring your Milanote boards:** press the browser extension on a board, and it comes whole: places, columns, colours,
   pictures, lines and the boards inside it.
 - **Open what you have:** drop a canvas from Obsidian, a page of Markdown or a zip of them on a wall.
+- **Begin from a template:** moodboard, brief, storyboard, brainstorm, project plan or decision. Or duplicate a wall of your
+  own, with the walls inside it.
 - **Yours to take away:** a wall as a picture, or with everything in it as JSON Canvas, which Obsidian opens.
 - **Guides** for installing, using, sharing, connecting and running Wall, in [docs](docs/README.md).

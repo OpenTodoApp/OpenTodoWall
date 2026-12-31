@@ -1,5 +1,5 @@
 // Boards from elsewhere: a Milanote board through the extension's own code, with a stand-in for Milanote's page, then a
-// canvas dropped on the wall, a zip Wall exported, and a page of Markdown.
+// canvas dropped on the wall, a zip Wall exported, a page of Markdown, and the templates of an empty wall.
 //   make app
 import { createServer } from 'node:http'
 import { readFileSync } from 'node:fs'
@@ -139,6 +139,17 @@ try {
   await drop([{ name: 'broken.zip', body: 'nothing' }])
   await page.getByText('broken.zip could not be opened.').waitFor()
   check('a file that is broken is said to be', true)
+
+  // Beginning
+  await page.getByRole('button', { name: 'New wall' }).first().click()
+  await shot(page, 'templates')
+  await page.getByRole('button', { name: 'Brainstorm' }).click()
+  await page.waitForFunction(() => window.store.linesOf(window.board.wall).length === 6)
+  await shot(page, 'template')
+  check('an empty wall begins from a template, and takes its name', (await page.evaluate(() => window.store.state.walls.get(window.board.wall).title)) === 'Brainstorm')
+  await page.getByRole('button', { name: 'Duplicate this wall' }).click()
+  await page.waitForFunction(() => window.store.state.walls.get(window.board.wall).title === 'Brainstorm, copy')
+  check('a wall is duplicated with all that is on it', (await cards()).length === 7)
 
   if (shots) {
     const phone = await (await app.browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, colorScheme: 'dark', locale: 'it-IT' })).newPage()

@@ -3,6 +3,11 @@
 A wall holds cards: notes, lists, headlines, pictures, colours, links, drawings, tasks, sections and other walls. It never
 ends, and it saves by itself.
 
+## Begin
+
+An empty wall offers a moodboard, a brief, a storyboard, a brainstorm, a project plan and a decision. Press one and write over
+it. To use a wall of your own as a template, press **Duplicate this wall** at the side: the walls inside it are copied too.
+
 ## Put things on it
 
 - **Pictures:** drop them, paste them, or press **Picture**. PNG, JPEG, WebP, GIF and AVIF, up to 40 MB each.

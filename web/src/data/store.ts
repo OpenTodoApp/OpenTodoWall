@@ -174,6 +174,22 @@ export class Store {
     return this.saving
   }
 
+  /** A copy of a wall with all that is on it, the walls in it too; what was said about it stays with the first. */
+  copyWall(d: Draft, wall: string, title = this.state.walls.get(wall)?.title ?? '', seen: string[] = []): string {
+    const copy = d.add('wall', { title })
+    const now = new Map<string, string>()
+    for (const { id, ...c } of this.cardsOf(wall)) {
+      if (c.type === 'wall' && (seen.includes(c.to) || c.to === wall)) continue
+      const to = c.type === 'wall' ? this.copyWall(d, c.to, undefined, [...seen, wall]) : c.to
+      now.set(id, d.add('card', { ...c, wall: copy, to }))
+    }
+    for (const l of this.linesOf(wall)) {
+      const [a, b] = [now.get(l.a), now.get(l.b)]
+      if (a && b) d.add('line', { wall: copy, a, b, text: l.text })
+    }
+    return copy
+  }
+
   // What is on the walls
 
   /** The card that opens a wall from another, if there is one that is not gone. */
