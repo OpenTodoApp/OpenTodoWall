@@ -53,6 +53,7 @@ What an attacker could try, what stops them, the test that shows it, and what is
 | --- | --- | --- |
 | Making the server read the network it is in (SSRF) | It asks only the two addresses the owner connects, and for a picture the owner adds by its address. The address is checked when connecting to it, after DNS: private ones are refused unless `OTW_ALLOW_PRIVATE=true`, those of cloud metadata always. Of an answer that is not a picture nothing is shown | `internal/outbound` tests, `TestFetchPicture` |
 | Taking the tokens of OpenTodo and Read | They never go to the browser, are encrypted in the database with a key kept in a file beside it, and are not sent on a redirect to another site | `internal/outbound` and `internal/server/family_test.go` |
+| A harmful address on OpenTodo's list of apps | Only http and https addresses become links, on the server's side; a link followed says nothing of where it came from | `TestYourApps` |
 | Using the demo to reach others | Connecting apps, tokens and pictures by address are refused there | `TestDemoRefusesConnections` |
 
 ## Agents, tokens and sending in

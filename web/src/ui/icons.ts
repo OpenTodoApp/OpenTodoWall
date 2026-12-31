@@ -34,6 +34,9 @@ export const ICONS = {
   back: 'M15 5l-7 7 7 7',
   next: 'M9 5l7 7-7 7',
   screen: 'M4 4h16v12H4zM8 21l4-5 4 5M10 7.5v5l4-2.5z',
+  info: 'M20.5 12a8.5 8.5 0 1 1-17 0 8.5 8.5 0 0 1 17 0zM12 11.5V16M12 8h.01',
+  coffee: 'M5 9h12v7a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4zM17 10h1.5a2.5 2.5 0 0 1 0 6H17M8.5 3v3M13.5 3v3',
+  heart: 'M12 20l-7.5-7.4a4.6 4.6 0 0 1 6.6-6.5l.9.9.9-.9a4.6 4.6 0 0 1 6.6 6.5z',
   heading: 'M6 5v14M18 5v14M6 12h12',
 } as const
 export type IconName = keyof typeof ICONS

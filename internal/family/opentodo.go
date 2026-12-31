@@ -123,9 +123,29 @@ func (l *Link) AddTask(ctx context.Context, title, project, card, wall, name str
 	return &t, l.do(ctx, http.MethodPost, "/api/v1/tasks", in, &t, card+"."+hex.EncodeToString(sum[:8]))
 }
 
-// ListSelf puts Wall among the apps the owner's other apps link to.
-func (l *Link) ListSelf(ctx context.Context, address string) error {
-	return l.do(ctx, http.MethodPut, "/api/v1/apps/self", map[string]string{"app": "wall", "url": address}, nil, "")
+// App is one of the owner's apps of the family, as OpenTodo lists them.
+type App struct {
+	App string `json:"app"`
+	URL string `json:"url"`
+}
+
+// Apps lists the owner's apps. ErrAddress from an OpenTodo too old to keep a list.
+func (l *Link) Apps(ctx context.Context) ([]App, error) {
+	var out struct{ Apps []App }
+	err := l.do(ctx, http.MethodGet, "/api/v1/apps", nil, &out, "")
+	return out.Apps, err
+}
+
+// PutSelf puts Wall on the list, or brings its address up to date, and returns the list.
+func (l *Link) PutSelf(ctx context.Context, address string) ([]App, error) {
+	var out struct{ Apps []App }
+	err := l.do(ctx, http.MethodPut, "/api/v1/apps/self", App{"wall", address}, &out, "")
+	return out.Apps, err
+}
+
+// RemoveSelf takes Wall off the list.
+func (l *Link) RemoveSelf(ctx context.Context) error {
+	return l.do(ctx, http.MethodDelete, "/api/v1/apps/self", nil, nil, "")
 }
 
 // ChangeTask writes some fields of a task; nil clears one.

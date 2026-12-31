@@ -21,6 +21,7 @@ func (s *Server) familyRoutes() {
 	s.handle("GET /api/v1/links", signedIn, s.links)
 	s.handle("PUT /api/v1/links/{app}", signedIn, s.link)
 	s.handle("DELETE /api/v1/links/{app}", signedIn, s.unlink)
+	s.handle("GET /api/v1/apps", signedIn, s.yourApps)
 	s.handle("GET /api/v1/links/opentodo/projects", signedIn, s.projects)
 	s.handle("GET /api/v1/shelf/tasks", signedIn, s.shelfTasks)
 	s.handle("GET /api/v1/shelf/articles", signedIn, s.shelfArticles)
@@ -162,6 +163,7 @@ func (s *Server) link(w http.ResponseWriter, r *http.Request, _ *visitor) error 
 	}
 	now := &linked{URL: to.Base(), Account: account, Project: in.Project}
 	if app == "opentodo" && before != nil && (before.URL != now.URL || before.Account != now.Account) {
+		s.leaveApps(r.Context())
 		if err := s.Store.ForgetAgreements(r.Context()); err != nil {
 			return err
 		}
@@ -175,11 +177,9 @@ func (s *Server) link(w http.ResponseWriter, r *http.Request, _ *visitor) error 
 		return err
 	}
 	if app == "opentodo" {
-		if s.PublicURL != nil {
-			if err := to.ListSelf(r.Context(), s.PublicURL.String()); err != nil {
-				s.Log.Info("OpenTodo did not list this app", "error", err) // an older one has no list
-			}
-		}
+		short, cancel := context.WithTimeout(r.Context(), appsWait)
+		s.syncApps(short, true)
+		cancel()
 		s.look()
 	}
 	s.answer(w, http.StatusOK, now)
@@ -190,6 +190,9 @@ func (s *Server) unlink(w http.ResponseWriter, r *http.Request, _ *visitor) erro
 	app := r.PathValue("app")
 	if !slices.Contains(apps, app) {
 		return errNotFound
+	}
+	if app == "opentodo" {
+		s.leaveApps(r.Context())
 	}
 	if err := errors.Join(s.tokens.Delete(app), s.Store.Set(r.Context(), "link."+app, nil)); err != nil {
 		return err
@@ -293,6 +296,7 @@ func (s *Server) RunTasks(ctx context.Context) {
 		if err := s.compareTasks(ctx); err != nil && ctx.Err() == nil {
 			s.Log.Error("comparing tasks", "error", err)
 		}
+		s.syncApps(ctx, false)
 		select {
 		case <-ctx.Done():
 			return

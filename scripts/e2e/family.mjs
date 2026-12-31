@@ -34,6 +34,7 @@ const others = createServer(async (r, w) => {
   if (pathname === '/api/v1/status') return say({ me: { name: 'Ada' } })
   if (pathname === '/api/v1/projects') return say({ projects: [{ id: 'p1', name: 'House' }] })
   if (pathname === '/api/v1/memory') return say({ kept })
+  if (pathname === '/api/v1/apps') return say({ apps: [{ app: 'opentodo', url: address }, { app: 'family', url: 'https://family.example.com' }] })
   const id = pathname.split('/')[4]
   if (id) {
     const t = tasks.get(id)
@@ -91,7 +92,16 @@ try {
     await row(name).getByRole('button', { name: 'Disconnect' }).waitFor()
   }
   await page.getByLabel('New tasks go to').selectOption('House')
+  const others = page.getByRole('navigation', { name: 'Your other apps' }).getByRole('link')
+  await others.nth(2).waitFor()
+  const there = await others.evaluateAll((all) => all.map((a) => `${a.ariaLabel} ${a.href}`))
+  check('the other apps are a press away', JSON.stringify(there) === JSON.stringify([`OpenTodo ${address}/`, 'OpenTodo Family https://family.example.com/', `OpenTodo Read ${address}/`]), there)
   await shot(page, 'family-connected')
+  await page.getByRole('button', { name: 'Close' }).click()
+
+  await page.getByRole('button', { name: 'About' }).click()
+  await shot(page, 'family-about')
+  check('About says where to get help and how to support Wall', (await page.locator('.about a').count()) === 6)
   await page.getByRole('button', { name: 'Close' }).click()
 
   // From the shelf
@@ -181,6 +191,12 @@ try {
   await phone.getByRole('checkbox', { name: 'Order the lamps' }).click()
   check('ticked on the phone, done in OpenTodo', await until(() => [...tasks.values()].find((t) => t.title === 'Order the lamps').completed_at))
   await shot(phone, 'family-phone')
+  await phone.getByRole('button', { name: 'Muri' }).first().click()
+  await shot(phone, 'family-phone-side')
+  await phone.getByRole('button', { name: 'Informazioni' }).click()
+  await shot(phone, 'family-phone-about')
+  await phone.getByRole('button', { name: 'Chiudi' }).click()
+  await phone.locator('.veil').click({ position: { x: 380, y: 400 } })
   await phone.getByRole('button', { name: 'Condividi', exact: true }).click()
   await phone.getByRole('button', { name: 'Task e articoli' }).click()
   await phone.getByText('Call the carpenter').waitFor()
