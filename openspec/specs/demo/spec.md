@@ -21,12 +21,22 @@ A server started with `OTW_DEMO=true` SHALL offer **Try the demo** instead of si
 
 ### Requirement: The demo cleans up after itself
 
-A sandbox SHALL be deleted after a day and when the server starts. There SHALL be at most 40 at once and 50 MB sent to each; one unused for 20 minutes SHALL make room for a new visitor.
+A sandbox SHALL be deleted after a day and when the server starts. There SHALL be at most 40 at once, 3 of them from one address, and 50 MB sent to each, in pictures of up to 10 MB; one unused for 20 minutes SHALL make room for a new visitor.
 
 #### Scenario: Full
 
 - **WHEN** 40 people are using the demo and another comes
 - **THEN** the answer is 503 `demo_full`, and the app says to try again in a few minutes
+
+#### Scenario: One person opens many
+
+- **WHEN** a fourth sandbox is asked for from an address whose three are in use
+- **THEN** the answer is 429 `demo_many`, and other people still get theirs
+
+#### Scenario: A heavy picture
+
+- **WHEN** a visitor adds a picture of more than 10 MB
+- **THEN** the app says so, and it is not sent
 
 ### Requirement: Nobody owns the demo
 

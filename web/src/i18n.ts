@@ -22,6 +22,7 @@ const en = {
     name: 'Write a name of 1 to 60 characters.',
     password: 'Choose a password of at least 10 characters.',
     slow_down: 'Too many attempts. Wait a minute.',
+    demo_many: 'Several demos are open from your address already. Go on with one of them, or come back later.',
     demo_full: 'Many people are trying the demo right now. Try again in a few minutes.',
   } as Record<string, string>,
   walls: 'Walls',
@@ -91,6 +92,7 @@ const en = {
   exportFailed: 'The export did not work. Some pictures may need a connection.',
   removed: (n: number) => (n === 1 ? 'Deleted' : `${n} deleted`),
   tidied: 'Tidied up',
+  tooHeavy: (name: string) => `${name} is more than 10 MB, too much for the demo.`,
   notOpened: (name: string) => `${name} could not be opened.`,
   adding: (n: number) => (n === 1 ? 'Adding the picture…' : `Adding ${n} pictures…`),
   sync: {
@@ -136,6 +138,7 @@ const it: Words = {
     name: 'Scrivi un nome da 1 a 60 caratteri.',
     password: 'Scegli una password di almeno 10 caratteri.',
     slow_down: 'Troppi tentativi. Aspetta un minuto.',
+    demo_many: 'Dal tuo indirizzo sono già aperte più demo. Continua con una di quelle o torna più tardi.',
     demo_full: 'In questo momento molte persone provano la demo. Riprova tra qualche minuto.',
   },
   walls: 'Muri',
@@ -205,6 +208,7 @@ const it: Words = {
   exportFailed: 'L’esportazione non è riuscita. Per alcune immagini può servire la connessione.',
   removed: (n) => (n === 1 ? 'Eliminata' : `${n} eliminate`),
   tidied: 'Riordinato',
+  tooHeavy: (name) => `${name} pesa più di 10 MB, troppo per la demo.`,
   notOpened: (name) => `${name} non si apre.`,
   adding: (n) => (n === 1 ? 'Aggiungo l’immagine…' : `Aggiungo ${n} immagini…`),
   sync: {

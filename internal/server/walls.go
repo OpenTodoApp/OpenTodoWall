@@ -28,12 +28,16 @@ const (
 )
 
 func (s *Server) wallRoutes() {
+	picture := int64(maxPicture)
+	if s.Demo {
+		picture = demoPicture
+	}
 	s.handle("GET /api/v1/changes", signedIn, s.changes)
 	s.handle("POST /api/v1/changes", signedIn.upTo(maxSync), s.addChanges)
 	s.handle("GET /api/v1/news", signedIn, s.newsStream)
 	s.handle("GET /api/v1/walls/{id}/history", signedIn, s.history)
 	s.handle("GET /api/v1/pictures/{hash}", signedIn, s.picture)
-	s.handle("PUT /api/v1/pictures/{hash}", signedIn.upTo(maxPicture), s.addPicture)
+	s.handle("PUT /api/v1/pictures/{hash}", signedIn.upTo(picture), s.addPicture)
 	s.handle("PUT /api/v1/pictures/{hash}/small", signedIn.upTo(maxSmall), s.addSmall)
 }
 

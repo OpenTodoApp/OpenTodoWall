@@ -17,7 +17,9 @@ What an attacker could try, what stops them, the test that shows it, and what is
 | --- | --- | --- |
 | Seeing or changing what another visitor does | Each has a data folder and a server of their own, found by the secret in their cookie | `TestDemoVisitorsAreApart` |
 | Taking the demo over | Its account is made at the start, with a random password nobody knows | `TestDemoNobodyTakesOver` |
-| Filling the disk, or using it as storage | 40 visitors at once, 50 MB sent by each, deleted after a day and at each start; what they put there only they can read | `TestDemoIsLimited`, `TestDemoEndsAfterADay` |
+| Filling the disk, or using it as storage | 40 visitors at once, 50 MB sent by each in pictures of up to 10 MB, deleted after a day and at each start; what they put there only they can read | `TestDemoIsLimited`, `TestDemoTakesSmallerPictures`, `TestDemoEndsAfterADay` |
+
+| Taking every place, so that nobody else can try it | 3 sandboxes at once from one address (a /64 for IPv6). Someone with many addresses can still fill it, until theirs go unused for 20 minutes | `TestDemoIsNotForOne` |
 
 ## A website the owner visits
 
@@ -49,5 +51,6 @@ What an attacker could try, what stops them, the test that shows it, and what is
 - **The history keeps what was deleted.** A word taken off a wall is still in its history; there is no way yet to delete
   it for good.
 - **A full disk.** The owner can fill it; pictures no wall shows any more are not removed yet.
-- **Behind a proxy** the limit on attempts counts by the address the proxy gives (`internal/server/limit.go`), so it
-  trusts a proxy on a private network.
+- **Behind a proxy** the limits count by the address the proxy gives (`internal/server/limit.go`), so they trust a proxy
+  on a private network. Behind Cloudflare they count by the address it names, and only when the request came from one of
+  Cloudflare's own addresses (`TestWhoAsks`).

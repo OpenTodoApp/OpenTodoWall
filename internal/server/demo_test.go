@@ -1,9 +1,13 @@
 package server
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -121,6 +125,61 @@ func TestDemoIsLimited(t *testing.T) {
 	big := `{"changes":[` + strings.Repeat(" ", 5000) + `]}`
 	r.call("POST", "/api/v1/changes", big)
 	r.want(r.call("POST", "/api/v1/changes", big), 413, "too_large")
+}
+
+// One address gets three places; another, also behind the same proxy and Cloudflare, still gets one.
+func TestDemoIsNotForOne(t *testing.T) {
+	r := newDemo(t)
+	r.app.limit.most = 1000
+	from := func(address string) func(*http.Request) {
+		return func(q *http.Request) {
+			q.RemoteAddr = "10.0.1.5:4000"
+			q.Header.Set("X-Forwarded-For", "172.68.10.20") // Cloudflare's
+			q.Header.Set("CF-Connecting-IP", address)
+			q.Header.Del("Cookie")
+		}
+	}
+	for range demoEach {
+		r.want(r.call("POST", "/api/v1/demo", "", from("198.51.100.7")), 200, "Visitor")
+	}
+	r.want(r.call("POST", "/api/v1/demo", "", from("198.51.100.7")), 429, "demo_many")
+	r.want(r.call("POST", "/api/v1/demo", "", from("198.51.100.8")), 200, "Visitor")
+	r.now = r.now.Add(demoIdle) // one of theirs went unused, and makes room
+	r.want(r.call("POST", "/api/v1/demo", "", from("198.51.100.7")), 200, "Visitor")
+	if n := sandboxFolders(r); n != demoEach+1 {
+		t.Fatal(n, "folders")
+	}
+}
+
+func TestDemoTakesSmallerPictures(t *testing.T) {
+	r := newDemo(t)
+	r.try()
+	big := append(slices.Clone(png), make([]byte, demoPicture)...)
+	sum := sha256.Sum256(big)
+	r.want(r.call("PUT", "/api/v1/pictures/"+hex.EncodeToString(sum[:]), string(big)), 413, "too_large")
+	own := signedInRig(t)
+	own.want(own.call("PUT", "/api/v1/pictures/"+hex.EncodeToString(sum[:]), string(big)), 204, "")
+}
+
+func TestWhoAsks(t *testing.T) {
+	for _, c := range []struct{ name, remote, forwarded, cloudflare, want string }{
+		{"directly", "203.0.113.9:1", "", "", "203.0.113.9"},
+		{"directly, with made up headers", "203.0.113.9:1", "1.1.1.1", "1.1.1.1", "203.0.113.9"},
+		{"through a proxy", "10.0.1.5:1", "203.0.113.9", "", "203.0.113.9"},
+		{"through a proxy, with a made up header", "10.0.1.5:1", "1.1.1.1, 203.0.113.9", "1.1.1.1", "203.0.113.9"},
+		{"through Cloudflare and a proxy", "10.0.1.5:1", "172.68.10.20", "203.0.113.9", "203.0.113.9"},
+		{"through Cloudflare alone", "172.68.10.20:1", "", "2001:db8::1", "2001:db8::1"},
+		{"through Cloudflare over IPv6", "10.0.1.5:1", "2606:4700::1", "203.0.113.9", "203.0.113.9"},
+		{"through Cloudflare, which names nobody", "10.0.1.5:1", "172.68.10.20", "nobody", "172.68.10.20"},
+	} {
+		q := httptest.NewRequest("GET", "/", nil)
+		q.RemoteAddr = c.remote
+		q.Header.Set("X-Forwarded-For", c.forwarded)
+		q.Header.Set("CF-Connecting-IP", c.cloudflare)
+		if got := clientAddress(q); got != c.want {
+			t.Errorf("%s: %s, want %s", c.name, got, c.want)
+		}
+	}
 }
 
 func TestNoDemoWithoutAsking(t *testing.T) {

@@ -14,6 +14,8 @@ import { Side } from './Side'
 import { Time } from './Time'
 import { Button, Icon } from './ui/ui'
 
+/** The largest picture the demo takes (internal/server/demo.go). */
+const DEMO_PICTURE = 10 << 20
 const PHONE = '(max-width: 760px)'
 const usePhone = () =>
   useSyncExternalStore(
@@ -167,6 +169,10 @@ export function Shell({
       const cards: Partial<Card>[] = []
       let failed = ''
       for (const f of images) {
+        if (session.demo && f.size > DEMO_PICTURE) {
+          failed = t.tooHeavy(f.name)
+          continue
+        }
         try {
           const { picture, w, h, colors } = await pictures.add(f)
           const wide = Math.round(Math.min(320, w))
@@ -179,13 +185,13 @@ export function Shell({
             text: f.name.replace(/\.\w+$/, '').replace(/^image$/, ''),
           })
         } catch {
-          failed = f.name
+          failed = t.notOpened(f.name)
         }
       }
-      setToast(failed ? { text: t.notOpened(failed) } : null)
+      setToast(failed ? { text: failed } : null)
       if (cards.length) board.add(cards, at)
     },
-    [board, pictures],
+    [board, pictures, session.demo],
   )
   const addText = useCallback(
     (text: string, at?: { x: number; y: number }) => {
