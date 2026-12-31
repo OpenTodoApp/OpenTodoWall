@@ -12,7 +12,7 @@ for ideas; add to it, and leave the rest as they put it.
 - **Add in one call.** `add_cards` finds the places. Cards that belong together go in one call with a `section`: one call
   is one step, which one undo takes back. One idea in a card, a few words each; a long text is one note with `# ` headings.
 - **A link** is `type: "link"` with the page's title as `text`. **A task** is `type: "task"` only when they want it in
-  OpenTodo: it is made there too.
+  OpenTodo: it is made there too. **A table** is `type: "table"`: a row on each line, a tab between cells, names first.
 - **Show how things relate** with `connect_cards`, when it says something the sections do not.
 - **Change or remove** only what they asked for, by the ids from `read_wall`. A removed task stays in OpenTodo.
 - **Comments** are what people say about a card; `read_wall` has them. Answer with `comment` when asked to, rather than

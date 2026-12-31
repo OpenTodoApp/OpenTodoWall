@@ -1,3 +1,4 @@
+import { naturalWidth, tableIn } from '../board/table'
 import { canvasWall, type FileOf } from './canvas'
 import { isShort, pageWall, pageWords } from './markdown'
 import { emptyPlan, newPlanned, type Piece, type Plan } from './plan'
@@ -22,7 +23,7 @@ const nameOf = (path: string) =>
     .replace(/\.\w+$/, '')
 
 /** What the app opens besides pictures. */
-export const OPENS = '.canvas,.md,.markdown,.txt,.zip'
+export const OPENS = '.canvas,.md,.markdown,.txt,.csv,.tsv,.zip'
 export const isBoard = (f: File) => OPENS.split(',').includes(`.${extension(f.name)}`)
 
 /** Dropped files as walls: canvases with the pictures and pages they show, pages, or a zip of any of them. */
@@ -36,7 +37,7 @@ export async function planOf(dropped: File[]): Promise<Plan> {
   const paths = [...files.keys()].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
   const texts = new Map<string, string>()
   for (const p of paths)
-    if (isPage(p) || ['canvas', 'svg'].includes(extension(p))) texts.set(p, await files.get(p)!.text())
+    if (isPage(p) || ['canvas', 'svg', 'csv', 'tsv'].includes(extension(p))) texts.set(p, await files.get(p)!.text())
   const used = new Set<string>()
   // Obsidian writes paths from the top of its vault, which may not be the top of what was dropped.
   const find = (path: string) =>
@@ -85,7 +86,9 @@ export async function planOf(dropped: File[]): Promise<Plan> {
   // After the pages, which use some
   for (const p of paths)
     if (!used.has(p) && !plan.walls.has(p) && !isPage(p)) {
-      if (picture(p)) loose.push({ key: p, type: 'image', picture: p, text: nameOf(p), w: 300 })
+      const rows = ['csv', 'tsv'].includes(extension(p)) && tableIn(texts.get(p)!)
+      if (rows) loose.push({ key: p, type: 'table', text: rows, w: naturalWidth(rows) })
+      else if (picture(p)) loose.push({ key: p, type: 'image', picture: p, text: nameOf(p), w: 300 })
       else {
         plan.files.set(p, files.get(p)!)
         loose.push({ key: p, type: 'file', file: p, text: p.split('/').at(-1)!, w: 300 })

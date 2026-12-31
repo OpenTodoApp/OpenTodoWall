@@ -25,6 +25,7 @@ export const ICONS = {
   page: 'M4 5h16v6H4zM4 15h7v5H4zM15 15h5v5h-5z',
   map: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',
   export: 'M12 15V4M8 8l4-4 4 4M5 14v6h14v-6',
+  table: 'M4 5h16v14H4zM4 10h16M4 14.5h16M12 5v14',
   save: 'M12 4v11M8 11l4 4 4-4M5 19h14',
   file: 'M6 3h8l5 5v13H6zM14 3v5h5',
   open: 'M8 16 16 8M9 8h7v7',

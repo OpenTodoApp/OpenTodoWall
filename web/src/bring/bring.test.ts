@@ -233,7 +233,7 @@ it('takes a Milanote board over: places, columns, colours, pictures, lines, boar
   expect(by('img.example.com')).toMatchObject({ type: 'link', url: 'https://img.example.com/gone.jpg' })
   expect(by('Shop')).toMatchObject({ type: 'link', url: 'https://shop.example.com/1' })
   expect(by('# To do\n[x] measure\n[ ] buy (2027-01-31)').type).toBe('note')
-  expect(by('a  |  2')).toBeTruthy()
+  expect(by('a\t2').type).toBe('table')
   expect(by('Really?\n\nand yes').color).toBe('yellow')
   expect(by('later').x).toBeGreaterThan(by('Unsorted').x)
   expect(by('no')).toBeUndefined()

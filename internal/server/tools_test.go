@@ -100,6 +100,13 @@ func TestToolsWriteAWall(t *testing.T) {
 	if len(got.Cards) != 1 || len(got.Cards[0].Comments) != 1 || got.Cards[0].Comments[0] != (remark{"Claude", "The moon is cut off"}) {
 		t.Fatal(got.Cards)
 	}
+	var table struct{ Cards []string }
+	r.use(as, "add_cards", `{"wall":"Festival","cards":[{"type":"table","text":"Lamp\tPrice\nMoon\t40"}]}`, &table)
+	r.use(as, "change_cards", `{"cards":[{"id":"`+table.Cards[0]+`","text":"Lamp\tPrice\n\t40\nSun\t60\n"}]}`, nil)
+	r.use(as, "find", `{"words":"lamp sun"}`, &got)
+	if len(got.Cards) != 1 || got.Cards[0].Type != "table" || got.Cards[0].Text != "Lamp\tPrice\n\t40\nSun\t60" {
+		t.Fatal(got.Cards)
+	}
 	now, err := r.app.now(t.Context())
 	if err != nil {
 		t.Fatal(err)
@@ -123,14 +130,16 @@ func TestToolsRefuse(t *testing.T) {
 	as := r.agent()
 	r.use(as, "new_wall", `{"title":"One"}`, nil)
 	for args, says := range map[string]string{
-		`{"wall":"None","cards":[{"text":"a"}]}`:                                   "no wall",
-		`{"wall":"One","cards":[]}`:                                                "1 to 100",
-		`{"wall":"One","cards":[{"text":""}]}`:                                     "some text",
-		`{"wall":"One","cards":[{"type":"link","text":"a","url":"javascript:x"}]}`: "http",
-		`{"wall":"One","cards":[{"type":"image","text":"a"}]}`:                     "note, link or task",
-		`{"wall":"One","cards":[{"type":"task","text":"a"}]}`:                      "Tasks need OpenTodo",
-		`{"wall":"One","cards":[{"text":"a","color":"mauve"}]}`:                    "color",
-		`{"wall":"One","cards":[{"text":"a","x":5}]}`:                              "schema",
+		`{"wall":"None","cards":[{"text":"a"}]}`:                                               "no wall",
+		`{"wall":"One","cards":[]}`:                                                            "1 to 100",
+		`{"wall":"One","cards":[{"text":""}]}`:                                                 "some text",
+		`{"wall":"One","cards":[{"type":"link","text":"a","url":"javascript:x"}]}`:             "http",
+		`{"wall":"One","cards":[{"type":"image","text":"a"}]}`:                                 "note, link, task or table",
+		`{"wall":"One","cards":[{"type":"table","text":" "}]}`:                                 "1 to 200 rows",
+		`{"wall":"One","cards":[{"type":"table","text":"a` + strings.Repeat(`\t`, 30) + `"}]}`: "30 columns",
+		`{"wall":"One","cards":[{"type":"task","text":"a"}]}`:                                  "Tasks need OpenTodo",
+		`{"wall":"One","cards":[{"text":"a","color":"mauve"}]}`:                                "color",
+		`{"wall":"One","cards":[{"text":"a","x":5}]}`:                                          "schema",
 	} {
 		r.want(r.call("POST", "/api/v1/tools/add_cards", args, as), 400, says)
 	}

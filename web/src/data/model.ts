@@ -9,7 +9,7 @@ export interface Wall {
   gone: boolean
 }
 
-export type CardType = 'note' | 'image' | 'palette' | 'link' | 'zone' | 'ink' | 'wall' | 'task' | 'file'
+export type CardType = 'note' | 'image' | 'palette' | 'link' | 'zone' | 'ink' | 'wall' | 'task' | 'file' | 'table'
 
 export interface Card {
   id: string
@@ -120,7 +120,7 @@ const newCard = (id: string): Card => ({
   file: '',
 })
 
-const TYPES: readonly string[] = ['note', 'image', 'palette', 'link', 'zone', 'ink', 'wall', 'task', 'file']
+const TYPES: readonly string[] = ['note', 'image', 'palette', 'link', 'zone', 'ink', 'wall', 'task', 'file', 'table']
 const isColor = (v: string) => /^#[0-9a-f]{6}$/.test(v)
 
 /** The things of the walls, as some changes left them. */

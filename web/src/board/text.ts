@@ -148,6 +148,9 @@ export function linesOf(text: string, width: number, size = ''): TextLine[] {
   return lines
 }
 
+/** How wide some words are on one line. */
+export const widthOf = (text: string, look: Look) => measure(text, look)
+
 export const heightOf = (lines: TextLine[]) => {
   const last = lines.at(-1)
   return last ? last.y + last.height : 0

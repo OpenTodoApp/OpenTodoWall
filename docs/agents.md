@@ -34,7 +34,7 @@ sign in with OAuth cannot connect.
 | `find` | Cards with all of some words |
 | `see_picture` | Shows a picture that is on a wall |
 | `new_wall` | Makes a wall, by itself or inside another |
-| `add_cards` | Adds notes, links and tasks, in a section if you like |
+| `add_cards` | Adds notes, links, tasks and tables, in a section if you like |
 | `change_cards`, `remove_cards` | Changes cards, or takes them off. A task stays in OpenTodo |
 | `connect_cards` | Draws a line between two cards |
 | `comment` | Says something about a card |

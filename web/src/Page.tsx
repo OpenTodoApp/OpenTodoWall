@@ -1,7 +1,9 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
-import { linked } from './board/cards'
+import { linked, table } from './board/cards'
 import { contentOf } from './board/paint'
+import { gridOf } from './board/grid'
+import { naturalWidth } from './board/table'
 import { headed, inside, reading, wordsOf } from './board/geometry'
 import { styleOf, toggleLine } from './board/text'
 import type { Card } from './data/model'
@@ -128,6 +130,15 @@ export function Page({
             <strong dir="auto">{c.text || c.url}</strong>
           </a>
         )
+      case 'table':
+        return (
+          <TableCard
+            key={c.id}
+            card={c}
+            readonly={readonly}
+            onWrite={(text) => store.edit((d) => d.card(c.id, text ? { text } : { gone: true }))}
+          />
+        )
       case 'file':
         return c.picture ? (
           <button
@@ -216,6 +227,45 @@ const Bricks = ({ children }: { children: React.ReactNode[] }) => (
     ))}
   </div>
 )
+
+/** A table as wide as the page, or as its words need; pressed, it is written in place. */
+function TableCard({ card, readonly, onWrite }: { card: Card; readonly: boolean; onWrite: (text: string) => void }) {
+  const box = useRef<HTMLDivElement>(null)
+  const [writing, setWriting] = useState(false)
+  const now = useRef({ card, onWrite })
+  useLayoutEffect(() => void (now.current = { card, onWrite }))
+  const { text, w } = card
+  const widthIn = (el: HTMLElement) => Math.max(el.clientWidth, Math.min(w, naturalWidth(text)))
+  useLayoutEffect(() => {
+    if (!writing) box.current!.replaceChildren(table(card, widthIn(box.current!)))
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- only what the table shows
+  }, [text, w, writing])
+  // While it is written, news from elsewhere waits: the fields are the person's.
+  useEffect(() => {
+    if (!writing) return
+    const el = box.current!
+    const inner = document.createElement('div')
+    inner.className = 'table'
+    const before = now.current.card.text
+    const done = () => {
+      const made = grid.text()
+      setWriting(false)
+      if (made !== before) now.current.onWrite(made)
+    }
+    const grid = gridOf(before, widthIn(el), (h) => (inner.style.height = `${h}px`), done)
+    inner.append(grid.el)
+    el.replaceChildren(inner)
+    grid.el.querySelector('textarea')!.focus()
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- once each time it is written
+  }, [writing])
+  return (
+    <div
+      ref={box}
+      className={`card card-table${writing ? ' written' : ''}`}
+      onClick={() => !readonly && setWriting(true)}
+    />
+  )
+}
 
 function Note({
   card,

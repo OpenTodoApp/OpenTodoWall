@@ -16,6 +16,9 @@ it. To use a wall of your own as a template, press **Duplicate this wall** at th
 - **Links:** paste one. The card shows its address; Wall never visits the page.
 - **Notes:** double-click where you want to write, or press <kbd>N</kbd>. `# ` makes a heading, `- ` a bullet and `[ ] ` a box
   to tick.
+- **Tables:** press **Table** or <kbd>B</kbd>, or paste cells from a spreadsheet. <kbd>Tab</kbd> goes to the next cell and
+  <kbd>Enter</kbd> to the one below, and both add what is missing at the end. The first row holds the names. A row or a column
+  you empty goes away. With a table selected, **Download** saves it for a spreadsheet (CSV).
 - **Drawings:** <kbd>D</kbd>, then draw. <kbd>Esc</kbd> when you are done.
 
 Select a note to give it another paper: white, yellow, blue, green or pink.
@@ -87,6 +90,7 @@ That file comes back in the same way: drop it on a wall. [Bring what you have](i
 | <kbd>N</kbd> | Note | <kbd>T</kbd> | Tidy up |
 | <kbd>L</kbd> | List | <kbd>C</kbd> | Tidy up by colour |
 | <kbd>H</kbd> | Headline | <kbd>/</kbd> | Search |
+| <kbd>B</kbd> | Table | | |
 | <kbd>D</kbd> | Draw | <kbd>0</kbd> | The whole wall |
 | <kbd>K</kbd> | Task, with OpenTodo connected | <kbd>+</kbd> <kbd>-</kbd> | Zoom |
 | <kbd>M</kbd> | Comments | <kbd>P</kbd> | Present |

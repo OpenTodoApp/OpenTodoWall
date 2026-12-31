@@ -62,7 +62,7 @@ var (
 	removes = shape{"readOnlyHint": false, "destructiveHint": true, "openWorldHint": false}
 
 	wallArg = says("The wall: its id, or its name.")
-	textArg = says("What it says. In a note, a line starting with '# ' is a heading, '- ' a bullet, '[ ] ' and '[x] ' boxes to tick.")
+	textArg = says("What it says. In a note, a line starting with '# ' is a heading, '- ' a bullet, '[ ] ' and '[x] ' boxes to tick. In a table, a row on each line with a tab between its cells, the first row their names.")
 	paper   = shape{"type": "string", "enum": []string{"", "yellow", "blue", "green", "pink"}, "description": "The paper of a note; empty is white."}
 )
 
@@ -85,7 +85,7 @@ func init() { // the tools' functions read the list through Server.tool
 			"With a section they go inside it; a section that is not there yet is made. A task is made in the person's OpenTodo too.",
 			object([]string{"wall", "cards"}, shape{"wall": wallArg, "section": says("The name of a section."),
 				"cards": listOf("The cards, in reading order.", object([]string{"text"}, shape{
-					"type":  shape{"type": "string", "enum": []string{"note", "link", "task"}, "description": "note when left out."},
+					"type":  shape{"type": "string", "enum": []string{"note", "link", "task", "table"}, "description": "note when left out."},
 					"text":  textArg,
 					"url":   says("Where a link goes, http or https."),
 					"color": paper,
@@ -532,6 +532,12 @@ func (s *Server) fieldsOf(ctx context.Context, c cardIn) (shape, error) {
 			return nil, wrong("A link needs its url.")
 		}
 		f["url"] = c.URL
+	case "table":
+		text, err := tableFits(c.Text)
+		if err != nil {
+			return nil, err
+		}
+		f["text"] = text
 	case "task":
 		title, err := oneLine(c.Text, 500)
 		if err != nil {
@@ -544,9 +550,24 @@ func (s *Server) fieldsOf(ctx context.Context, c cardIn) (shape, error) {
 		}
 		f["text"] = title
 	default:
-		return nil, wrong("The type is note, link or task.")
+		return nil, wrong("The type is note, link, task or table.")
 	}
 	return f, nil
+}
+
+// tableFits checks the rows of a table; the app shows no more than these.
+func tableFits(text string) (string, error) {
+	text = strings.Trim(strings.ReplaceAll(text, "\r\n", "\n"), "\n")
+	rows := strings.Split(text, "\n")
+	if strings.TrimSpace(text) == "" || len(rows) > 200 {
+		return "", wrong("A table has 1 to 200 rows, one on each line.")
+	}
+	for _, r := range rows {
+		if strings.Count(r, "\t") >= 30 {
+			return "", wrong("A table has up to 30 columns.")
+		}
+	}
+	return text, nil
 }
 
 func oneLine(text string, most int) (string, error) {
@@ -597,7 +618,11 @@ func (s *Server) changeCards(ctx context.Context, in struct {
 		change := func(kind, id string, f shape) { made = append(made, store.Written{Kind: kind, ID: id, Fields: f}) }
 		if c.Text != nil {
 			text := strings.TrimSpace(*c.Text)
-			if card.Type != "note" && card.Type != "image" {
+			if card.Type == "table" {
+				if text, err = tableFits(*c.Text); err != nil {
+					return nil, err
+				}
+			} else if card.Type != "note" && card.Type != "image" {
 				if text, err = oneLine(text, 500); err != nil {
 					return nil, err
 				}
@@ -695,6 +720,18 @@ const (
 )
 
 func heightOf(c *thing) float64 {
+	if c.Type == "table" {
+		h := 0.0
+		for row := range strings.SplitSeq(c.Text, "\n") {
+			cells := strings.Split(row, "\t")
+			most := 1.0
+			for _, cell := range cells {
+				most = max(most, lines(cell, c.W/float64(len(cells))-24, 8.3))
+			}
+			h += most*22 + 16
+		}
+		return h
+	}
 	if c.Type != "note" && c.Type != "link" && c.Type != "task" {
 		if c.H == 0 {
 			return 120

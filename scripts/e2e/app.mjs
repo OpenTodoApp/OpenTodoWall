@@ -141,6 +141,42 @@ try {
   await page.keyboard.press('Escape')
   check('a drawing', (await cards()).some((c) => c.type === 'ink'))
 
+  // A table
+  const before = (await cards()).length
+  const table = async () => (await cards()).find((c) => c.type === 'table')
+  await page.keyboard.press('b')
+  await page.keyboard.type('Lamp')
+  await page.keyboard.press('Tab')
+  await page.keyboard.type('Price')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('40')
+  await page.keyboard.press('Shift+Tab')
+  await page.keyboard.type('Moon')
+  await shot(page, 'table-writing')
+  await page.keyboard.press('Escape')
+  check('a table, without what was left empty', (await table())?.text === 'Lamp\tPrice\nMoon\t40', await table())
+  await page.keyboard.press('Control+z')
+  check('and one undo takes it back', !(await table()) && (await cards()).length === before)
+  const paste = (text) =>
+    page.evaluate((text) => {
+      const data = new DataTransfer()
+      data.setData('text/plain', text)
+      document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
+    }, text)
+  await paste('Lamp\tPrice\tWhere\r\nMoon\t40 €\t"Over the\ntable"\r\nSun\t1,250 €\tHall\r\n')
+  check('cells from a spreadsheet are a table', (await table())?.text === 'Lamp\tPrice\tWhere\nMoon\t40 €\tOver the table\nSun\t1,250 €\tHall', await table())
+  await page.keyboard.press('Enter')
+  for (let i = 0; i < 2; i++) await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Shift+Tab')
+  await paste('Star\t5\nComet\t6')
+  await page.keyboard.press('Escape')
+  check('and cells pasted into a table go on from there', (await table())?.text.includes('\tStar') || (await table())?.text.includes('Star\t5'), await table())
+  await rest()
+  await shot(page, 'table')
+  const [csv] = await Promise.all([page.waitForEvent('download'), page.locator('.bar').getByRole('button', { name: 'Download' }).click()])
+  check('and it is saved for a spreadsheet', readFileSync(await csv.path(), 'utf8').startsWith('\uFEFFLamp,Price'))
+  await page.keyboard.press('Escape')
+
   // A link
   await page.evaluate(() => {
     const data = new DataTransfer()
