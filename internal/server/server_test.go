@@ -112,7 +112,7 @@ func TestSignInIsLimited(t *testing.T) {
 // Every route that is not public refuses whoever is not signed in; the public ones are these and no other.
 func TestPolicies(t *testing.T) {
 	r := newRig(t)
-	open := map[string]bool{"GET /healthz": true, "GET /api/v1/status": true, "/": true, "POST /api/v1/setup": true, "POST /api/v1/signin": true}
+	open := map[string]bool{"GET /healthz": true, "GET /api/v1/status": true, "/": true, "POST /api/v1/setup": true, "POST /api/v1/signin": true, "POST /api/v1/demo": true}
 	for _, route := range r.app.routes {
 		if open[route.pattern] != (route.policy.kind == "public") {
 			t.Errorf("%s is %s", route.pattern, route.policy.kind)

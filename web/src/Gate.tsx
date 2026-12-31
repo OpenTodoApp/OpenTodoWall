@@ -7,27 +7,51 @@ export const sayRefusal = (e: unknown) =>
   e instanceof Refusal ? (t.refusals[e.code] ?? (e.code === 'offline' ? t.offline : e.message)) : t.offline
 
 /** Who is not signed in sees this: the first account, or signing in. */
-export function Gate({ setup, onIn }: { setup: boolean; onIn: (me: Person) => void }) {
+export function Gate({ setup, demo, onIn }: { setup: boolean; demo: boolean; onIn: (me: Person) => void }) {
   const [problem, setProblem] = useState('')
   const [busy, setBusy] = useState(false)
 
-  async function submit(e: FormEvent<HTMLFormElement>) {
+  function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const form = new FormData(e.currentTarget)
     const get = (name: string) => String(form.get(name) ?? '')
+    return enter(() =>
+      setup
+        ? api.setup(get('code'), get('name'), get('email'), get('password'))
+        : api.signIn(get('email'), get('password')),
+    )
+  }
+
+  async function enter(how: () => Promise<{ me: Person }>) {
     setBusy(true)
     setProblem('')
     try {
-      const { me } = await (setup
-        ? api.setup(get('code'), get('name'), get('email'), get('password'))
-        : api.signIn(get('email'), get('password')))
-      onIn(me)
+      onIn((await how()).me)
     } catch (err) {
       setProblem(sayRefusal(err))
       setBusy(false)
     }
   }
 
+  if (demo)
+    return (
+      <main className="gate">
+        <div className="logo">
+          <Mark />
+          OpenTodo Wall
+        </div>
+        <p className="lead">{t.lead}</p>
+        <div className="panel">
+          <p>{t.demoBody}</p>
+          <p className="problem" role="alert">
+            {problem}
+          </p>
+          <Button main disabled={busy} onClick={() => enter(api.demo)}>
+            {t.tryDemo}
+          </Button>
+        </div>
+      </main>
+    )
   return (
     <main className="gate">
       <div className="logo">

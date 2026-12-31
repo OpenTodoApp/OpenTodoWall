@@ -12,6 +12,7 @@ import { t } from './i18n'
 export interface Session {
   me: Person
   version: string
+  demo: boolean
   db: DB
   store: Store
   pictures: Pictures
@@ -19,7 +20,7 @@ export interface Session {
 }
 
 /** Opens what this device keeps. When someone else's walls are on it, they go first. */
-async function openSession(me: Person, version: string): Promise<Session> {
+async function openSession(me: Person, version: string, demo: boolean): Promise<Session> {
   const db = await DB.open()
   const before = await db.about<Person>('me')
   if (before && before.id !== me.id) {
@@ -35,12 +36,12 @@ async function openSession(me: Person, version: string): Promise<Session> {
     ['400 15px', '650 19px', '720 72px'].map((f) => document.fonts.load(`${f} 'OpenTodo Inter'`)),
   ).catch(() => {})
   remeasure()
-  return { me, version, db, store, pictures, sync: new Sync(store, api) }
+  return { me, version, demo, db, store, pictures, sync: new Sync(store, api) }
 }
 
 type View =
   | { is: 'opening' }
-  | { is: 'gate'; setup: boolean; version: string }
+  | { is: 'gate'; setup: boolean; demo: boolean; version: string }
   | { is: 'wall'; session: Session }
   | { is: 'offline' }
 
@@ -55,13 +56,13 @@ export function App() {
     } catch (e) {
       if (!(e instanceof Refusal)) throw e
     }
-    if (status?.me) return setView({ is: 'wall', session: await openSession(status.me, status.version) })
-    if (status) return setView({ is: 'gate', setup: status.setup, version: status.version })
+    if (status?.me) return setView({ is: 'wall', session: await openSession(status.me, status.version, status.demo) })
+    if (status) return setView({ is: 'gate', setup: status.setup, demo: status.demo, version: status.version })
     // No server: whoever used this device last goes on with what is on it.
     const db = await DB.open()
     const me = await db.about<Person>('me')
     db.close()
-    setView(me ? { is: 'wall', session: await openSession(me, '') } : { is: 'offline' })
+    setView(me ? { is: 'wall', session: await openSession(me, '', false) } : { is: 'offline' })
   }
 
   useEffect(() => {
@@ -74,7 +75,8 @@ export function App() {
     return (
       <Gate
         setup={view.setup}
-        onIn={(me) => void openSession(me, view.version).then((session) => setView({ is: 'wall', session }))}
+        demo={view.demo}
+        onIn={(me) => void openSession(me, view.version, view.demo).then((session) => setView({ is: 'wall', session }))}
       />
     )
   if (view.is === 'offline') return <main className="gate">{t.offline}</main>
@@ -93,7 +95,7 @@ export function App() {
       }}
       onSignIn={() => {
         session.sync.stop()
-        setView({ is: 'gate', setup: false, version: session.version })
+        setView({ is: 'gate', setup: false, demo: session.demo, version: session.version })
       }}
     />
   )

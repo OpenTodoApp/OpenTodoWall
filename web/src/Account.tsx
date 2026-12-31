@@ -7,12 +7,14 @@ import { Button, Field } from './ui/ui'
 export function Account({
   me,
   version,
+  demo,
   unsent,
   onOut,
   onClose,
 }: {
   me: Person
   version: string
+  demo: boolean
   unsent: () => Promise<boolean>
   onOut: () => Promise<void>
   onClose: () => void
@@ -57,22 +59,24 @@ export function Account({
       <p>
         <b>{me.name}</b>
         <br />
-        {me.email}
+        {demo ? t.demoBody : me.email}
       </p>
-      <form onSubmit={change}>
-        <input type="hidden" autoComplete="username" value={me.email} readOnly />
-        <Field label={t.oldPassword} name="old" type="password" autoComplete="current-password" required />
-        <Field
-          label={t.newPassword}
-          name="new"
-          type="password"
-          autoComplete="new-password"
-          minLength={10}
-          hint={t.passwordHint}
-          required
-        />
-        <Button type="submit">{t.changePassword}</Button>
-      </form>
+      {!demo && (
+        <form onSubmit={change}>
+          <input type="hidden" autoComplete="username" value={me.email} readOnly />
+          <Field label={t.oldPassword} name="old" type="password" autoComplete="current-password" required />
+          <Field
+            label={t.newPassword}
+            name="new"
+            type="password"
+            autoComplete="new-password"
+            minLength={10}
+            hint={t.passwordHint}
+            required
+          />
+          <Button type="submit">{t.changePassword}</Button>
+        </form>
+      )}
       <p role="status">{said}</p>
       {warned && <p className="problem">{t.unsent}</p>}
       <footer>

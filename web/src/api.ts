@@ -9,6 +9,7 @@ export interface Status {
   version: string
   setup: boolean
   now: number
+  demo: boolean
   me?: Person
 }
 
@@ -51,6 +52,7 @@ export const api = {
   setup: (code: string, name: string, email: string, password: string) =>
     json<{ me: Person }>(call('POST', '/setup', { code, name, email, password })),
   signIn: (email: string, password: string) => json<{ me: Person }>(call('POST', '/signin', { email, password })),
+  demo: () => json<{ me: Person }>(call('POST', '/demo')),
   signOut: () => call('POST', '/signout'),
   password: (old: string, next: string) => call('POST', '/password', { old, new: next }),
   changes: (after: number) => json<Page>(call('GET', `/changes?after=${after}`)),

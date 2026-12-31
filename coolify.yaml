@@ -1,4 +1,5 @@
 # OpenTodo Wall on Coolify, built from this repository.
+# The public demo (demo-wall.open-todo.app) is this file with OTW_DEMO=true.
 services:
   wall:
     build: .
@@ -6,6 +7,7 @@ services:
     environment:
       - SERVICE_URL_WALL_8080
       - OTW_PUBLIC_URL=${SERVICE_URL_WALL}
+      - OTW_DEMO=${OTW_DEMO:-false}
       - TZ=${TZ:-UTC}
     volumes:
       - wall-data:/data

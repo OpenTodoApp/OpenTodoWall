@@ -41,6 +41,7 @@ an app open without a network, and be installed, only over https or on localhost
 | `OTW_PUBLIC_URL` | The address people open, such as `https://wall.example.com` |
 | `OTW_SETUP_CODE` | Your own code for making the account, 12 characters or more; without it, one is in the log |
 | `OTW_BACKUPS` | How many daily copies of the database to keep, 7 without it |
+| `OTW_DEMO` | `true` for a public demo: each visitor gets walls of their own to try, deleted after a day |
 | `OTW_DATA_DIR`, `OTW_ADDR` | Where the data is (`/data`) and where the server listens (`:8080`) |
 
 None is required.

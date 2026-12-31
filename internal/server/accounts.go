@@ -60,7 +60,7 @@ func (s *Server) status(w http.ResponseWriter, r *http.Request, v *visitor) erro
 	if err != nil && !errors.Is(err, store.ErrNotFound) {
 		return err
 	}
-	body := map[string]any{"version": s.Version, "setup": owner == nil, "now": s.Now().UnixMilli()}
+	body := map[string]any{"version": s.Version, "setup": owner == nil, "now": s.Now().UnixMilli(), "demo": s.Demo}
 	if v != nil && owner != nil {
 		body["me"] = personOf(owner)
 	}
@@ -236,7 +236,9 @@ func (s *Server) password(w http.ResponseWriter, r *http.Request, v *visitor) er
 func (s *Server) Run(ctx context.Context) {
 	tick := time.NewTicker(time.Hour)
 	defer tick.Stop()
+	defer s.closeSandboxes()
 	for {
+		s.expireSandboxes()
 		err := s.Store.RemoveExpired(ctx, s.Now())
 		if s.Backups > 0 {
 			err = errors.Join(err, s.Store.Backup(ctx, s.Now(), s.Backups, false))

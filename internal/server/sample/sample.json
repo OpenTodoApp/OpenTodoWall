@@ -1,0 +1,83 @@
+[
+{"day": -27, "things": [
+  {"kind":"wall","id":"demo-marea","set":{"title":"Festival Marea"}},
+  {"kind":"card","id":"demo-hero","set":{"wall":"demo-marea","type":"note","x":6,"y":-200,"w":900,"z":5,"text":"# Festival Marea\nThree evenings of music on the pier, 18 to 20 June 2027.\nEverything it takes to get there is on this wall.","size":"big"}}
+]},
+{"day": -26, "things": [
+  {"kind":"card","id":"demo-wave","set":{"wall":"demo-marea","type":"image","x":22,"y":66,"w":460,"z":6,"h":315,"picture":"a5503e29a4fc99738ed5a66faec73a0e61021abe94e2a94a450aa325d9265fdb","colors":["#c2b094","#e3d3b5","#2c4661","#526778","#8e9591"],"text":"Under the Wave off Kanagawa, Katsushika Hokusai"}},
+  {"kind":"card","id":"demo-fan","set":{"wall":"demo-marea","type":"image","x":22,"y":401,"w":360,"z":11,"h":251,"picture":"14f9f19b292cf25c6b3018dc9d3dc2d6a6a98a93c622cd4e7b4a562c732b33bb","colors":["#558c9e","#215b71","#99afb3","#4f3c3b","#958580"],"text":"The Water Fan, Winslow Homer"}},
+  {"kind":"card","id":"demo-spi","set":{"wall":"demo-marea","type":"image","x":602,"y":988,"w":556,"z":23,"h":330,"picture":"3ae667eaace242b02166a34d078853402bea2a08b93cca2ee64ad6f952c2b1ca","colors":["#b89f53","#7d6f4e","#b5ad86","#769392","#c7c8b1"],"text":"Rocks at the Lighthouse, Biarritz, Joaquín Sorolla y Bastida"}}
+]},
+{"day": -24, "things": [
+  {"kind":"card","id":"demo-n5","set":{"wall":"demo-marea","type":"note","x":1662,"y":988,"w":376,"z":28,"text":"# The three evenings\n- Friday: string quartet, lights out\n- Saturday: guitars, dancing on the pier\n- Sunday: choir at dawn, breakfast"}}
+]},
+{"day": -21, "things": [
+  {"kind":"card","id":"demo-fern","set":{"wall":"demo-marea","type":"image","x":502,"y":66,"w":230,"z":7,"h":317,"picture":"534bf5140d0408b670c70df30ce404aee2231be3af0ce15964668c74a702f4fe","colors":["#054372","#396d8e","#779fb0"],"text":"Untitled"}},
+  {"kind":"card","id":"demo-cliff","set":{"wall":"demo-marea","type":"image","x":402,"y":401,"w":330,"z":12,"h":264,"picture":"314ac77c1c9dbfbedcfba464be2cdae654975561190ff2a015db4639f720bd0d","colors":["#7c95b9","#998c74","#618180","#625f57","#b1aeb2"],"text":"Cliff Walk at Pourville, Claude Monet"}},
+  {"kind":"card","id":"demo-ferry","set":{"wall":"demo-marea","type":"image","x":22,"y":672,"w":220,"z":13,"h":164,"picture":"628acc8eae068226c5350df32c6e77631091f6a398212bcbdd30a02ac3fa59bb","colors":["#e4ddc2","#719d8b","#bcb597","#8a785e","#5b5645"],"text":"Mitsuke: Ferries Crossing the Tenryu River, Utagawa Hiroshige"}},
+  {"kind":"card","id":"demo-golfo","set":{"wall":"demo-marea","type":"image","x":592,"y":688,"w":210,"z":15,"h":148,"picture":"780d08316ffffeb8725189e1d7a2cd86bca0f32bb43815962c8b85e59357d313","colors":["#bd9560","#8a5932","#dbc8a9","#5c3217","#1d0904"],"text":"The Gulf of Salerno, Joseph Wright of Derby"}}
+]},
+{"day": -19, "things": [
+  {"kind":"card","id":"demo-ln1","set":{"wall":"demo-marea","type":"link","x":1262,"y":988,"w":380,"z":27,"text":"Why sound carries further over water in the evening","url":"https://en.wikipedia.org/wiki/Refraction_(sound)"}}
+]},
+{"day": -16, "things": [
+  {"kind":"card","id":"demo-ink","set":{"wall":"demo-marea","type":"ink","x":1282,"y":592,"w":240,"z":20,"h":236,"path":"M12 8C70 4 160 6 214 10c4 70 2 150 0 218-70 4-140 2-204-2C8 150 8 70 12 8ZM150 62a24 24 0 1 1-2 -1M20 146c22-26 40-26 58-4s38 22 56-2 40-24 72 4M22 170c20-22 40-22 56-2s40 20 58-2 38-20 70 2M34 30c10-6 14 12 24 4s16 8 26 0M36 48c14-4 30 4 40-2M60 204c30-4 70 2 110-2","size":"240 236"}},
+  {"kind":"card","id":"demo-gui","set":{"wall":"demo-marea","type":"image","x":1262,"y":66,"w":300,"z":17,"h":490,"picture":"8e9d1e129d0ccffff674d622c27b85cf2eacf0ddcaa561cd20c7dd010451eb48","colors":["#c0ac95","#867362","#dfcebd","#352c26","#605043"],"text":"The Guitar Player, James McNeill Whistler"}}
+]},
+{"day": -14, "things": [
+  {"kind":"card","id":"demo-pal","set":{"wall":"demo-marea","type":"palette","x":752,"y":236,"w":406,"z":9,"h":118,"colors":["#054372","#396d8e","#779fb0","#e3d3b5","#8c3824"]}},
+  {"kind":"card","id":"demo-n1","set":{"wall":"demo-marea","type":"note","x":752,"y":66,"w":406,"z":8,"text":"# One blue, but a real one\nThe blue of cyanotypes: made by sun and water. The rest is paper, sand and a thread of rust."}}
+]},
+{"day": -12, "things": [
+  {"kind":"wall","id":"demo-palco","set":{"title":"Stage on the pier"}},
+  {"kind":"card","id":"demo-bar","set":{"wall":"demo-palco","type":"image","x":0,"y":0,"w":520,"z":1,"h":376,"picture":"7fa76128be7fe1c133ec303ee65cbc6d37d4ea7c9311e73fd442bf88879d754f","colors":["#6094a0","#67573c","#87804d","#253138","#3f626b"],"text":"Boats at Rest, Arthur Wesley Dow"}},
+  {"kind":"card","id":"demo-p1","set":{"wall":"demo-palco","type":"note","x":540,"y":0,"w":400,"z":2,"text":"# The stage is a boat\nMoored at the end of the pier, bow to the beach. Whoever plays has the sea behind them."}},
+  {"kind":"card","id":"demo-mar","set":{"wall":"demo-palco","type":"image","x":540,"y":156,"w":400,"z":3,"h":326,"picture":"01b3be64a7444292fd394d7d176a1ddcad42c7048895c15e8b944ac432e08b36","colors":["#dfbea5","#b3917d","#583b37","#8a6b5e","#2f1818"],"text":"The Great Wave, Sète, Gustave Le Gray"}},
+  {"kind":"card","id":"demo-p2","set":{"wall":"demo-palco","type":"note","x":0,"y":396,"w":520,"z":4,"text":"# Light\n[ ] Quote for the 40 lanterns\n[ ] Power at the bow: 32 A?"}},
+  {"kind":"card","id":"demo-ara","set":{"wall":"demo-palco","type":"image","x":0,"y":546,"w":250,"z":5,"h":182,"picture":"4ff4c67f5a4ee86bbbe725acafa77d8de1981257aec6a276af3897cca78f6b8b","colors":["#c8b47d","#ddd6b9","#978064","#655444","#a9bead"],"text":"Arai, Utagawa Hiroshige"}},
+  {"kind":"card","id":"demo-p3","set":{"wall":"demo-palco","type":"palette","x":270,"y":546,"w":250,"z":6,"h":118,"colors":["#2f1818","#583b37","#b3917d","#dfbea5"]}},
+  {"kind":"card","id":"demo-p4","set":{"wall":"demo-palco","type":"note","x":540,"y":502,"w":400,"z":7,"text":"Forty lanterns on the water, one every four metres. They light up from the shore to the stage.","color":"yellow"}},
+  {"kind":"line","id":"demo-pl1","set":{"wall":"demo-palco","a":"demo-p4","b":"demo-p2"}}
+]},
+{"day": -12, "things": [
+  {"kind":"card","id":"demo-w1","set":{"wall":"demo-marea","type":"wall","x":22,"y":988,"w":560,"z":22,"h":424,"to":"demo-palco"}},
+  {"kind":"card","id":"demo-pon","set":{"wall":"demo-marea","type":"image","x":902,"y":1338,"w":256,"z":26,"h":158,"picture":"250b31ed04c9f8a8dc8f3380f480aeca30ce8ff32749cde8fe20865b2f5dc7f3","colors":["#dfd7b4","#b7aa8c","#8b7c65"],"text":"Goat Island, Lighthouse, Black & Chase"}},
+  {"kind":"card","id":"demo-n4","set":{"wall":"demo-marea","type":"note","x":602,"y":1338,"w":280,"z":25,"text":"# The audience\n- 400 sitting on the beach\n- 60 in boats, with a radio\n- no barriers","color":"blue"}}
+]},
+{"day": -9, "things": [
+  {"kind":"card","id":"demo-td1","set":{"wall":"demo-marea","type":"note","x":1582,"y":430,"w":456,"z":19,"text":"# Printing the poster\n[ ] Colour proof on newsprint\n[ ] Choose the paper for the poster\n[ ] Send the file to the printer\n[x] Sketch approved"}},
+  {"kind":"card","id":"demo-td2","set":{"wall":"demo-marea","type":"note","x":22,"y":1430,"w":560,"z":24,"text":"# Pier\n[ ] Permit from the harbour for the pier\n[ ] Measure the pier with Ada"}},
+  {"kind":"card","id":"demo-td3","set":{"wall":"demo-marea","type":"note","x":1262,"y":1196,"w":380,"z":32,"text":"# Artists\n[ ] Confirm the quartet for Friday\n[ ] Ask for the sound sheet"}}
+]},
+{"day": -6, "things": [
+  {"kind":"card","id":"demo-ril","set":{"wall":"demo-marea","type":"image","x":752,"y":374,"w":406,"z":10,"h":299,"picture":"54dd49dcd2f3a14dad9f567ea07fabb9e2adfbc42323cddb48cc36b45bf3e5f7","colors":["#284a70","#57758f","#7e97a5","#a4b9bc","#d0dbd0"],"text":"Sculptural Frieze by Cavelier, Minerva Surrounded by the Muses of the Arts, Adolphe Terris"}},
+  {"kind":"card","id":"demo-moth","set":{"wall":"demo-marea","type":"image","x":822,"y":693,"w":336,"z":16,"h":140,"picture":"0d7bfb34547f58fdca73dfe7e8879d6fd88826adf1e9d4c633b40d1bfc699fdc","colors":["#8c3824","#41556f","#927458","#4b281b","#a09581"],"text":"Panel, Lancaster Prints"}},
+  {"kind":"card","id":"demo-sir","set":{"wall":"demo-marea","type":"image","x":1582,"y":66,"w":456,"z":18,"h":343,"picture":"e6bb2475cfc4494ceb80549143901afcefab84a4a1576ed6a0863a4541af0254","colors":["#072b2b","#b3b29f","#574841","#939287","#757067"],"text":"In the Sea, Arnold Böcklin"}},
+  {"kind":"card","id":"demo-mus","set":{"wall":"demo-marea","type":"image","x":1662,"y":1172,"w":178,"z":29,"h":256,"picture":"0b3780799a5791373957f7d7528fc20b2344cf67db9a7446bb8ebb65feb598fd","colors":["#9f7c5d","#bd9f80","#755e48","#bbbbbe"],"text":"Female Musician"}},
+  {"kind":"card","id":"demo-nau","set":{"wall":"demo-marea","type":"image","x":1860,"y":1172,"w":178,"z":30,"h":232,"picture":"d05e36e43377810c28fb25ceb75c27f2a738d714bfc56c48b08fe5d4b79018b7","colors":["#a29074","#bfb29a","#d7d8d2"],"text":"Nautilus Shell Cup"}}
+]},
+{"day": -2, "things": [
+  {"kind":"card","id":"demo-z1","set":{"wall":"demo-marea","type":"zone","x":0,"y":0,"w":1180,"z":1,"h":862,"text":"Visual direction"}},
+  {"kind":"card","id":"demo-z2","set":{"wall":"demo-marea","type":"zone","x":1240,"y":0,"w":820,"z":2,"h":862,"text":"Poster"}},
+  {"kind":"card","id":"demo-z3","set":{"wall":"demo-marea","type":"zone","x":0,"y":922,"w":1180,"z":3,"h":620,"text":"Stage and places"}},
+  {"kind":"card","id":"demo-z4","set":{"wall":"demo-marea","type":"zone","x":1240,"y":922,"w":820,"z":4,"h":620,"text":"Programme"}},
+  {"kind":"card","id":"demo-n2","set":{"wall":"demo-marea","type":"note","x":262,"y":688,"w":310,"z":14,"text":"No anchors, no seagulls, no ropes.\nIf it looks like a fish restaurant, we start again.","color":"pink"}},
+  {"kind":"card","id":"demo-n3","set":{"wall":"demo-marea","type":"note","x":1582,"y":668,"w":456,"z":21,"text":"# Idea\nThe moon on the poster is a hole in the paper: hung on the street lamps, it lights up by itself in the evening.","color":"yellow"}},
+  {"kind":"card","id":"demo-n6","set":{"wall":"demo-marea","type":"note","x":1262,"y":1330,"w":380,"z":31,"text":"# If it rains\nWe play under the arches of the fish market. The same lanterns, hung from the beams.","color":"green"}}
+]},
+{"day": -2, "things": [
+  {"kind":"line","id":"demo-l1","set":{"wall":"demo-marea","a":"demo-pal","b":"demo-gui","text":"the same blue"}},
+  {"kind":"line","id":"demo-l2","set":{"wall":"demo-marea","a":"demo-w1","b":"demo-td2"}},
+  {"kind":"line","id":"demo-l3","set":{"wall":"demo-marea","a":"demo-ln1","b":"demo-n4","text":"that is why the boats"}},
+  {"kind":"line","id":"demo-l4","set":{"wall":"demo-marea","a":"demo-ink","b":"demo-n3"}}
+]},
+{"day": -1, "things": [
+  {"kind":"wall","id":"demo-casa","set":{"title":"House by the sea"}},
+  {"kind":"card","id":"demo-se","set":{"wall":"demo-casa","type":"image","x":0,"y":0,"w":300,"z":1,"h":473,"picture":"980d8f1e16c5c174155b36df006dd2cd98f548753bb0ddd097e5e565e24f85ce","colors":["#bb9c3c","#877c38","#4d5230"],"text":"Fragment"}},
+  {"kind":"card","id":"demo-li","set":{"wall":"demo-casa","type":"image","x":320,"y":0,"w":420,"z":2,"h":403,"picture":"8edea323cea5218bbfa37a9b5a63e78256246a5a9b4816002e6e547c0a113da9","colors":["#608aa6","#386b8c","#8d9e97"],"text":"Water Lilies, Claude Monet"}},
+  {"kind":"card","id":"demo-c1","set":{"wall":"demo-casa","type":"note","x":760,"y":0,"w":300,"z":3,"text":"# Living room\nGreen and brass, little else. Curtains down to the floor."}},
+  {"kind":"card","id":"demo-c2","set":{"wall":"demo-casa","type":"note","x":760,"y":170,"w":300,"z":4,"text":"# Curtains\n[ ] Fabric samples for the curtains\n[ ] Call the carpenter"}},
+  {"kind":"card","id":"demo-cr","set":{"wall":"demo-casa","type":"image","x":320,"y":423,"w":420,"z":5,"h":256,"picture":"95e6c59e06cbcac37b7e7fb048f8d8fd0f25e47036b1acbd52dd8c74ec8fffd5","colors":["#8d3727","#4f4428","#7f735c","#415c5b","#a7a792"],"text":"Croquet Scene, Winslow Homer"}},
+  {"kind":"line","id":"demo-cl1","set":{"wall":"demo-casa","a":"demo-se","b":"demo-c2"}}
+]}
+]

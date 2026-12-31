@@ -27,7 +27,9 @@ type Config struct {
 	// Backups is how many daily copies of the database to keep; 0 makes none.
 	Backups int
 	App     fs.FS
-	Log     *slog.Logger
+	// Demo gives each visitor a sandbox of their own (demo.go).
+	Demo bool
+	Log  *slog.Logger
 	// Now is the clock; nothing else here asks for the time.
 	Now func() time.Time
 }
@@ -39,6 +41,7 @@ type Server struct {
 	routes []route
 	limit  limiter
 	news   news
+	boxes  sandboxes
 }
 
 type route struct {
@@ -75,6 +78,7 @@ func New(c Config) *Server {
 	s.handle("GET /api/v1/status", public("the app asks what this server is and who is signed in before anything else"), s.status)
 	s.handle("/api/", signedIn, func(http.ResponseWriter, *http.Request, *visitor) error { return errNotFound })
 	s.handle("/", public("the app's files hold no data"), s.app)
+	s.handle("POST /api/v1/demo", public("a visitor of the public demo gets a sandbox; not found on any other server"), s.demo)
 	s.accountRoutes()
 	s.wallRoutes()
 	return s
@@ -109,6 +113,9 @@ const policyCSP = "default-src 'none'; script-src 'self'; style-src 'self'; font
 
 // ServeHTTP puts what every answer has in common around the routes.
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if s.visitorServes(w, r) {
+		return
+	}
 	h := w.Header()
 	h.Set("Content-Security-Policy", policyCSP)
 	h.Set("X-Content-Type-Options", "nosniff")

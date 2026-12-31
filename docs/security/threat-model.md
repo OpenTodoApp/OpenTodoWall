@@ -11,6 +11,14 @@ What an attacker could try, what stops them, the test that shows it, and what is
 | Guessing the password | 10 attempts a minute per address on setup and signing in; argon2id; the same answer, taking as long, for a wrong address | `TestSignInIsLimited` |
 | Filling memory | Every body is limited: 64 KB, 4 MB for changes, 40 MB for a picture (written to disk as it arrives) | `TestChangesRefused` |
 
+## A visitor of the public demo (`OTW_DEMO=true`)
+
+| Threat | What stops it | Test |
+| --- | --- | --- |
+| Seeing or changing what another visitor does | Each has a data folder and a server of their own, found by the secret in their cookie | `TestDemoVisitorsAreApart` |
+| Taking the demo over | Its account is made at the start, with a random password nobody knows | `TestDemoNobodyTakesOver` |
+| Filling the disk, or using it as storage | 40 visitors at once, 50 MB sent by each, deleted after a day and at each start; what they put there only they can read | `TestDemoIsLimited`, `TestDemoEndsAfterADay` |
+
 ## A website the owner visits
 
 | Threat | What stops it | Test |

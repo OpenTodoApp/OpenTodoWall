@@ -629,6 +629,7 @@ export function Shell({
           <Account
             me={session.me}
             version={session.version}
+            demo={session.demo}
             unsent={async () => (await db.outbox(1)).length > 0 || (await db.pictures()).length > 0}
             onOut={onOut}
             onClose={() => setOpen(null)}

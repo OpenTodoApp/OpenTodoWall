@@ -12,11 +12,11 @@ export const PORT = Number(process.env.PORT ?? 8399)
 export const HOME = `http://localhost:${PORT}`
 export const OWNER = { code: 'TEST-TEST-TEST', name: 'Ada', email: 'ada@example.com', password: 'correct horse battery' }
 
-export async function start() {
+export async function start(more = {}) {
   const data = mkdtempSync(join(tmpdir(), 'wall-'))
   const run = () =>
     spawn(process.env.WALL ?? './opentodowall', [], {
-      env: { ...process.env, OTW_DATA_DIR: data, OTW_ADDR: `127.0.0.1:${PORT}`, OTW_SETUP_CODE: OWNER.code },
+      env: { ...process.env, OTW_DATA_DIR: data, OTW_ADDR: `127.0.0.1:${PORT}`, OTW_SETUP_CODE: OWNER.code, ...more },
       stdio: ['ignore', 'ignore', process.env.VERBOSE ? 'inherit' : 'ignore'],
     })
   const ready = async () => {

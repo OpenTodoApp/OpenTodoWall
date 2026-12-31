@@ -20,6 +20,7 @@ build:
 # Playwright and its Chromium: npm i -g playwright@$(cat .playwright-version) && playwright install chromium
 app: build
 	PLAYWRIGHT="$${PLAYWRIGHT:-$$(npm root -g)/playwright}" node scripts/e2e/app.mjs
+	PLAYWRIGHT="$${PLAYWRIGHT:-$$(npm root -g)/playwright}" node scripts/e2e/demo.mjs
 
 # Moves and zooms a wall of 1,000 cards, on a computer and on a phone four times slower. Not in CI: its runners share
 # their processors, so a time measured there means little.

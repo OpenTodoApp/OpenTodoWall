@@ -11,6 +11,8 @@ const en = {
   passwordHint: 'At least 10 characters.',
   create: 'Create account',
   signIn: 'Sign in',
+  tryDemo: 'Try the demo',
+  demoBody: 'Walls of your own to play with, deleted after a day.',
   offline: 'The server cannot be reached. Check the connection and try again.',
   refusals: {
     wrong_code: 'That is not the code in the server’s log.',
@@ -20,6 +22,7 @@ const en = {
     name: 'Write a name of 1 to 60 characters.',
     password: 'Choose a password of at least 10 characters.',
     slow_down: 'Too many attempts. Wait a minute.',
+    demo_full: 'Many people are trying the demo right now. Try again in a few minutes.',
   } as Record<string, string>,
   walls: 'Walls',
   newWall: 'New wall',
@@ -122,6 +125,8 @@ const it: Words = {
   passwordHint: 'Almeno 10 caratteri.',
   create: 'Crea account',
   signIn: 'Accedi',
+  tryDemo: 'Prova la demo',
+  demoBody: 'Muri tutti tuoi con cui giocare, eliminati dopo un giorno.',
   offline: 'Il server non risponde. Controlla la connessione e riprova.',
   refusals: {
     wrong_code: 'Non è il codice scritto nel log del server.',
@@ -131,6 +136,7 @@ const it: Words = {
     name: 'Scrivi un nome da 1 a 60 caratteri.',
     password: 'Scegli una password di almeno 10 caratteri.',
     slow_down: 'Troppi tentativi. Aspetta un minuto.',
+    demo_full: 'In questo momento molte persone provano la demo. Riprova tra qualche minuto.',
   },
   walls: 'Muri',
   newWall: 'Nuovo muro',

@@ -61,6 +61,7 @@ type settings struct {
 	publicURL                *url.URL
 	dataDir, addr, setupCode string
 	backups                  int
+	demo                     bool
 }
 
 // readSettings reads the OTW_ variables and names every one that is wrong. None is required.
@@ -91,6 +92,9 @@ func readSettings(getenv func(string) string) (settings, error) {
 	if s.backups, err = strconv.Atoi(or("OTW_BACKUPS", "7")); err != nil || s.backups < 0 || s.backups > 365 {
 		errs = append(errs, errors.New("OTW_BACKUPS must be how many daily backups to keep, 0 to 365"))
 	}
+	if s.demo, err = strconv.ParseBool(or("OTW_DEMO", "false")); err != nil {
+		errs = append(errs, errors.New("OTW_DEMO must be true or false"))
+	}
 	return s, errors.Join(errs...)
 }
 
@@ -110,7 +114,12 @@ func serve(ctx context.Context, getenv func(string) string) error {
 		setup = setupCode()
 	}
 	app := server.New(server.Config{PublicURL: set.publicURL, Version: version, SetupCode: setup, Store: st, Backups: set.backups,
-		App: web.App(), Log: log, Now: time.Now})
+		App: web.App(), Demo: set.demo, Log: log, Now: time.Now})
+	if set.demo {
+		if err := app.PrepareDemo(ctx); err != nil {
+			return err
+		}
+	}
 	listener, err := (&net.ListenConfig{}).Listen(ctx, "tcp", set.addr)
 	if err != nil {
 		return err
