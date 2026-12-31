@@ -12,7 +12,7 @@ Free, open source, on your own server. Part of the <a href="https://github.com/O
   <a href="https://demo-wall.open-todo.app"><strong>Try the demo</strong></a> ·
   <a href="#run-it"><strong>Install</strong></a> ·
   <a href="docs/README.md"><strong>Guides</strong></a> ·
-  <a href="SECURITY.md"><strong>Security</strong></a>
+  <a href="https://wall.open-todo.app"><strong>Website</strong></a>
 </p>
 
 <p align="center">
@@ -86,7 +86,12 @@ Tasks from [OpenTodo](https://github.com/OpenTodoApp/OpenTodo), to tick in eithe
 ## Coming from Milanote?
 
 You gain boards with no limit on cards ([the free plan there holds 100](https://help.milanote.com/en/articles/3600885-is-there-a-trial-version-of-the-pro-plan)),
-that work offline, remember every step and stay on your own server. You would miss, for now, a way to bring your boards along.
+that work offline, remember every step and stay on your own server.
+
+**[Bring your boards along →](docs/importing.md)** Open one in Milanote, press the button of the browser extension, and it is
+a wall, with the boards inside it. This part is new: keep your account until you have looked at every wall.
+
+Obsidian canvases and Markdown pages come in too: drop them on a wall.
 
 ## Run it
 
