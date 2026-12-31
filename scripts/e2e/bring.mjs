@@ -201,9 +201,13 @@ try {
   const [sheet] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Open', exact: true }).click()])
   check('a file no browser shows is saved, with its name', sheet.suggestedFilename() === 'Budget.xlsx', sheet.suggestedFilename())
   await press('Contract')
-  const [tab] = await Promise.all([context.waitForEvent('page'), page.getByRole('button', { name: 'Open', exact: true }).click()])
-  const url = await new Promise((ok) => setTimeout(() => ok(tab.url()), 500))
-  check('a PDF opens beside the wall', url === '' || url.includes('/api/v1/files/') || url === 'about:blank', url)
+  // What is asked for, not what is shown: the browser of the tests has no reader of PDFs.
+  const [pdf, tab] = await Promise.all([
+    context.waitForEvent('request', (r) => r.isNavigationRequest()),
+    context.waitForEvent('page'),
+    page.getByRole('button', { name: 'Open', exact: true }).click(),
+  ])
+  check('a PDF opens beside the wall', /^blob:|\/api\/v1\/files\/[0-9a-f]{64}/.test(pdf.url()), pdf.url())
   await tab.close()
 
   // A proxy in front of the server that takes less than the server
