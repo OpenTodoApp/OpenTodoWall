@@ -7,7 +7,7 @@ import { Store } from '../data/store'
 import { zip } from '../export'
 import { planOf } from './files'
 import { boardIn, milanotePlan, wordsOf } from './milanote'
-import { fill, paperOf, put, type Plan } from './plan'
+import { fill, paperOf, put, type Had, type Plan } from './plan'
 import { templates } from '../templates'
 import { unzip } from './unzip'
 import { plain } from './words'
@@ -26,9 +26,9 @@ const box = (id: string, x: number, y: number, more: object) => ({ id, x, y, wid
 const found = { picture: 'a'.repeat(64), w: 400, h: 200, colors: ['#112233'] }
 
 let n = 0
-async function placed(plan: Plan, had = new Map<string, typeof found>()) {
+async function placed(plan: Plan, pictures = new Map<string, typeof found>(), files: Had['files'] = new Map()) {
   const store = await Store.open(await DB.open(`bring${n++}`))
-  const { wall } = put(store, plan, had)
+  const { wall } = put(store, plan, { pictures, files })
   return { store, wall, cards: store.cardsOf(wall) }
 }
 
@@ -190,6 +190,11 @@ const board = {
       content: { tableContent: { data: [[{ value: 'a' }, { value: 2 }]] } },
     },
     talk: { elementType: 'COMMENT_THREAD', location: at('root', 150, 40), content: { threadId: 'th' } },
+    pdf: {
+      elementType: 'FILE',
+      location: at('sub', 60, 1),
+      content: { file: { url: 'https://f.example/x.pdf', filename: 'Plan.pdf' } },
+    },
     odd: { elementType: 'HOLOGRAM', location: at('root', 0, 0), content: {} },
     inbox: { elementType: 'CARD', location: at('root', 0, 0, 'INBOX'), content: { textContent: 'later' } },
     trash: { elementType: 'CARD', location: at('root', 0, 0, 'TRASH'), content: { textContent: 'no' } },
@@ -205,7 +210,16 @@ const board = {
 it('takes a Milanote board over: places, columns, colours, pictures, lines, boards inside', async () => {
   const plan = milanotePlan(board)
   expect(plan.left).toBe(1)
-  const { store, cards } = await placed(plan, new Map([['https://img.example.com/a.jpg', found]]))
+  const { store, cards } = await placed(
+    plan,
+    new Map([['https://img.example.com/a.jpg', found]]),
+    new Map([
+      [
+        'https://f.example/x.pdf',
+        { type: 'file' as const, file: 'f'.repeat(64), size: '9 pdf', text: 'x.pdf', w: 300 },
+      ],
+    ]),
+  )
   const by = (text: string) => cards.find((c) => c.text === text)!
   const column = by('Light')
   expect(column).toMatchObject({ type: 'zone', x: 100, y: 50, w: 340 })
@@ -227,10 +241,16 @@ it('takes a Milanote board over: places, columns, colours, pictures, lines, boar
   expect(store.linesOf(column.wall)).toMatchObject([{ a: by('A lamp').id, b: by('Shop').id, text: 'from' }])
   const [sub, near] = cards.filter((c) => c.type === 'wall')
   expect(sub!.x + sub!.w).toBeLessThan(near!.x)
-  expect(store.cardsOf(sub!.to)).toMatchObject([
-    { type: 'palette', colors: ['#ff0080'] },
-    { type: 'note', text: '→ Living room' },
-  ])
+  const inSub = store.cardsOf(sub!.to)
+  expect(inSub).toHaveLength(3)
+  expect(inSub.find((c) => c.type === 'palette')!.colors).toEqual(['#ff0080'])
+  expect(inSub.find((c) => c.type === 'file')).toMatchObject({
+    text: 'Plan.pdf',
+    size: '9 pdf',
+    x: 600,
+    file: 'f'.repeat(64),
+  })
+  expect(inSub.find((c) => c.type === 'note')!.text).toBe('→ Living room')
   expect(store.tops().map((w) => w.title)).toEqual(['Living room'])
 })
 

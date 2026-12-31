@@ -1,5 +1,7 @@
 import { standOut } from '../board/colour'
+import { poster, sizeOf } from './files'
 import type { DB, Waiting } from './db'
+import type { Card } from './model'
 import { sha256 } from './sha256'
 
 /** What the server takes (internal/server/walls.go); anything else the browser can show is turned into one of them. */
@@ -22,7 +24,7 @@ export class Pictures {
   /** Told when a bitmap asked for has arrived. */
   onLoad: () => void = () => {}
   private urls = new Map<string, { file: string; small: string }>()
-  private blobs = new Map<string, { file: Blob; small: Blob }>()
+  private blobs = new Map<string, { file: Blob; small?: Blob }>()
   private bitmaps: Record<Level, Map<string, ImageBitmap>> = { tiny: new Map(), small: new Map() }
   private asked = new Set<string>()
   private queue: [string, Level][] = []
@@ -40,7 +42,8 @@ export class Pictures {
 
   private keep({ hash, file, small }: Waiting) {
     if (this.urls.has(hash)) return
-    this.urls.set(hash, { file: URL.createObjectURL(file), small: URL.createObjectURL(small) })
+    const url = URL.createObjectURL(file)
+    this.urls.set(hash, { file: url, small: small ? URL.createObjectURL(small) : url })
     this.blobs.set(hash, { file, small })
   }
 
@@ -69,6 +72,36 @@ export class Pictures {
     } finally {
       URL.revokeObjectURL(url)
     }
+  }
+
+  /** Takes a file in that is not a picture: what its card says, with a picture of it when it is a film. */
+  async addFile(file: File): Promise<Partial<Card>> {
+    const hash = await sha256(file)
+    const waiting = { hash, file }
+    await this.db.addPicture(waiting)
+    this.keep(waiting)
+    const card: Partial<Card> = { type: 'file', file: hash, size: sizeOf(file), text: file.name.slice(0, 500), w: 300 }
+    const still = file.type.startsWith('video/') || /\.(mp4|m4v|mov|webm)$/i.test(file.name) ? await poster(file) : null
+    if (!still) return card
+    const { picture, w, h, colors } = await this.add(still)
+    const wide = Math.round(Math.min(420, w))
+    return { ...card, picture, colors, w: wide, h: Math.round((h * wide) / w) }
+  }
+
+  /** Where a file that is not a picture is; `save` to keep it rather than look at it. */
+  fileUrl(hash: string, name: string, save = false): string {
+    const local = this.urls.get(hash)
+    if (local) return local.file
+    return `${this.base}/files/${hash}?name=${encodeURIComponent(name)}${save ? '&save' : ''}`
+  }
+
+  /** A file whole, from here or from the server. */
+  async fileBlob(hash: string): Promise<Blob> {
+    const local = this.blobs.get(hash)
+    if (local) return local.file
+    const r = await fetch(`${this.base}/files/${hash}`)
+    if (!r.ok) throw new Error(`file ${r.status}`)
+    return r.blob()
   }
 
   /** The best bitmap there is for a picture shown this many pixels wide, asking for a better one when it is not enough. */
@@ -121,7 +154,7 @@ export class Pictures {
   /** A picture's file, the small one unless whole. */
   async blob(hash: string, whole = false): Promise<Blob> {
     const local = this.blobs.get(hash)
-    if (local) return whole ? local.file : local.small
+    if (local) return whole ? local.file : (local.small ?? local.file)
     const r = await fetch(this.url(hash, !whole))
     if (!r.ok) throw new Error(`picture ${r.status}`)
     return r.blob()

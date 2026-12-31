@@ -9,7 +9,7 @@ export interface Wall {
   gone: boolean
 }
 
-export type CardType = 'note' | 'image' | 'palette' | 'link' | 'zone' | 'ink' | 'wall' | 'task'
+export type CardType = 'note' | 'image' | 'palette' | 'link' | 'zone' | 'ink' | 'wall' | 'task' | 'file'
 
 export interface Card {
   id: string
@@ -34,7 +34,9 @@ export interface Card {
   to: string
   /** A drawing, as an SVG path in a box of `size`. */
   path: string
-  /** "big" for a headline; the box of a drawing, as "w h". */
+  /** The hash of a file that is not a picture. `text` is its name, and `picture` one of its pictures, if there is one. */
+  file: string
+  /** "big" for a headline; the box of a drawing, as "w h"; the bytes and the kind of a file, as "2400000 pdf". */
   size: string
   /** A task in OpenTodo, by its id there: '' until the server has made it. Its words are the title. */
   task: string
@@ -115,9 +117,10 @@ const newCard = (id: string): Card => ({
   task: '',
   done: false,
   due: '',
+  file: '',
 })
 
-const TYPES: readonly string[] = ['note', 'image', 'palette', 'link', 'zone', 'ink', 'wall', 'task']
+const TYPES: readonly string[] = ['note', 'image', 'palette', 'link', 'zone', 'ink', 'wall', 'task', 'file']
 const isColor = (v: string) => /^#[0-9a-f]{6}$/.test(v)
 
 /** The things of the walls, as some changes left them. */

@@ -1,6 +1,7 @@
 import { rectOf, wordsOf } from './board/geometry'
 import { SMALL } from './board/text'
 import { contentOf, paintAll, type Colours, type Source } from './board/paint'
+import { about } from './data/files'
 import type { Pictures } from './data/pictures'
 
 /** The biggest side browsers draw without trouble; Safari on a phone draws no more than 16 million pixels at once. */
@@ -69,6 +70,10 @@ export async function asCanvas(wall: string, source: Source, pictures: Pictures)
         const blob = await pictures.blob(c.picture, true)
         const file = `pictures/${c.picture.slice(0, 16)}.${blob.type.split('/')[1]?.replace('jpeg', 'jpg') ?? 'png'}`
         if (!files.has(file)) files.set(file, new Uint8Array(await blob.arrayBuffer()))
+        nodes.push({ ...box, type: 'file', file })
+      } else if (c.type === 'file' && c.file) {
+        const file = `files/${c.file.slice(0, 8)} ${about(c).name.replace(/[\\/:*?"<>|\p{Cc}]/gu, ' ')}`
+        if (!files.has(file)) files.set(file, new Uint8Array(await (await pictures.fileBlob(c.file)).arrayBuffer()))
         nodes.push({ ...box, type: 'file', file })
       } else if (c.type === 'wall') {
         waiting.push(c.to)

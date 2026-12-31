@@ -1,7 +1,8 @@
 import type { Card, Line } from '../data/model'
 import type { Pictures } from '../data/pictures'
 import { isDark } from './colour'
-import { bounds, curve, HEAD, lens, LINK_TOP, PAD, rectOf, wordsOf, type Rect } from './geometry'
+import { about, aboutLine } from '../data/files'
+import { bounds, curve, HEAD, headed, lens, LINK_TOP, PAD, rectOf, wordsOf, type Rect } from './geometry'
 import { linesOf, looksOf } from './text'
 
 export interface Colours {
@@ -114,7 +115,7 @@ export function paintCard(brush: Brush, c: Card, r: Rect, depth = 0) {
           : (colours.paper[c.color] ?? colours.surface)
     g.fill()
   }
-  if (c.type === 'image') {
+  if (c.picture && (c.type === 'image' || c.type === 'file')) {
     const map = pictures.bitmap(c.picture, c.w * scale)
     if (!map) return
     g.save()
@@ -127,6 +128,8 @@ export function paintCard(brush: Brush, c: Card, r: Rect, depth = 0) {
     const [w, h] = [r.w / k, r.h / k]
     g.drawImage(map, (map.width - w) / 2, (map.height - h) / 2, w, h, r.x, r.y, r.w, r.h)
     g.restore()
+    if (c.type === 'file' && about(c).film) paintPlay(g, r)
+    else if (c.type === 'file' && scale > 0.3) paintKind(brush, aboutLine(c), r)
     return
   }
   if (c.type === 'palette') return paintPalette(brush, c, r)
@@ -136,16 +139,35 @@ export function paintCard(brush: Brush, c: Card, r: Rect, depth = 0) {
     g.stroke()
   }
   if (c.type === 'wall') return paintDoor(brush, c, r, depth)
-  if (c.type === 'link') paintWords(brush, site(c.url), r.x + PAD.x, r.y + 20, 13, colours.muted)
+  const head = headed(c)
+  if (head !== null) paintWords(brush, head, r.x + PAD.x, r.y + 20, 13, colours.muted)
   paintText(brush, c, r)
 }
 
-export const site = (url: string) => {
-  try {
-    return new URL(url).hostname.replace(/^www\./, '')
-  } catch {
-    return url
-  }
+/** On the picture of any other file. */
+function paintKind({ g }: Brush, text: string, r: Rect) {
+  g.font = `600 12px ${FONT}`
+  g.textBaseline = 'middle'
+  g.fillStyle = 'rgb(0 0 0 / 0.55)'
+  box(g, { x: r.x + 8, y: r.y + r.h - 32, w: g.measureText(text).width + 16, h: 24 }, 7)
+  g.fill()
+  g.fillStyle = '#fff'
+  g.fillText(text, r.x + 16, r.y + r.h - 19.5)
+}
+
+/** On the picture of a film. */
+function paintPlay(g: CanvasRenderingContext2D, r: Rect) {
+  const [x, y] = [r.x + r.w / 2, r.y + r.h / 2]
+  g.fillStyle = 'rgb(0 0 0 / 0.55)'
+  g.beginPath()
+  g.arc(x, y, 26, 0, 7)
+  g.fill()
+  g.fillStyle = '#fff'
+  g.beginPath()
+  g.moveTo(x - 7, y - 11)
+  g.lineTo(x + 12, y)
+  g.lineTo(x - 7, y + 11)
+  g.fill()
 }
 
 function paintWords(
@@ -169,7 +191,7 @@ function paintWords(
 }
 
 function paintText({ g, scale, colours }: Brush, c: Card, r: Rect) {
-  const top = r.y + (c.type === 'link' ? LINK_TOP : PAD.y)
+  const top = r.y + (headed(c) === null ? PAD.y : LINK_TOP)
   const looks = looksOf(c.size)
   for (const l of linesOf(wordsOf(c), c.w - 2 * PAD.x, c.size)) {
     const look = looks[l.style]

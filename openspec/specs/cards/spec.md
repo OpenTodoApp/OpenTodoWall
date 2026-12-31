@@ -63,3 +63,22 @@ One undo SHALL take back one thing the person did, however many cards it touched
 
 - **WHEN** the person writes a new note and undoes
 - **THEN** the note is gone with one undo
+
+### Requirement: Files
+
+A file that is not a picture SHALL be a card with its name, kind and size, and a film a picture of itself. Films and recordings SHALL play over the wall, a PDF SHALL open beside it, and any other file SHALL be saved. The server SHALL tell the kind from the content, and SHALL let a browser show only kinds that run nothing as a page of Wall. A file SHALL be at most 200 MB, 10 MB in the demo, and the app SHALL say so before it sends one.
+
+#### Scenario: A film
+
+- **WHEN** the person drops a film on a wall
+- **THEN** its card shows a picture of it, and plays when it is opened
+
+#### Scenario: A web page as a file
+
+- **WHEN** someone opens a file that holds a page with a script
+- **THEN** it is saved, and nothing of it runs
+
+#### Scenario: Without a network
+
+- **WHEN** a file is added without a network
+- **THEN** its card is there, and the file is sent when the network is back

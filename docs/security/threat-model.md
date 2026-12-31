@@ -17,7 +17,7 @@ What an attacker could try, what stops them, the test that shows it, and what is
 | --- | --- | --- |
 | Seeing or changing what another visitor does | Each has a data folder and a server of their own, found by the secret in their cookie | `TestDemoVisitorsAreApart` |
 | Taking the demo over | Its account is made at the start, with a random password nobody knows | `TestDemoNobodyTakesOver` |
-| Filling the disk, or using it as storage | 40 visitors at once, 50 MB sent by each in pictures of up to 10 MB, deleted after a day and at each start; what they put there only they can read | `TestDemoIsLimited`, `TestDemoTakesSmallerPictures`, `TestDemoEndsAfterADay` |
+| Filling the disk, or using it as storage | 40 visitors at once, 50 MB sent by each in pictures and files of up to 10 MB, deleted after a day and at each start; what they put there only they can read | `TestDemoIsLimited`, `TestDemoTakesSmallerPictures`, `TestDemoEndsAfterADay` |
 | Taking every place, so that nobody else can try it | 3 sandboxes at once from one address (a /64 for IPv6). Someone with many addresses can still fill it, until theirs go unused for 20 minutes | `TestDemoIsNotForOne` |
 
 ## Someone with a link to a wall
@@ -30,7 +30,7 @@ What an attacker could try, what stops them, the test that shows it, and what is
 | Doing more than the link allows | The role is checked on every change; tasks, and deleting the shared wall, are the owner's | `TestGuestEdits`, `TestComments` |
 | Passing for the owner | The server marks each comment of a guest. Beside a cursor is only the name they gave | `TestComments` |
 | Going on after the link ended | It is looked up for each request, and open pages are told at once. What a guest copied before is theirs | `TestLinkEnds`, `scripts/e2e/guests.mjs` |
-| Filling the disk | 1 GB of pictures for each link | `TestGuestEdits` |
+| Filling the disk | 1 GB of pictures and files for each link | `TestGuestEdits` |
 
 ## A website the owner visits
 
@@ -51,7 +51,8 @@ What an attacker could try, what stops them, the test that shows it, and what is
 
 | Threat | What stops it | Test |
 | --- | --- | --- |
-| Making the server read the network it is in (SSRF) | It asks only the two addresses the owner connects, and for a picture the owner adds by its address. The address is checked when connecting to it, after DNS: private ones are refused unless `OTW_ALLOW_PRIVATE=true`, those of cloud metadata always. Of an answer that is not a picture nothing is shown | `internal/outbound` tests, `TestFetchPicture` |
+| A file served as a page of Wall, to act as the owner | The kind comes from the first bytes. PDF, MP4, WebM, MP3, M4A, WAV and Ogg are shown; every other file, HTML and SVG too, is `application/octet-stream`, `attachment` and `nosniff` | `TestFiles` |
+| Making the server read the network it is in (SSRF) | It asks only the two addresses the owner connects, and for a picture or a file the owner adds by its address. The address is checked when connecting to it, after DNS: private ones are refused unless `OTW_ALLOW_PRIVATE=true`, those of cloud metadata always. Of an answer that is not a picture nothing is shown | `internal/outbound` tests, `TestFetchPicture` |
 | Taking the tokens of OpenTodo and Read | They never go to the browser, are encrypted in the database with a key kept in a file beside it, and are not sent on a redirect to another site | `internal/outbound` and `internal/server/family_test.go` |
 | A harmful address on OpenTodo's list of apps | Only http and https addresses become links, on the server's side; a link followed says nothing of where it came from | `TestYourApps` |
 | Using the demo to reach others | Connecting apps, tokens and pictures by address are refused there | `TestDemoRefusesConnections` |

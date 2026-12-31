@@ -12,6 +12,8 @@ export class Sync {
   state: SyncState = 'saving'
   /** Told when the state changes. */
   onState: () => void = () => {}
+  /** Told that the server does not take a picture or a file. */
+  onLost: (hash: string) => void = () => {}
   /** Told that a picture reached the server. */
   onPicture: (hash: string) => void = () => {}
   /** Told who else is here, and when the server listens to where this window is. */
@@ -110,18 +112,32 @@ export class Sync {
   }
 
   private async push() {
-    // Pictures first: a card must not arrive elsewhere before its picture can be asked for.
+    // Pictures first: a card must not arrive elsewhere before its picture can be asked for. Other files last: a long film
+    // must not keep the words of a wall waiting.
+    await this.pushFiles(true)
+    await this.pushChanges()
+    await this.pushFiles(false)
+  }
+
+  private async pushFiles(pictures: boolean) {
     for (const p of await this.store.db.pictures()) {
+      if (!!p.small !== pictures) continue
       this.set('saving')
       try {
-        await this.api.sendPicture(p.hash, p.file)
-        await this.api.sendSmall(p.hash, p.small)
+        if (p.small) {
+          await this.api.sendPicture(p.hash, p.file)
+          await this.api.sendSmall(p.hash, p.small)
+        } else await this.api.sendFile(p.hash, p.file)
       } catch (e) {
-        if (!refused(e)) throw e // the server will never take it: the card stays without its picture
+        if (!refused(e)) throw e // the server will never take it: the card stays without it
+        this.onLost(p.hash)
       }
       await this.store.db.pictureSent(p.hash)
       this.onPicture(p.hash)
     }
+  }
+
+  private async pushChanges() {
     let most = BATCH
     for (;;) {
       let batch = await this.store.db.outbox(most)
