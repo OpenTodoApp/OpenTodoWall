@@ -66,6 +66,25 @@ func (s *Store) KeepSmall(ctx context.Context, hash string, from io.Reader) erro
 	return err
 }
 
+// HasSmall says whether a picture has its small version; ErrNotFound when the picture is not here.
+func (s *Store) HasSmall(hash string) (bool, error) {
+	for _, small := range []bool{false, true} {
+		path, err := s.picturePath(hash, small)
+		if err != nil {
+			return false, err
+		}
+		if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
+			if small {
+				return false, nil
+			}
+			return false, ErrNotFound
+		} else if err != nil {
+			return false, err
+		}
+	}
+	return true, nil
+}
+
 // writeFile writes beside path and renames, so that a file is there whole or not at all.
 func writeFile(path string, from io.Reader, check func() error) (int64, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {

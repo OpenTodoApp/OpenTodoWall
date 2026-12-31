@@ -255,7 +255,7 @@ try {
 
   // Taking it out
   const take = async (name) => {
-    await page.getByRole('button', { name: 'Export' }).click()
+    await page.getByRole('button', { name: 'Share', exact: true }).click()
     const [d] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name }).click()])
     return [d.suggestedFilename(), readFileSync(await d.path())]
   }

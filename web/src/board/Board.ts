@@ -78,6 +78,10 @@ export class Board {
   found: Set<string> | null = null
   /** Another source than the store: the wall as it was. Nothing can be changed then. */
   past: Source | null = null
+  /** Whoever looks may not change anything: a guest, or during a presentation. */
+  readonly = false
+  /** How many comments wait on each card. */
+  private said = new Map<string, number>()
   /** Room the controls take, so that what is shown fits beside them. */
   room = { top: 64, bottom: 76, side: 48 }
 
@@ -86,12 +90,17 @@ export class Board {
   /** The wall shown is another one. */
   onWall: (wall: string) => void = () => {}
   onZoom: (z: number) => void = () => {}
+  /** Another part of the wall is seen. */
+  onLook: () => void = () => {}
   /** The element that stays above the selection. */
   bar: HTMLElement | null = null
 
   private readonly under = document.createElement('canvas')
   private readonly world = document.createElement('div')
   private readonly over = document.createElement('canvas')
+  /** Where the others point. */
+  private readonly crowd = document.createElement('div')
+  private pointing = new Map<string, HTMLElement>()
   private readonly sizer = handle('sizer')
   private readonly liner = handle('liner')
   private nodes = new Map<string, Node>()
@@ -131,7 +140,8 @@ export class Board {
     }
     this.under.className = this.over.className = 'layer'
     this.world.className = 'world'
-    stage.append(this.under, this.world, this.over, this.sizer, this.liner)
+    this.crowd.className = 'crowd'
+    stage.append(this.under, this.world, this.over, this.crowd, this.sizer, this.liner)
     this.colours = coloursOf(stage)
 
     const on = <K extends keyof HTMLElementEventMap>(
@@ -179,6 +189,9 @@ export class Board {
 
   get source(): Source {
     return this.past ?? this.live
+  }
+  private get fixed(): boolean {
+    return !!this.past || this.readonly
   }
   private get cards() {
     return this.source.cards(this.wall)
@@ -263,7 +276,8 @@ export class Board {
     }, 140)
   }
 
-  private get window(): Rect {
+  /** What is seen of the wall. */
+  get window(): Rect {
     const { cam, view } = this
     return { x: -cam.x / cam.z, y: -cam.y / cam.z, w: view.w / cam.z, h: view.h / cam.z }
   }
@@ -284,6 +298,8 @@ export class Board {
       this.world.style.transform = `translate(${cam.x}px,${cam.y}px) scale(${cam.z})`
       if (!this.place(cards, seen)) this.askToMove()
     }
+    this.crowd.style.transform = `translate(${cam.x}px,${cam.y}px) scale(${cam.z})`
+    this.crowd.style.setProperty('--k', String(1 / cam.z))
     this.paintOver()
     this.anchor()
   }
@@ -472,6 +488,9 @@ export class Board {
       style.zIndex = String(this.drag?.kind === 'move' && this.shown.has(c.id) ? 100_000 : order)
       classList.toggle('selected', this.selected.has(c.id))
       classList.toggle('lifted', this.drag?.kind === 'move' && this.drag.moved && this.selected.has(c.id))
+      const said = this.past ? undefined : this.said.get(c.id)
+      if (said) n.el.dataset.said = String(said)
+      else delete n.el.dataset.said
       classList.toggle('dim', !!this.found && !this.found.has(c.id))
       if (c.type === 'wall' && !n.painted) this.paintMini(n, r)
     }
@@ -525,7 +544,7 @@ export class Board {
       (this.drag?.moved && this.drag.kind !== 'pan')
     )
     const one = cards.length === 1 && !busy
-    this.sizer.hidden = this.liner.hidden = !one
+    this.sizer.hidden = this.liner.hidden = !one || this.readonly
     if (!cards.length || busy) {
       if (bar) bar.style.visibility = 'hidden'
       return
@@ -563,6 +582,7 @@ export class Board {
   private look(cam: Camera) {
     this.cam = cam
     this.onZoom(cam.z)
+    this.onLook()
     this.askToMove()
     this.settle()
   }
@@ -621,6 +641,44 @@ export class Board {
       }
       requestAnimationFrame(step)
     })
+  }
+
+  /** Shows what someone else sees: all of it, as large as it fits here. */
+  follow(r: Rect) {
+    const { w, h } = this.view
+    const z = clamp(Math.min(w / r.w, h / r.h), ZOOM.least, ZOOM.most)
+    void this.fly({ z, x: w / 2 - (r.x + r.w / 2) * z, y: h / 2 - (r.y + r.h / 2) * z }, 260)
+  }
+
+  /** Shows where the others point on this wall. */
+  setPeople(people: { id: string; name: string; color: string; at?: [number, number] }[]) {
+    const left = new Set(this.pointing.keys())
+    for (const p of people) {
+      if (!p.at) continue
+      left.delete(p.id)
+      let el = this.pointing.get(p.id)
+      if (!el) {
+        el = document.createElement('div')
+        el.className = 'pointing'
+        el.style.setProperty('--who', p.color)
+        const name = document.createElement('span')
+        name.textContent = p.name
+        el.append(name)
+        this.pointing.set(p.id, el)
+        this.crowd.append(el)
+      }
+      el.style.transform = `translate(${p.at[0]}px,${p.at[1]}px)`
+    }
+    for (const id of left) {
+      this.pointing.get(id)?.remove()
+      this.pointing.delete(id)
+    }
+  }
+
+  setSaid(said: Map<string, number>) {
+    const same = said.size === this.said.size && [...said].every(([id, n]) => this.said.get(id) === n)
+    this.said = said
+    if (!same) this.askToMove()
   }
 
   // From wall to wall
@@ -738,7 +796,7 @@ export class Board {
 
   /** Puts new cards on the wall, around a point or the middle of what is seen, and selects them. */
   add(cards: Partial<Card>[], at?: Point): string[] {
-    if (this.past) return []
+    if (this.fixed) return []
     let ids: string[] = []
     const made = cards.map((c) => ({ w: 260, x: 0, y: 0, ...c }) as Card)
     const h = (c: Card) => c.h || 60
@@ -882,7 +940,7 @@ export class Board {
   remove() {
     const cards = this.chosen
     const { line } = this
-    if (this.past || (!cards.length && !line)) return 0
+    if (this.fixed || (!cards.length && !line)) return 0
     this.store.edit((d) => {
       for (const c of cards) {
         d.card(c.id, { gone: true })
@@ -896,7 +954,7 @@ export class Board {
 
   duplicate() {
     const cards = this.chosen.filter((c) => c.type !== 'wall')
-    if (this.past || !cards.length) return
+    if (this.fixed || !cards.length) return
     const { top } = this
     const now = new Map<string, string>()
     this.store.edit((d) => {
@@ -916,7 +974,7 @@ export class Board {
   /** The boxes of the note selected, as tasks under what is left of it. */
   makeTasks() {
     const [c] = this.chosen
-    if (this.past || c?.type !== 'note') return
+    if (this.fixed || c?.type !== 'note') return
     const { tasks, rest } = tasksIn(c.text)
     if (!tasks.length) return
     const { top } = this
@@ -960,7 +1018,7 @@ export class Board {
 
   /** Puts the wall, or what is selected, in order. */
   tidy(order: Order = 'reading') {
-    if (this.past) return
+    if (this.fixed) return
     const all = this.live.cards(this.wall)
     const chosen = this.chosen
     const next = tidy(all, chosen, order)
@@ -969,14 +1027,14 @@ export class Board {
   }
 
   undo(redo = false) {
-    if (this.past) return
+    if (this.fixed) return
     this.finish()
     this.glide(() => (redo ? this.store.redo() : this.store.undo()))
   }
 
   /** Moves the selection a little: the arrow keys. */
   nudge(dx: number, dy: number) {
-    if (this.past) return
+    if (this.fixed) return
     this.store.edit((d) => this.carried(this.chosen).forEach((c) => d.card(c.id, { x: c.x + dx, y: c.y + dy })))
   }
 
@@ -1007,7 +1065,7 @@ export class Board {
   /** Opens a card's words. A card is written in place, in a field that looks like it. */
   edit(id: string, fresh = false) {
     const c = this.card(id)
-    if (!c || this.past || !['note', 'link', 'zone', 'wall', 'task'].includes(c.type)) return
+    if (!c || this.fixed || !['note', 'link', 'zone', 'wall', 'task'].includes(c.type)) return
     this.finish()
     if (this.cam.z < 0.55)
       this.look({ ...this.fitting(rectOf(c), 1), z: Math.max(0.55, Math.min(1, this.fitting(rectOf(c), 1).z)) })
@@ -1176,6 +1234,7 @@ export class Board {
     const touch = e.pointerType === 'touch'
     const pan = (tap: boolean): Drag => ({ kind: 'pan', from: p, cam: this.cam, moved: false, tap })
     if (e.button === 1 || this.space || this.past) this.drag = pan(false)
+    else if (this.readonly && !e.button && !target.closest('a')) this.drag = pan(true)
     else if (e.button) return void this.pointers.delete(e.pointerId)
     else if (this.pen) this.drag = { kind: 'pen', points: [w], moved: false }
     else if (this.sizer.contains(target) && this.chosen[0])
@@ -1344,7 +1403,7 @@ export class Board {
   /** Twice on a card opens it: its words, the wall behind it, the picture up close. Twice on the wall writes there. */
   private twice(c: Card | undefined, w: Point) {
     if (this.past) return
-    if (!c) return this.write('note', w)
+    if (!c) return this.readonly ? undefined : this.write('note', w)
     if (c.type === 'wall') return void this.visit(c.to)
     if (c.type === 'image') return void this.fly(this.fitting(rectOf(c), 4, 20), 450)
     this.edit(c.id)
@@ -1437,7 +1496,7 @@ export class Board {
   /** Ticks a box in a note. */
   tick(card: string, source: number) {
     const c = this.live.cards(this.wall).find((o) => o.id === card)
-    if (c && !this.past)
+    if (c && !this.fixed)
       this.store.edit((d) => d.card(card, c.type === 'task' ? { done: !c.done } : { text: toggleLine(c.text, source) }))
   }
 

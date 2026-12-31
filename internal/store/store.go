@@ -83,6 +83,16 @@ var migrations = []string{
 	   used_at INTEGER NOT NULL -- 0 before the first time
 	 ) STRICT;
 	 CREATE INDEX changes_type ON changes(value) WHERE field = 'type';`,
+	`CREATE TABLE shares ( -- links to a wall for people without an account
+	   id TEXT PRIMARY KEY,
+	   secret TEXT NOT NULL, -- as it is, so that the owner can copy the link again
+	   wall TEXT NOT NULL,
+	   role TEXT NOT NULL, -- view, comment or edit
+	   created_at INTEGER NOT NULL,
+	   used_at INTEGER NOT NULL, -- 0 before the first time
+	   sent INTEGER NOT NULL -- bytes of pictures that came through it
+	 ) STRICT;
+	 ALTER TABLE changes ADD COLUMN share TEXT NOT NULL DEFAULT ''; -- the link a change came through`,
 }
 
 // File is the name of the database file in the data folder.

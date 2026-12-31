@@ -1,6 +1,7 @@
 package server
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -99,6 +100,9 @@ func init() { // the tools' functions read the list through Server.tool
 		{"connect_cards", "Draws a line from one card to another of the same wall.",
 			object([]string{"from", "to"}, shape{"from": says("A card's id."), "to": says("A card's id."), "text": says("What the line says.")}),
 			writes, does((*Server).connectCards)},
+		{"comment", "Says something about a card, for the person and their guests to read beside it. read_wall has what was said.",
+			object([]string{"card", "text"}, shape{"card": says("The card's id."), "text": says("What to say."), "by": says("Who says it: your name. Claude when left out.")}),
+			writes, does((*Server).comment)},
 	}
 }
 
@@ -115,9 +119,9 @@ func (s *Server) tool(ctx context.Context, name string, args json.RawMessage) (a
 type thing struct {
 	id, kind string
 
-	Wall, Type, Title, Text, URL, Color, Picture, To, A, B, Due, Size string
-	X, Y, W, H, Z                                                     float64
-	Gone, Done                                                        bool
+	Wall, Type, Title, Text, URL, Color, Picture, To, A, B, Due, Size, Card, By string
+	X, Y, W, H, Z, When                                                         float64
+	Gone, Done                                                                  bool
 }
 
 type wallsNow struct {
@@ -257,6 +261,13 @@ type cardView struct {
 	// Opens is the id of the wall behind a wall's card.
 	Opens string `json:"opens,omitempty"`
 	On    string `json:"wall,omitempty"`
+	// Comments are those not settled yet, the oldest first.
+	Comments []remark `json:"comments,omitempty"`
+}
+
+type remark struct {
+	By   string `json:"by"`
+	Text string `json:"text"`
 }
 
 // names of the types as the person sees them.
@@ -275,6 +286,16 @@ func (n *wallsNow) view(c *thing) cardView {
 		if w := n.by[c.To]; w != nil {
 			v.Text = w.Title
 		}
+	}
+	var said []*thing
+	for _, t := range n.all {
+		if t.kind == "comment" && t.Card == c.id && !t.Gone && !t.Done {
+			said = append(said, t)
+		}
+	}
+	slices.SortFunc(said, func(a, b *thing) int { return cmp.Compare(a.When, b.When) })
+	for _, t := range said {
+		v.Comments = append(v.Comments, remark{t.By, t.Text})
 	}
 	return v
 }
@@ -644,6 +665,24 @@ func (s *Server) connectCards(ctx context.Context, in struct{ From, To, Text str
 	id := store.NewID()
 	return map[string]string{"id": id}, s.wrote(ctx, []store.Written{{Kind: "line", ID: id,
 		Fields: shape{"wall": a.Wall, "a": a.id, "b": b.id, "text": strings.TrimSpace(in.Text), "gone": false}}})
+}
+
+func (s *Server) comment(ctx context.Context, in struct{ Card, Text, By string }) (any, error) {
+	now, err := s.now(ctx)
+	if err != nil {
+		return nil, err
+	}
+	c, err := now.card(in.Card)
+	if err != nil {
+		return nil, err
+	}
+	by, ok := nameFits(cmp.Or(in.By, "Claude"))
+	if text := strings.TrimSpace(in.Text); !ok || text == "" || len(text) > 10_000 {
+		return nil, wrong("A comment needs some text, up to 10,000 characters, and a name of up to 60.")
+	}
+	id := store.NewID()
+	return map[string]string{"id": id}, s.wrote(ctx, []store.Written{{Kind: "comment", ID: id, Fields: shape{"wall": c.Wall, "card": c.id,
+		"text": strings.TrimSpace(in.Text), "by": by, "when": s.Now().UnixMilli(), "done": false, "gone": false}}})
 }
 
 // Places. The app breaks the lines of a note itself and so knows its height; here it is estimated, a little too tall

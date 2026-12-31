@@ -41,12 +41,14 @@ type Config struct {
 // Server is the http.Handler of the app.
 type Server struct {
 	Config
-	mux    *http.ServeMux
-	routes []route
-	limit  limiter
-	news   news
-	boxes  sandboxes
-	tokens *secrets.File
+	mux     *http.ServeMux
+	routes  []route
+	limit   limiter
+	news    news
+	boxes   sandboxes
+	tokens  *secrets.File
+	index   index
+	present present
 	// soon asks for a look at OpenTodo without waiting for the next one.
 	soon chan struct{}
 }
@@ -61,6 +63,8 @@ type policy struct {
 	kind, reason string
 	// tokens says that an agent's token may call it too.
 	tokens bool
+	// role is the least a guest's link must let them do.
+	role int
 	// body is the most bytes a request may send; 0 is maxBody.
 	body int64
 }
@@ -82,6 +86,8 @@ type visitor struct {
 	session []byte
 	// token says that an agent asks, with a token instead of a cookie.
 	token bool
+	// share is the link a guest came with.
+	share *store.Share
 }
 
 type handler func(w http.ResponseWriter, r *http.Request, v *visitor) error
@@ -100,6 +106,7 @@ func New(c Config) *Server {
 	s.wallRoutes()
 	s.familyRoutes()
 	s.agentRoutes()
+	s.guestRoutes()
 	return s
 }
 
@@ -116,6 +123,12 @@ func (s *Server) handle(pattern string, p policy, h handler) {
 		v, err := s.visitor(r)
 		if err == nil && v == nil && p.kind != "public" {
 			err = errSignedOut
+			if p.kind == "guests" {
+				err = errNoShare
+			}
+		}
+		if err == nil && v != nil && v.share != nil && p.kind != "public" && roles[v.share.Role] < p.role {
+			err = errRole
 		}
 		if err == nil && v != nil && v.token && !p.tokens {
 			err = errNoTokens
@@ -257,7 +270,7 @@ func (s *Server) app(w http.ResponseWriter, r *http.Request, _ *visitor) error {
 		return errNotFound
 	}
 	name := strings.TrimPrefix(path.Clean(r.URL.Path), "/")
-	if name == "" || name == "add" || strings.HasPrefix(name, "w/") { // a wall's own address, and the page that adds to one, are the app's page
+	if name == "" || name == "add" || strings.HasPrefix(name, "w/") || strings.HasPrefix(name, "g/") { // a wall's own address, a guest's, and the page that adds to one, are the app's page
 		name = "index.html"
 	}
 	info, err := fs.Stat(s.App, name)

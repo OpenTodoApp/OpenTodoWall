@@ -1,6 +1,6 @@
 /** What a wall is made of. Every field is written and merged by itself; the server's half is `schema` in
  * internal/server/walls.go. Fields are only ever added. */
-export type Kind = 'wall' | 'card' | 'line'
+export type Kind = 'wall' | 'card' | 'line' | 'comment'
 export type Value = string | number | boolean | string[] | null
 
 export interface Wall {
@@ -52,6 +52,24 @@ export interface Line {
   gone: boolean
 }
 
+/** What someone said about a card. */
+export interface Comment {
+  id: string
+  wall: string
+  card: string
+  text: string
+  /** Who said it, as they called themselves, and when, in milliseconds. */
+  by: string
+  when: number
+  /** Whether they came with a link; only the server says so. */
+  guest: boolean
+  /** Settled: nobody waits for an answer. */
+  done: boolean
+  gone: boolean
+}
+
+type Thing = Wall | Card | Line | Comment
+
 export interface Change {
   seq?: number
   id: string
@@ -65,6 +83,17 @@ export interface Change {
 
 const newWall = (id: string): Wall => ({ id, title: '', gone: false })
 const newLine = (id: string): Line => ({ id, wall: '', a: '', b: '', text: '', gone: false })
+const newComment = (id: string): Comment => ({
+  id,
+  wall: '',
+  card: '',
+  text: '',
+  by: '',
+  when: 0,
+  guest: false,
+  done: false,
+  gone: false,
+})
 const newCard = (id: string): Card => ({
   id,
   wall: '',
@@ -96,6 +125,7 @@ export class State {
   walls = new Map<string, Wall>()
   cards = new Map<string, Card>()
   lines = new Map<string, Line>()
+  comments = new Map<string, Comment>()
   private stamps = new Map<string, string>()
 
   /** Takes a change in, unless a later one holds, and says whether it did. A value of the wrong shape, from a newer
@@ -105,9 +135,10 @@ export class State {
     const held = this.stamps.get(key)
     if (held !== undefined && held >= c.at) return false
     this.stamps.set(key, c.at)
-    const map: Map<string, Wall | Card | Line> =
-      c.kind === 'wall' ? this.walls : c.kind === 'card' ? this.cards : this.lines
-    const make = c.kind === 'wall' ? newWall : c.kind === 'card' ? newCard : newLine
+    const map = this.of(c.kind)
+    const make = { wall: newWall, card: newCard, line: newLine, comment: newComment }[c.kind]
+    // A kind of thing from a newer version of the app
+    if (!map || !make) return false
     const old = map.get(c.entity) ?? make(c.entity)
     const was = (old as unknown as Record<string, Value | undefined>)[c.field]
     if (was === undefined || c.field === 'id' || !fits(c.field, was, c.value)) {
@@ -115,8 +146,25 @@ export class State {
       return true
     }
     // A new object each time: who holds the old one can tell that it changed.
-    map.set(c.entity, { ...old, [c.field]: c.value } as Wall | Card | Line)
+    map.set(c.entity, { ...old, [c.field]: c.value } as Thing)
     return true
+  }
+
+  private of(kind: Kind): Map<string, Thing> {
+    return { wall: this.walls, card: this.cards, line: this.lines, comment: this.comments }[kind]
+  }
+
+  /** Forgets the things that are not among these, and says which they were. */
+  keepOnly(ids: Set<string>): string[] {
+    const left = new Set<string>()
+    for (const map of [this.walls, this.cards, this.lines, this.comments])
+      for (const id of map.keys())
+        if (!ids.has(id)) {
+          map.delete(id)
+          left.add(id)
+        }
+    for (const key of this.stamps.keys()) if (left.has(key.split(' ')[0]!)) this.stamps.delete(key)
+    return [...left]
   }
 
   /** Gives changes that already hold a new stamp (Sync.restamp). */
@@ -130,9 +178,7 @@ export class State {
 
   /** The value a field has now. */
   value(kind: Kind, entity: string, field: string): Value | undefined {
-    const map: Map<string, Wall | Card | Line> =
-      kind === 'wall' ? this.walls : kind === 'card' ? this.cards : this.lines
-    const thing = map.get(entity)
+    const thing = this.of(kind).get(entity)
     return thing && (thing as unknown as Record<string, Value>)[field]
   }
 }

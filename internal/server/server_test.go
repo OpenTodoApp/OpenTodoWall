@@ -22,6 +22,7 @@ import (
 )
 
 type rig struct {
+	n int64
 	*testing.T
 	app    *Server
 	now    time.Time
@@ -114,7 +115,7 @@ func TestSignInIsLimited(t *testing.T) {
 // Every route that is not public refuses whoever is not signed in; the public ones are these and no other.
 func TestPolicies(t *testing.T) {
 	r := newRig(t)
-	open := map[string]bool{"GET /healthz": true, "GET /api/v1/status": true, "/": true, "POST /api/v1/setup": true, "POST /api/v1/signin": true, "POST /api/v1/demo": true}
+	open := map[string]bool{"GET /healthz": true, "GET /api/v1/status": true, "/": true, "POST /api/v1/setup": true, "POST /api/v1/signin": true, "POST /api/v1/demo": true, "POST /api/v1/g/{share}": true}
 	for _, route := range r.app.routes {
 		if open[route.pattern] != (route.policy.kind == "public") {
 			t.Errorf("%s is %s", route.pattern, route.policy.kind)
@@ -126,7 +127,11 @@ func TestPolicies(t *testing.T) {
 		if !ok {
 			method, path = "GET", route.pattern
 		}
-		path = strings.NewReplacer("{id}", "wall1", "{hash}", strings.Repeat("a", 64)).Replace(path)
+		path = strings.NewReplacer("{id}", "wall1", "{hash}", strings.Repeat("a", 64), "{share}", "share1").Replace(path)
+		if route.policy.kind == "guests" {
+			r.want(r.call(method, path, "{}"), 401, "no_link")
+			continue
+		}
 		r.want(r.call(method, path, "{}"), 401, "signed_out")
 	}
 }

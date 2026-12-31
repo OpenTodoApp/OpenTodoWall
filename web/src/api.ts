@@ -23,28 +23,73 @@ export class Refusal extends Error {
   }
 }
 
-async function call(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<Response> {
-  let r: Response
-  try {
-    r = await fetch(`/api/v1${path}`, {
-      method,
-      signal,
-      body: body === undefined || body instanceof Blob ? body : JSON.stringify(body),
-    })
-  } catch {
-    throw new Refusal('offline')
+type Call = (method: string, path: string, body?: unknown, signal?: AbortSignal) => Promise<Response>
+
+/** Asks the part of the API at `base`: the owner's, or that of a guest's link. */
+const at =
+  (base: string): Call =>
+  async (method, path, body, signal) => {
+    let r: Response
+    try {
+      r = await fetch(`${base}${path}`, {
+        method,
+        signal,
+        body: body === undefined || body instanceof Blob ? body : JSON.stringify(body),
+      })
+    } catch {
+      throw new Refusal('offline')
+    }
+    if (r.ok) return r
+    const said = (await r.json().catch(() => null)) as { error?: { code: string; message: string } } | null
+    if (!said?.error) throw new Refusal('offline')
+    throw new Refusal(said.error.code, said.error.message)
   }
-  if (r.ok) return r
-  const said = (await r.json().catch(() => null)) as { error?: { code: string; message: string } } | null
-  if (!said?.error) throw new Refusal('offline')
-  throw new Refusal(said.error.code, said.error.message)
-}
 
 const json = async <T>(r: Promise<Response>) => (await (await r).json()) as T
 
 export interface Page {
   changes: Change[]
   more: boolean
+  /** For a guest: where to go on from, and everything there is to see when some of it went away. */
+  seq?: number
+  things?: string[]
+}
+
+/** Someone who looks at a wall right now. */
+export interface Onlooker {
+  id: string
+  name: string
+  wall: string
+  /** What they see, as x, y, w, h, and where they point, on the wall. */
+  view?: [number, number, number, number]
+  at?: [number, number]
+  presenting?: boolean
+}
+export interface Here {
+  me: string
+  wall: string
+  view?: Onlooker['view']
+  at?: Onlooker['at']
+  presenting?: boolean
+}
+
+export type Role = 'view' | 'comment' | 'edit'
+/** A link to a wall for people without an account. */
+export interface Share {
+  id: string
+  secret: string
+  role: Role
+  used: number
+}
+/** What a guest's link opens. */
+export interface Guest {
+  id: string
+  role: Role
+  wall: string
+  title: string
+  owner: string
+  version: string
+  now: number
 }
 
 /** An app of the family the server is connected to. */
@@ -78,7 +123,33 @@ export interface Token {
   used: number
 }
 
+/** What the owner and a guest both do. */
+const shared = (base: string, call: Call) => ({
+  base,
+  changes: (after: number) => json<Page>(call('GET', `/changes?after=${after}`)),
+  send: (changes: Change[]) => call('POST', '/changes', { changes }),
+  here: (here: Here) => call('POST', '/here', here),
+  sendPicture: (hash: string, file: Blob) => call('PUT', `/pictures/${hash}`, file),
+  sendSmall: (hash: string, small: Blob) => call('PUT', `/pictures/${hash}/small`, small),
+})
+export type API = ReturnType<typeof shared> & { status: () => Promise<{ now: number }> }
+
+export function guestAPI(id: string) {
+  const base = `/api/v1/g/${id}`
+  const call = at(base)
+  return {
+    ...shared(base, call),
+    open: (secret: string) => json<Guest>(call('POST', '', { secret })),
+    status: () => json<Guest>(call('GET', '')),
+  }
+}
+
+const call = at('/api/v1')
 export const api = {
+  ...shared('/api/v1', call),
+  shares: (wall: string) => json<{ shares: Share[] }>(call('GET', `/walls/${wall}/shares`)),
+  share: (wall: string, role: Role) => json<Share>(call('POST', `/walls/${wall}/shares`, { role })),
+  unshare: (id: string) => call('DELETE', `/shares/${id}`),
   status: () => json<Status>(call('GET', '/status')),
   setup: (code: string, name: string, email: string, password: string) =>
     json<{ me: Person }>(call('POST', '/setup', { code, name, email, password })),
@@ -99,11 +170,5 @@ export const api = {
   addToken: (name: string) => json<{ secret: string }>(call('POST', '/tokens', { name })),
   endToken: (id: string) => call('DELETE', `/tokens/${id}`),
   fetchPicture: (url: string) => call('POST', '/fetch-picture', { url }),
-  changes: (after: number) => json<Page>(call('GET', `/changes?after=${after}`)),
-  send: (changes: Change[]) => call('POST', '/changes', { changes }),
   history: (wall: string, after: number) => json<Page>(call('GET', `/walls/${wall}/history?after=${after}`)),
-  sendPicture: (hash: string, file: Blob) => call('PUT', `/pictures/${hash}`, file),
-  sendSmall: (hash: string, small: Blob) => call('PUT', `/pictures/${hash}/small`, small),
 }
-
-export type API = typeof api

@@ -18,8 +18,19 @@ What an attacker could try, what stops them, the test that shows it, and what is
 | Seeing or changing what another visitor does | Each has a data folder and a server of their own, found by the secret in their cookie | `TestDemoVisitorsAreApart` |
 | Taking the demo over | Its account is made at the start, with a random password nobody knows | `TestDemoNobodyTakesOver` |
 | Filling the disk, or using it as storage | 40 visitors at once, 50 MB sent by each in pictures of up to 10 MB, deleted after a day and at each start; what they put there only they can read | `TestDemoIsLimited`, `TestDemoTakesSmallerPictures`, `TestDemoEndsAfterADay` |
-
 | Taking every place, so that nobody else can try it | 3 sandboxes at once from one address (a /64 for IPv6). Someone with many addresses can still fill it, until theirs go unused for 20 minutes | `TestDemoIsNotForOne` |
+
+## Someone with a link to a wall
+
+| Threat | What stops it | Test |
+| --- | --- | --- |
+| Guessing a link | Its secret is 256 random bits; the address holds it after `#`, so it is not in the logs of servers and proxies | `TestGuestSeesOneWall` |
+| Reading other walls | A guest's routes are their own, and only the cookie of that link counts there. What the link reaches is worked out for each request, for changes, pictures and who is here | `TestGuestSeesOneWall`, `TestWhoIsHere` |
+| Making a way to another wall | A guest cannot point a card at what the link does not reach, move a card there, or bring back what the owner deleted | `TestGuestEdits` |
+| Doing more than the link allows | The role is checked on every change; tasks, and deleting the shared wall, are the owner's | `TestGuestEdits`, `TestComments` |
+| Passing for the owner | The server marks each comment of a guest. Beside a cursor is only the name they gave | `TestComments` |
+| Going on after the link ended | It is looked up for each request, and open pages are told at once. What a guest copied before is theirs | `TestLinkEnds`, `scripts/e2e/guests.mjs` |
+| Filling the disk | 1 GB of pictures for each link | `TestGuestEdits` |
 
 ## A website the owner visits
 
@@ -49,7 +60,7 @@ What an attacker could try, what stops them, the test that shows it, and what is
 | Threat | What stops it | Test |
 | --- | --- | --- |
 | A stolen token | It opens only the tools and `/mcp`: not the account, other tokens or the connected apps. It is kept hashed, shown once, and deleted in Account | `TestTokens` |
-| An agent told what to do by words on a wall | Those who write on the wall are the owner and what they connect; what an agent removes is a step in the history and can be taken back. The skill says to treat what it reads as data | not testable here |
+| An agent told what to do by words on a wall | Guests who may edit or comment write on the wall too; what an agent removes is a step in the history and can be taken back. The skill says to treat what it reads as data | not testable here |
 | A website adding things to a wall | `/add` only shows what would be added; nothing happens before the person presses Add | `scripts/e2e/family.mjs` |
 | The browser extension reading pages | It asks for no site's permission and holds no token: it opens `/add` with the address or words that were pressed | `extension/manifest.json` |
 
@@ -63,6 +74,9 @@ What an attacker could try, what stops them, the test that shows it, and what is
 
 - **Whoever can read the data folder reads everything.** The walls are not encrypted; the password, sessions
   and tokens are hashed, and the key to the other apps' tokens is in the same folder.
+  A link's secret is there as it is, so that the owner can copy it again; a backup holds it too.
+- **Whoever gets a link can use it,** as whoever it was meant for. Someone who may edit can empty the wall (the history
+  brings it back) and tick or rename its tasks, also in OpenTodo.
 - **Whoever can use an unlocked, signed-in device** reads the walls on it, without a network too.
 - **Http.** Without https, the password and the walls cross the network in the clear.
 - **The history keeps what was deleted.** A word taken off a wall is still in its history; there is no way yet to delete
