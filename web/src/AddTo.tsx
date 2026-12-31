@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { countOf } from './bring/plan'
 import type { Store } from './data/store'
 import { t } from './i18n'
 import type { Incoming } from './incoming'
@@ -16,6 +17,7 @@ export function AddTo({
   incoming: Incoming
   /** The wall chosen the last time. */
   first: string
+  /** With '' for a new one. */
   onAdd: (wall: string) => void
   onClose: () => void
 }) {
@@ -36,7 +38,8 @@ export function AddTo({
     for (const w of store.tops()) put(w.id, '', 0)
     return all
   }, [store])
-  const [wall, setWall] = useState(walls.some((w) => w.id === first) ? first : (walls[0]?.id ?? ''))
+  const { plan } = incoming
+  const [wall, setWall] = useState(plan ? '' : walls.some((w) => w.id === first) ? first : (walls[0]?.id ?? ''))
   const files = useMemo(() => incoming.files.map((f) => URL.createObjectURL(f)), [incoming])
   useEffect(() => () => files.forEach((f) => URL.revokeObjectURL(f)), [files])
 
@@ -50,6 +53,12 @@ export function AddTo({
         {files.map((f) => (
           <img key={f} src={f} alt="" />
         ))}
+        {plan && (
+          <p dir="auto">
+            {plan.walls.get(plan.first)?.title}
+            <small>{t.counted(countOf(plan))}</small>
+          </p>
+        )}
         {incoming.picture && <p dir="auto">{incoming.picture}</p>}
         {incoming.cards.map((c, i) => (
           <p key={i} dir="auto">
@@ -65,13 +74,14 @@ export function AddTo({
         }}
       >
         <select value={wall} aria-label={t.wall} onChange={(e) => setWall(e.target.value)}>
+          {plan && <option value="">{t.newWall}</option>}
           {walls.map((w) => (
             <option key={w.id} value={w.id}>
               {w.name}
             </option>
           ))}
         </select>
-        <Button type="submit" main disabled={!wall}>
+        <Button type="submit" main disabled={!wall && !plan}>
           {t.add}
         </Button>
       </form>

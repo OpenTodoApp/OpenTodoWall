@@ -1341,6 +1341,7 @@ dialog.panel small {
   background: var(--color-default);
 }
 .toast button {
+  flex: none;
   font-weight: 650;
   text-decoration: underline;
 }
