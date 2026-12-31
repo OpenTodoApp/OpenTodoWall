@@ -1,0 +1,54 @@
+name: Bug report
+description: Something does not work as it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! Please never paste passwords, tokens, setup codes or a link that opens a wall here.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open …
+        2. Tap …
+        3. See …
+  - type: input
+    id: version
+    attributes:
+      label: OpenTodo Wall version
+      description: Shown in About, and at the foot of Account.
+      placeholder: 0.1.0
+    validations:
+      required: true
+  - type: input
+    id: opentodo
+    attributes:
+      label: OpenTodo or Read version, if the problem is with one of them
+      placeholder: 1.27.0
+  - type: dropdown
+    id: install
+    attributes:
+      label: How do you run it?
+      options: [Docker, Docker Compose, Coolify, The demo, Other]
+    validations:
+      required: true
+  - type: input
+    id: client
+    attributes:
+      label: Device, and browser or app
+      placeholder: iPhone 15, Safari
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Server log lines (`docker logs`), with anything private removed.
+      render: text

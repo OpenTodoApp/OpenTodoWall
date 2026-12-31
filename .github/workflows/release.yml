@@ -1,0 +1,167 @@
+name: Release
+# A tag such as v0.1.0 on main becomes an image, Linux binaries and a GitHub release, once all of CI has passed on it.
+# Before tagging: the version in web/package.json (and its lock file) and in extension/manifest.json, and its section in
+# CHANGELOG.md.
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+concurrency:
+  group: release
+  cancel-in-progress: false
+env:
+  IMAGE: ghcr.io/opentodoapp/opentodowall
+jobs:
+  version:
+    name: Version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: version
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::$GITHUB_REF_NAME is not like v0.1.0"; exit 1; }
+          [ "$version" = "$(jq -r .version web/package.json)" ] || { echo "::error::web/package.json has another version"; exit 1; }
+          [ "$version" = "$(jq -r .version extension/manifest.json)" ] || { echo "::error::extension/manifest.json has another version"; exit 1; }
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::the tag is not on main"; exit 1; }
+          ./scripts/release-notes.sh "$version" >/dev/null
+          echo "version=$version" >>"$GITHUB_OUTPUT"
+  checks:
+    name: Checks
+    needs: version
+    uses: ./.github/workflows/ci.yml
+  # The server as one file, for those who run it without Docker, and the command line. SHA256SUMS checks a download.
+  binaries:
+    name: Binaries
+    needs: [version, checks]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: The web app, embedded in the server
+        working-directory: web
+        run: npm ci --no-fund --no-audit && npm run build
+      # Built as in the Dockerfile.
+      - name: The server for Linux, the command line for Linux and macOS
+        env:
+          CGO_ENABLED: '0'
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          mkdir dist
+          for arch in amd64 arm64; do
+            GOOS=linux GOARCH=$arch go build -trimpath -ldflags="-s -w -X main.version=$VERSION" -o "dist/opentodowall-linux-$arch" ./cmd/opentodowall
+            for os in linux darwin; do
+              GOOS=$os GOARCH=$arch go build -trimpath -ldflags="-s -w -X main.version=$VERSION" -o "dist/otw-$os-$arch" ./cmd/otw
+            done
+          done
+          ./scripts/check-binary.sh dist/opentodowall-linux-amd64
+          [ "$(dist/opentodowall-linux-amd64 version)" = "$VERSION" ]
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: binaries
+          path: dist/*
+          retention-days: 7
+  release:
+    name: Image and release
+    needs: [version, checks, binaries]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      packages: write
+      id-token: write
+      attestations: write
+      # The attestation also records the image as an artifact of the repository.
+      artifact-metadata: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The files of the release first, so that a failure here leaves the image tags where they were.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: binaries
+          path: release
+      # The repository's compose.yaml builds the image; the release's downloads it.
+      - name: Compose file and checksums
+        run: |
+          ./scripts/release-compose.sh >release/compose.yaml
+          (cd release && sha256sum -- * >SHA256SUMS && cat SHA256SUMS)
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-checksums: release/SHA256SUMS
+      # Emulation is only to start the arm64 image below; both are cross-compiled.
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+        with:
+          platforms: arm64
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - id: image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ env.IMAGE }}:${{ env.VERSION }}
+          build-args: VERSION=${{ env.VERSION }}
+          labels: |
+            org.opencontainers.image.title=OpenTodo Wall
+            org.opencontainers.image.description=Pictures, notes, links and tasks side by side, on a wall of your own
+            org.opencontainers.image.version=${{ env.VERSION }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.documentation=https://github.com/${{ github.repository }}/blob/main/docs/install.md
+            org.opencontainers.image.licenses=AGPL-3.0-only
+          sbom: true
+          provenance: mode=max
+      - name: It starts on both
+        env:
+          DIGEST: ${{ steps.image.outputs.digest }}
+        run: |
+          for arch in amd64 arm64; do
+            docker pull -q --platform "linux/$arch" "$IMAGE@$DIGEST"
+            ./scripts/check-image.sh "$IMAGE@$DIGEST" "linux/$arch"
+            docker image rm "$IMAGE@$DIGEST"
+          done
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.image.outputs.digest }}
+          push-to-registry: true
+      - name: The names people follow
+        env:
+          DIGEST: ${{ steps.image.outputs.digest }}
+        run: docker buildx imagetools create -t "$IMAGE:${VERSION%.*}" -t "$IMAGE:stable" -t "$IMAGE:latest" "$IMAGE@$DIGEST"
+      - name: Anyone can download it
+        run: |
+          docker logout ghcr.io
+          docker manifest inspect "$IMAGE:$VERSION" >/dev/null || {
+            echo "::error::The image is private. Package settings on GitHub → Change visibility → Public"; exit 1; }
+      - name: GitHub release, with the Compose file, the binaries and SHA256SUMS
+        run: |
+          ./scripts/release-notes.sh "$VERSION" >notes.md
+          gh release create "v$VERSION" release/* --verify-tag --title "OpenTodo Wall $VERSION" --notes-file notes.md

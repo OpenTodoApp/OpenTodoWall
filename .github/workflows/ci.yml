@@ -4,6 +4,7 @@ on:
     types: [opened, edited, synchronize, reopened]
   push:
     branches: [main]
+  workflow_call: # release.yml
 permissions:
   contents: read
 concurrency:
@@ -66,6 +67,8 @@ jobs:
           persist-credentials: false
       - run: docker build -t opentodowall .
       - run: ./scripts/check-image.sh opentodowall
+      - name: The Compose file of a release is a valid one
+        run: ./scripts/release-compose.sh | docker compose -f - config -q
   app:
     name: App (two devices in a browser)
     runs-on: ubuntu-latest

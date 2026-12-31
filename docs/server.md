@@ -1,0 +1,90 @@
+# Running the server
+
+One container, one folder of data, no other service. It contacts nobody except the OpenTodo and Read you connect, and the
+address of a picture you add from the web.
+
+## Settings
+
+None is required. Write them in a file called `.env` beside `compose.yaml`, then `docker compose up -d`. Those marked * are not in
+the Compose file: add them under `environment` there.
+
+| Variable | Default | |
+| --- | --- | --- |
+| `OTW_PUBLIC_URL` | any address it is reached at | The address people open, such as `https://wall.example.com`. Once set, changes from any other are refused |
+| `OTW_ALLOW_PRIVATE` | `false` | `true` when your OpenTodo or Read is at a private address, such as `http://192.168.1.10` |
+| `WALL_PORT` | `8083` | The port on your computer |
+| `TZ` | `UTC` | The time zone of the container |
+| `OTW_SETUP_CODE` * | a new one in the log | Your own code for making the account, 12 characters or more |
+| `OTW_BACKUPS` * | `7` | How many daily copies of the database to keep, 0 to 365 |
+| `OTW_DEMO` * | `false` | `true` for a public demo: nobody owns it, and each visitor gets walls of their own for a day |
+| `OTW_DATA_DIR` * | `/data` | Where the data is |
+| `OTW_ADDR` * | `:8080` | Where it listens, inside the container |
+
+With a wrong setting the server does not start, and the log names it.
+
+## https
+
+Without `https` the password and the walls cross the network in the clear, and the browser does not let Wall open offline or be
+installed. With [Caddy](https://caddyserver.com):
+
+```
+wall.example.com { reverse_proxy 192.168.1.10:8083 }
+```
+
+Then set `OTW_PUBLIC_URL=https://wall.example.com`. With another proxy:
+
+- Pass on the `Host`, `X-Forwarded-For` and `X-Forwarded-Proto` headers.
+- Allow bodies of 40 MB, for pictures. In nginx: `client_max_body_size 40m;`
+- Do not hold back `/api/v1/news` and `/api/v1/g/…/news`. They stay open, and bring changes from other devices.
+
+## Backups
+
+Every day, while it runs, the server copies its database into `/data/backups` and keeps the newest seven. The pictures are in
+`/data/pictures`, as files that never change. Copy both elsewhere, for example every night:
+
+```sh
+docker compose exec wall /opentodowall backup   # a copy as of now
+docker compose cp wall:/data/backups ./wall-backup/
+docker compose cp wall:/data/pictures ./wall-backup/
+```
+
+Whoever has a backup can read every wall in it, and use the links in it that you have not ended. Keep it somewhere safe.
+
+### Go back to a copy
+
+Stop the server, put the copy in place of `wall.db`, and delete `wall.db-wal` and `wall.db-shm`, which belong to the old one:
+
+```sh
+docker compose stop wall
+docker run --rm -v opentodowall_wall:/data alpine sh -c \
+  'cd /data && rm -f wall.db-wal wall.db-shm && cp backups/wall-2026-12-31.db wall.db && chown 65532:65532 wall.db'
+docker compose start wall
+```
+
+`opentodowall_wall` is the volume when the folder is called `OpenTodoWall`; `docker volume ls` shows yours. Devices that were
+signed in may have to sign in again.
+
+On a new server put `pictures` back too, owned by user 65532. The tokens of OpenTodo and Read are not in the copies: connect them
+again.
+
+## Update
+
+```sh
+git pull && docker compose up -d --build
+```
+
+[What changed](../CHANGELOG.md) is written for each version. The database is brought up to date at the start. An older version
+does not open a newer database, so make a [backup](#backups) first if you may want to go back.
+
+## A forgotten password
+
+```sh
+docker compose exec wall /opentodowall reset-password
+```
+
+It prints your email address and a new password, and signs out every device.
+
+## Stop using it
+
+[Save your walls](using.md#take-it-away), disconnect OpenTodo and Read in Account, then `docker compose down`. With `-v` it also
+deletes all the data, for good.
