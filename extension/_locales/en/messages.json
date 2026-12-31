@@ -1,0 +1,8 @@
+{
+  "description": { "message": "Add a picture, a link or some words to your own Wall." },
+  "add": { "message": "Add to Wall" },
+  "address": { "message": "Address of your Wall" },
+  "save": { "message": "Save" },
+  "saved": { "message": "Saved. Right-click a picture, a link or some words to add them." },
+  "noAddress": { "message": "This is not an address." }
+}

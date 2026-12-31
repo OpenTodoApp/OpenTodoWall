@@ -23,6 +23,9 @@ const card = (id: string, more: Partial<Card> = {}): Card => ({
   to: '',
   path: '',
   size: '',
+  task: '',
+  done: false,
+  due: '',
   ...more,
 })
 

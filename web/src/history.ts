@@ -68,6 +68,7 @@ export function describe({ changes }: Moment, words: Words): string {
   if (removed) return s.removed(removed)
   if (of('line', (c) => c.field === 'gone' && c.value === true)) return s.unlinked
   if (of('line', () => true)) return s.linked
+  if (of('card', (c) => c.field === 'done')) return s.ticked
   if (of('card', (c) => c.field === 'text')) return s.written
   const moved = of('card', (c) => c.field === 'x' || c.field === 'y')
   if (moved) return s.moved(moved)
@@ -80,8 +81,9 @@ export function goBack(store: Store, wall: string, then: State) {
   const cards = new Map((was.cards.get(wall) ?? []).map((c) => [c.id, c]))
   const lines = new Map((was.lines.get(wall) ?? []).map((l) => [l.id, l]))
   store.edit((d) => {
-    for (const { id, ...c } of cards.values()) {
-      d.card(id, c)
+    for (const { id, text, task, done, due, ...c } of cards.values()) {
+      // A task is what OpenTodo says it is now: only its place on the wall goes back.
+      d.card(id, c.type === 'task' ? c : { ...c, text, task, done, due })
       if (c.type === 'wall') d.wall(c.to, { gone: false })
     }
     for (const { id, ...l } of lines.values()) d.line(id, l)

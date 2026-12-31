@@ -20,6 +20,12 @@ screen instead.
 - **The board is its own engine** (`web/src/board/Board.ts`), outside React. Sections and lines are painted on a canvas;
   cards are elements while few are in sight and painted when many are. `text.ts` breaks lines itself, so that both, a
   nested wall and an exported picture show the same words in the same places. React draws what is around the board.
+- **The other apps** (`internal/family`): the server holds their tokens, encrypted, and asks them. A task card is compared
+  three ways, card, task and what both said last (`tasks` table); OpenTodo wins when both changed (`internal/server/family.go`).
+- **Agents and the command line** (`cmd/otw`) use the same tools (`internal/server/tools.go`), at `/mcp` and
+  `/api/v1/tools/{name}`. Only routes with `.withToken()` take a token.
+- **Sending in** ends at `/add` (`web/src/AddTo.tsx`), from the phone's share menu (`sw.js`) and `extension/`; nothing is
+  added before the person presses Add.
 - **Pictures** are files named by the hash of their content; the device makes the small version.
 
 ## Non-negotiables
@@ -32,7 +38,9 @@ screen instead.
    old ones. Add them on both sides (`schema` in `walls.go`, `model.ts`).
 4. **Every route has a policy.** `s.handle(pattern, policy, handler)`: `signedIn`, or `public("reason")` only when a spec
    says so.
-5. **No request to anyone but the server.** No telemetry, no third-party fonts or previews, no required variable.
+5. **No request to anyone the owner did not choose.** The app talks only to its server; the server only to the OpenTodo and
+   Read connected in Account, and for a picture the person adds by its address, always through `internal/outbound`. No
+   telemetry, no third-party fonts or previews, no required variable.
 6. **One server, one owner.** No accounts for others, no roles.
 7. **It stays fast.** 1,000 cards move and zoom without a hitch on a phone: `make speed`.
 8. **Keep it small.** A dependency needs an AGPL-compatible licence and no network calls of its own; the pull request

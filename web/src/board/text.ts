@@ -1,6 +1,6 @@
 /** The words of a card, broken into lines here rather than by the browser: so a card is as tall on every device, its height
  * is known without drawing it, and the page, the canvas and an exported picture show the same lines. */
-export type Style = 'text' | 'heading' | 'item' | 'todo' | 'done'
+export type Style = 'text' | 'heading' | 'item' | 'todo' | 'done' | 'small'
 
 export interface TextLine {
   text: string
@@ -41,6 +41,7 @@ export const LOOKS: Record<Style, Look> = {
   item: look(15, 400, 22, 18),
   todo: look(15, 400, 24, 28, 2),
   done: look(15, 400, 24, 28, 2),
+  small: look(13, 400, 20, 28),
 }
 export const BIG: Record<Style, Look> = {
   ...LOOKS,
@@ -49,9 +50,13 @@ export const BIG: Record<Style, Look> = {
 }
 export const looksOf = (size: string) => (size === 'big' ? BIG : LOOKS)
 
+/** Before a line the app adds to what was written, such as the day of a task. Nobody types it. */
+export const SMALL = '\u001f'
+
 export const MARK = /^(# |- |\* |\[ \] |\[x\] )/i
 
 export function styleOf(source: string): [Style, string] {
+  if (source.startsWith(SMALL)) return ['small', source.slice(1)]
   const mark = MARK.exec(source)?.[0]
   if (!mark) return ['text', source]
   const rest = source.slice(mark.length)
@@ -156,6 +161,18 @@ export function toggleLine(text: string, source: number): string {
       i !== source ? l : l.startsWith('[ ] ') ? '[x] ' + l.slice(4) : /^\[x\] /i.test(l) ? '[ ] ' + l.slice(4) : l,
     )
     .join('\n')
+}
+
+/** The boxes of a note as tasks, and what the note says without them. */
+export function tasksIn(text: string): { tasks: { text: string; done: boolean }[]; rest: string } {
+  const tasks: { text: string; done: boolean }[] = []
+  const rest = text.split('\n').filter((line) => {
+    const [style, words] = styleOf(line)
+    if (style !== 'todo' && style !== 'done') return true
+    if (words.trim()) tasks.push({ text: words.trim(), done: style === 'done' })
+    return false
+  })
+  return { tasks, rest: rest.join('\n').trim() }
 }
 
 /** What Enter writes in a list: the next bullet or box, or the end of the list when the line has nothing in it. */

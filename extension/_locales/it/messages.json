@@ -1,0 +1,8 @@
+{
+  "description": { "message": "Aggiungi un’immagine, un link o delle parole al tuo Wall." },
+  "add": { "message": "Aggiungi a Wall" },
+  "address": { "message": "Indirizzo del tuo Wall" },
+  "save": { "message": "Salva" },
+  "saved": { "message": "Salvato. Clic destro su un’immagine, un link o delle parole per aggiungerli." },
+  "noAddress": { "message": "Non è un indirizzo." }
+}

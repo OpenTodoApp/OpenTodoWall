@@ -9,7 +9,7 @@ export interface Wall {
   gone: boolean
 }
 
-export type CardType = 'note' | 'image' | 'palette' | 'link' | 'zone' | 'ink' | 'wall'
+export type CardType = 'note' | 'image' | 'palette' | 'link' | 'zone' | 'ink' | 'wall' | 'task'
 
 export interface Card {
   id: string
@@ -36,6 +36,11 @@ export interface Card {
   path: string
   /** "big" for a headline; the box of a drawing, as "w h". */
   size: string
+  /** A task in OpenTodo, by its id there: '' until the server has made it. Its words are the title. */
+  task: string
+  done: boolean
+  /** Its day, as 2027-01-31, or ''. OpenTodo decides it. */
+  due: string
 }
 
 export interface Line {
@@ -78,9 +83,12 @@ const newCard = (id: string): Card => ({
   to: '',
   path: '',
   size: '',
+  task: '',
+  done: false,
+  due: '',
 })
 
-const TYPES: readonly string[] = ['note', 'image', 'palette', 'link', 'zone', 'ink', 'wall']
+const TYPES: readonly string[] = ['note', 'image', 'palette', 'link', 'zone', 'ink', 'wall', 'task']
 const isColor = (v: string) => /^#[0-9a-f]{6}$/.test(v)
 
 /** The things of the walls, as some changes left them. */

@@ -8,6 +8,8 @@ services:
     environment:
       # The address people open, once it has a domain: https://wall.example.com
       OTW_PUBLIC_URL: ${OTW_PUBLIC_URL:-}
+      # true when your OpenTodo or Read is on a private address
+      OTW_ALLOW_PRIVATE: ${OTW_ALLOW_PRIVATE:-false}
       TZ: ${TZ:-UTC}
     volumes: ['wall:/data']
     read_only: true

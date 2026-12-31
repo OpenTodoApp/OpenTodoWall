@@ -1,15 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Account } from './Account'
+import { AddTo } from './AddTo'
+import { api, type Links } from './api'
 import type { Session } from './App'
 import { Board } from './board/Board'
 import { rectOf } from './board/geometry'
+import { tasksIn } from './board/text'
 import { coloursOf } from './board/paint'
 import type { Card } from './data/model'
 import { ACCEPT } from './data/pictures'
 import { asCanvas, asPicture, fileName, save } from './export'
 import { colourNamed, DOTS, find, type Found } from './find'
 import { t } from './i18n'
+import { fetched, takeIncoming, type Incoming } from './incoming'
 import { Page } from './Page'
+import { Shelf, SHELF } from './Shelf'
 import { Side } from './Side'
 import { Time } from './Time'
 import { Button, Icon } from './ui/ui'
@@ -52,6 +57,9 @@ export function Shell({
   const [open, setOpen] = useState<'find' | 'time' | 'export' | 'account' | null>(null)
   const [state, setState] = useState(sync.state)
   const [dropping, setDropping] = useState(false)
+  const [incoming, setIncoming] = useState<{ what: Incoming; first: string } | null>(null)
+  const [links, setLinks] = useState<Links>({})
+  const [shelf, setShelf] = useState(false)
   const [toast, setToast] = useState<{ text: string; undo?: boolean } | null>(null)
 
   useEffect(() => {
@@ -59,6 +67,14 @@ export function Shell({
     const timer = setTimeout(() => setToast(null), 4000)
     return () => clearTimeout(timer)
   }, [toast])
+
+  // What another app sent here; read before a wall takes over the address
+  useEffect(() => {
+    const address = new URL(location.href)
+    void Promise.all([takeIncoming(address), db.about<string>('addTo')]).then(
+      ([what, first]) => what && setIncoming({ what, first: first ?? '' }),
+    )
+  }, [db])
 
   // The board, for as long as the shell is there
   useEffect(() => {
@@ -94,6 +110,22 @@ export function Shell({
     }, 3000)
     return () => clearTimeout(timer)
   }, [state, store, pictures])
+
+  // The apps the server is connected to, as last known when there is no network
+  const connected = useCallback(
+    (now: Links) => {
+      setLinks(now)
+      void db.setAbout('links', now)
+    },
+    [db],
+  )
+  useEffect(() => {
+    void db.about<Links>('links').then((known) => known && setLinks((now) => (Object.keys(now).length ? now : known)))
+    const ask = () => document.visibilityState === 'visible' && void api.links().then(connected, () => {})
+    ask()
+    document.addEventListener('visibilitychange', ask)
+    return () => document.removeEventListener('visibilitychange', ask)
+  }, [db, connected])
 
   // There is always a wall to look at. A new account gets its first one, once the server has said that there is none.
   const tops = store.tops()
@@ -162,7 +194,7 @@ export function Shell({
 
   // Adding
   const addFiles = useCallback(
-    async (list: File[], at?: { x: number; y: number }) => {
+    async (list: File[], at?: { x: number; y: number }, from = '') => {
       const images = list.filter((f) => f.type.startsWith('image/'))
       if (!images.length || !board) return
       setToast({ text: t.adding(images.length) })
@@ -182,6 +214,7 @@ export function Shell({
             colors,
             w: wide,
             h: Math.round((h * wide) / w),
+            url: from,
             text: f.name.replace(/\.\w+$/, '').replace(/^image$/, ''),
           })
         } catch {
@@ -222,7 +255,9 @@ export function Shell({
       setDropping(false)
       const at = board.spot(e)
       const list = files(e.dataTransfer)
-      if (list.length) void addFiles(list, at)
+      const fromShelf = e.dataTransfer?.getData(SHELF)
+      if (fromShelf) board.add([JSON.parse(fromShelf) as Partial<Card>], at)
+      else if (list.length) void addFiles(list, at)
       else addText(e.dataTransfer?.getData('text/uri-list') || e.dataTransfer?.getData('text/plain') || '', at)
     }
     const paste = (e: ClipboardEvent) => {
@@ -252,9 +287,28 @@ export function Shell({
     setQuery('')
     setColor(c.colors[0])
   }
-  const write = (kind: 'note' | 'todo' | 'big') => {
+  const write = (kind: 'note' | 'todo' | 'big' | 'task') => {
     if (page) asBoard()
     board?.write(kind)
+  }
+  /** On the page, what is added goes to its end. */
+  const end = (of = wall) => {
+    const rects = store.cardsOf(of).map(rectOf)
+    return page && rects.length
+      ? { x: rects[0]!.x + 200, y: Math.max(...rects.map((r) => r.y + r.h)) + 260 }
+      : undefined
+  }
+  const takeIn = async ({ cards, picture, page: from, files }: Incoming, to: string) => {
+    setIncoming(null)
+    void db.setAbout('addTo', to)
+    board?.open(to)
+    if (cards.length) board?.add(cards, end(to))
+    try {
+      if (picture) files = [...files, await fetched(picture)]
+    } catch {
+      return setToast({ text: t.notFetched })
+    }
+    await addFiles(files, end(to), from)
   }
   const takeOut = async (what: 'picture' | 'canvas') => {
     setOpen(null)
@@ -320,6 +374,7 @@ export function Shell({
       const plain: Record<string, () => void> = {
         n: () => write('note'),
         l: () => write('todo'),
+        ...(links.opentodo && { k: () => write('task') }),
         h: () => write('big'),
         d: () => board.setPen(!board.pen),
         t: () => tidy('reading'),
@@ -343,6 +398,7 @@ export function Shell({
     }
   })
 
+  const hasLinks = !!(links.opentodo || links.read)
   const chosen = board?.chosen ?? []
   const one = chosen.length === 1 ? chosen[0] : undefined
   const trail = here ? store.trail(wall) : []
@@ -426,6 +482,7 @@ export function Shell({
                 onClick={() => (page ? asBoard() : setPage(true))}
               />
             )}
+            {hasLinks && <Button icon="shelf" label={t.shelf} aria-pressed={shelf} onClick={() => setShelf(!shelf)} />}
             <Button
               icon="clock"
               label={t.history}
@@ -469,6 +526,11 @@ export function Shell({
                   onClick={() => board.paper(name)}
                 />
               ))}
+            {one?.type === 'note' && links.opentodo && tasksIn(one.text).tasks.length > 0 && (
+              <Button icon="task" onClick={() => board.makeTasks()}>
+                {t.makeTasks}
+              </Button>
+            )}
             {one?.type === 'image' && one.colors.length > 0 && (
               <>
                 <Button icon="drop" onClick={() => board.palette()}>
@@ -478,6 +540,13 @@ export function Shell({
                   {t.similar}
                 </Button>
               </>
+            )}
+            {one?.type === 'image' && /^https?:/.test(one.url) && (
+              <Button
+                icon="open"
+                label={t.openPage}
+                onClick={() => window.open(one.url, '_blank', 'noopener,noreferrer')}
+              />
             )}
             {one?.type === 'wall' && (
               <Button icon="open" onClick={() => void board.visit(one.to)}>
@@ -534,6 +603,11 @@ export function Shell({
             <Button icon="list" onClick={() => write('todo')}>
               {t.todo}
             </Button>
+            {links.opentodo && !page && (
+              <Button icon="task" onClick={() => write('task')}>
+                {t.task}
+              </Button>
+            )}
             {!page && (
               <>
                 <Button icon="wall" onClick={() => board?.addWall(t.newWall)}>
@@ -604,7 +678,9 @@ export function Shell({
                                 ? 'zone'
                                 : card.type === 'palette'
                                   ? 'drop'
-                                  : 'note'
+                                  : card.type === 'task'
+                                    ? 'task'
+                                    : 'note'
                           }
                         />
                       )}
@@ -631,11 +707,22 @@ export function Shell({
             onBack={() => setToast({ text: t.wentBack, undo: true })}
           />
         )}
+        {incoming && here && (
+          <AddTo
+            store={store}
+            incoming={incoming.what}
+            first={incoming.first}
+            onAdd={(to) => void takeIn(incoming.what, to)}
+            onClose={() => setIncoming(null)}
+          />
+        )}
         {open === 'account' && (
           <Account
             me={session.me}
             version={session.version}
             demo={session.demo}
+            links={links}
+            onLinks={connected}
             unsent={async () => (await db.outbox(1)).length > 0 || (await db.pictures()).length > 0}
             onOut={onOut}
             onClose={() => setOpen(null)}
@@ -661,15 +748,21 @@ export function Shell({
           onChange={(e) => {
             const list = [...(e.target.files ?? [])]
             e.target.value = ''
-            const rects = store.cardsOf(wall).map(rectOf)
-            const at =
-              page && rects.length
-                ? { x: rects[0]!.x + 200, y: Math.max(...rects.map((r) => r.y + r.h)) + 260 }
-                : undefined
-            void addFiles(list, at)
+            void addFiles(list, end())
           }}
         />
       </main>
+      {shelf && hasLinks && !time && (
+        <Shelf
+          links={links}
+          phone={phone}
+          onAdd={(card) => {
+            board?.add([card], end())
+            if (phone) setShelf(false)
+          }}
+          onClose={() => setShelf(false)}
+        />
+      )}
     </div>
   )
 }

@@ -20,6 +20,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/OpenTodoApp/OpenTodoWall/internal/outbound"
 	"github.com/OpenTodoApp/OpenTodoWall/internal/server"
 	"github.com/OpenTodoApp/OpenTodoWall/internal/store"
 	"github.com/OpenTodoApp/OpenTodoWall/web"
@@ -62,6 +63,8 @@ type settings struct {
 	dataDir, addr, setupCode string
 	backups                  int
 	demo                     bool
+	// allowPrivate lets the server reach apps on the owner's own network.
+	allowPrivate bool
 }
 
 // readSettings reads the OTW_ variables and names every one that is wrong. None is required.
@@ -95,6 +98,9 @@ func readSettings(getenv func(string) string) (settings, error) {
 	if s.demo, err = strconv.ParseBool(or("OTW_DEMO", "false")); err != nil {
 		errs = append(errs, errors.New("OTW_DEMO must be true or false"))
 	}
+	if s.allowPrivate, err = strconv.ParseBool(or("OTW_ALLOW_PRIVATE", "false")); err != nil {
+		errs = append(errs, errors.New("OTW_ALLOW_PRIVATE must be true or false"))
+	}
 	return s, errors.Join(errs...)
 }
 
@@ -114,7 +120,7 @@ func serve(ctx context.Context, getenv func(string) string) error {
 		setup = setupCode()
 	}
 	app := server.New(server.Config{PublicURL: set.publicURL, Version: version, SetupCode: setup, Store: st, Backups: set.backups,
-		App: web.App(), Demo: set.demo, Log: log, Now: time.Now})
+		App: web.App(), Demo: set.demo, Out: outbound.New("OpenTodoWall/"+version, set.allowPrivate), Log: log, Now: time.Now})
 	if set.demo {
 		if err := app.PrepareDemo(ctx); err != nil {
 			return err
@@ -152,6 +158,7 @@ func serve(ctx context.Context, getenv func(string) string) error {
 		workers.Wait()
 	}()
 	workers.Go(func() { app.Run(work) })
+	workers.Go(func() { app.RunTasks(work) })
 	failed := make(chan error, 1)
 	go func() { failed <- srv.Serve(listener) }()
 	select {

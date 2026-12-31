@@ -1,5 +1,6 @@
 import type { Card, Line } from '../data/model'
-import { heightOf, linesOf } from './text'
+import { t } from '../i18n'
+import { heightOf, linesOf, SMALL } from './text'
 
 export interface Rect {
   x: number
@@ -26,17 +27,22 @@ export const LINK_TOP = 36
 const heights = new WeakMap<Card, number>()
 /** How tall a card is: as it was made, or as its text needs. */
 export function heightOfCard(c: Card): number {
-  if (c.type !== 'note' && c.type !== 'link') return c.h || 120
+  if (c.type !== 'note' && c.type !== 'link' && c.type !== 'task') return c.h || 120
   let h = heights.get(c)
   if (h === undefined) {
-    const text = heightOf(linesOf(c.type === 'link' ? linkText(c) : c.text, c.w - 2 * PAD.x, c.size))
+    const text = heightOf(linesOf(wordsOf(c), c.w - 2 * PAD.x, c.size))
     h = text + 2 * PAD.y + (c.type === 'link' ? LINK_TOP - PAD.y : 0)
     heights.set(c, h)
   }
   return h
 }
 
-export const linkText = (c: Card) => `# ${c.text || c.url}`
+/** What a card says, as the lines of a note are written: a link has its name for a headline, a task is one box to tick. */
+export function wordsOf(c: Card): string {
+  if (c.type === 'link') return `# ${c.text || c.url}`
+  if (c.type === 'task') return `[${c.done ? 'x' : ' '}] ${c.text}${c.due ? `\n${SMALL}${t.day(c.due)}` : ''}`
+  return c.text
+}
 
 const rects = new WeakMap<Card, Rect>()
 export function rectOf(c: Card): Rect {

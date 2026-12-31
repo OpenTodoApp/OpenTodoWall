@@ -27,6 +27,8 @@ export const ICONS = {
   export: 'M12 15V4M8 8l4-4 4 4M5 14v6h14v-6',
   open: 'M8 16 16 8M9 8h7v7',
   person: 'M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0zM4 21c1-4 4-6 8-6s7 2 8 6',
+  shelf: 'M4 4h16v16H4zM14 4v16M17 8h.01M17 12h.01M17 16h.01',
+  task: 'M20.5 12a8.5 8.5 0 1 1-17 0 8.5 8.5 0 0 1 17 0zM8.5 12l2.5 2.5 4.5-5',
   heading: 'M6 5v14M18 5v14M6 12h12',
 } as const
 export type IconName = keyof typeof ICONS

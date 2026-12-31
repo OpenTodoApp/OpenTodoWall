@@ -51,6 +51,15 @@ func TestDemoVisitorsAreApart(t *testing.T) {
 	}
 	r.want(r.call("GET", "/api/v1/changes", ""), 200, "Festival Marea")
 	r.want(r.call("GET", "/api/v1/walls/demo-marea/history", ""), 200, "Three evenings")
+	added := map[string]bool{}
+	for _, c := range r.list("/api/v1/changes") {
+		added[c.Entity] = added[c.Entity] || c.Field == "gone"
+	}
+	for id, ok := range added {
+		if !ok {
+			t.Errorf("the history cannot say that %s was added", id)
+		}
+	}
 	r.cookie = a
 	r.want(r.call("POST", "/api/v1/changes", `{"changes":[{"id":"mine","kind":"wall","entity":"mine","field":"title","value":"Only mine","at":"1800000000000-0000-devA","step":"mine"}]}`), 204, "")
 	r.want(r.call("GET", "/api/v1/changes", ""), 200, "Only mine")
@@ -185,4 +194,12 @@ func TestWhoAsks(t *testing.T) {
 func TestNoDemoWithoutAsking(t *testing.T) {
 	r := newRig(t)
 	r.want(r.call("POST", "/api/v1/demo", ""), http.StatusNotFound, "not_found")
+}
+
+func TestDemoRefusesConnections(t *testing.T) {
+	r := newDemo(t)
+	r.try()
+	r.want(r.call("PUT", "/api/v1/links/read", `{"url":"https://example.com","token":"x"}`), 403, "demo_app")
+	r.want(r.call("POST", "/api/v1/tokens", `{"name":"x"}`), 403, "demo_app")
+	r.want(r.call("POST", "/api/v1/fetch-picture", `{"url":"https://example.com/a.png"}`), 403, "demo_app")
 }

@@ -12,4 +12,11 @@ until 1.0, a new 0.x may need a step, and it is written here.
 - **History:** drag back to any moment of a wall, and go back to it.
 - **On a phone** a wall reads as a page, or as the wall itself.
 - **A public demo** (`OTW_DEMO=true`): each visitor tries walls of their own, deleted after a day.
+- **Tasks from OpenTodo:** put them on a wall, tick them in either place, turn a list into tasks, or write a new one on
+  the wall. When OpenTodo cannot be reached they show as last seen.
+- **Articles and highlights from Read,** next to the wall, to drag onto it.
+- **Claude and other agents** read and write walls with a token from Account (MCP); `otw` does the same from a terminal.
+- **Send things in:** share to Wall from an Android phone, or right-click a picture, a link or some words with the browser
+  extension.
+- `OTW_ALLOW_PRIVATE=true` lets Wall reach an OpenTodo or Read on a private address.
 - **Yours to take away:** a wall as a picture, or with everything in it as JSON Canvas, which Obsidian opens.

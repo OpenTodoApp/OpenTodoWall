@@ -17,6 +17,8 @@ import (
 	"time"
 
 	"github.com/OpenTodoApp/OpenTodoWall/internal/store"
+
+	"github.com/OpenTodoApp/OpenTodoWall/internal/outbound"
 )
 
 type rig struct {
@@ -238,4 +240,27 @@ func TestApp(t *testing.T) {
 	r.want(r.call("GET", "/assets/a.js", ""), 200, "1")
 	r.want(r.call("GET", "/nothing", ""), 404, "not_found")
 	r.want(r.call("GET", "/healthz", ""), 200, "ok")
+}
+
+func TestFetchPicture(t *testing.T) {
+	r := signedInRig(t)
+	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, q *http.Request) {
+		if q.URL.Path == "/a.png" {
+			_, _ = w.Write(png)
+			return
+		}
+		_, _ = w.Write([]byte("<h1>a router's secrets</h1>"))
+	}))
+	defer site.Close()
+	r.app.Out = outbound.New("test", false)
+	r.want(r.call("POST", "/api/v1/fetch-picture", `{"url":"`+site.URL+`/a.png"}`), 502, "fetch")
+	r.app.Out = outbound.New("test", true)
+	w := r.call("POST", "/api/v1/fetch-picture", `{"url":"`+site.URL+`/a.png"}`)
+	r.want(w, 200, "")
+	if w.Header().Get("Content-Type") != "image/png" || w.Body.Len() != len(png) {
+		t.Fatal(w.Header(), w.Body.Len())
+	}
+	if w := r.call("POST", "/api/v1/fetch-picture", `{"url":"`+site.URL+`/"}`); w.Code != 400 && w.Code != 415 || strings.Contains(w.Body.String(), "secrets") {
+		t.Fatal(w.Code, w.Body.String())
+	}
 }

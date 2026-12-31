@@ -1,7 +1,7 @@
 import type { Card, Line } from '../data/model'
 import type { Pictures } from '../data/pictures'
 import { isDark } from './colour'
-import { bounds, curve, HEAD, lens, LINK_TOP, linkText, PAD, rectOf, type Rect } from './geometry'
+import { bounds, curve, HEAD, lens, LINK_TOP, PAD, rectOf, wordsOf, type Rect } from './geometry'
 import { linesOf, looksOf } from './text'
 
 export interface Colours {
@@ -171,7 +171,7 @@ function paintWords(
 function paintText({ g, scale, colours }: Brush, c: Card, r: Rect) {
   const top = r.y + (c.type === 'link' ? LINK_TOP : PAD.y)
   const looks = looksOf(c.size)
-  for (const l of linesOf(c.type === 'link' ? linkText(c) : c.text, c.w - 2 * PAD.x, c.size)) {
+  for (const l of linesOf(wordsOf(c), c.w - 2 * PAD.x, c.size)) {
     const look = looks[l.style]
     const x = r.x + PAD.x + look.indent
     const y = top + l.y + l.height / 2
@@ -192,7 +192,10 @@ function paintText({ g, scale, colours }: Brush, c: Card, r: Rect) {
     if (l.first && l.style === 'item') dot(g, r.x + PAD.x + 6, y, 2.4)
     if (l.first && (l.style === 'todo' || l.style === 'done'))
       paintBox(g, r.x + PAD.x + 9, y, l.style === 'done', colours)
-    g.fillStyle = l.style === 'done' || (c.size === 'big' && l.style === 'text') ? colours.muted : colours.text
+    g.fillStyle =
+      l.style === 'done' || l.style === 'small' || (c.size === 'big' && l.style === 'text')
+        ? colours.muted
+        : colours.text
     g.font = look.font
     g.letterSpacing = `${look.spacing}px`
     g.textBaseline = 'middle'

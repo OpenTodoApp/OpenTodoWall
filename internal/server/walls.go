@@ -37,6 +37,7 @@ func (s *Server) wallRoutes() {
 	s.handle("GET /api/v1/news", signedIn, s.newsStream)
 	s.handle("GET /api/v1/walls/{id}/history", signedIn, s.history)
 	s.handle("GET /api/v1/pictures/{hash}", signedIn, s.picture)
+	s.handle("POST /api/v1/fetch-picture", signedIn, s.fetchPicture)
 	s.handle("PUT /api/v1/pictures/{hash}", signedIn.upTo(picture), s.addPicture)
 	s.handle("PUT /api/v1/pictures/{hash}/small", signedIn.upTo(maxSmall), s.addSmall)
 }
@@ -45,7 +46,7 @@ func (s *Server) wallRoutes() {
 // web/src/data/model.ts.
 var schema = map[string]map[string]bool{
 	"wall": fields("title", "gone"),
-	"card": fields("wall", "type", "x", "y", "w", "h", "z", "gone", "text", "color", "picture", "colors", "url", "to", "path", "size"),
+	"card": fields("wall", "type", "x", "y", "w", "h", "z", "gone", "text", "color", "picture", "colors", "url", "to", "path", "size", "task", "done", "due"),
 	"line": fields("wall", "a", "b", "text", "gone"),
 }
 
@@ -105,6 +106,7 @@ func (s *Server) addChanges(w http.ResponseWriter, r *http.Request, _ *visitor) 
 	}
 	if fresh {
 		s.news.tell()
+		s.lookSoon(in.Changes)
 	}
 	w.WriteHeader(http.StatusNoContent)
 	return nil
@@ -250,6 +252,33 @@ func (s *Server) addPicture(w http.ResponseWriter, r *http.Request, _ *visitor) 
 		return err
 	}
 	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+var errFetch = &failure{http.StatusBadGateway, "fetch", "The picture could not be fetched from its page."}
+
+// fetchPicture brings a picture from the web to the app, which asks for it when a person adds one by its address: the
+// page they are on may not let their browser read it. Nothing is kept here; the app sends it back if it is added.
+func (s *Server) fetchPicture(w http.ResponseWriter, r *http.Request, _ *visitor) error {
+	if s.Demo {
+		return errDemoApp
+	}
+	var in struct {
+		URL string `json:"url"`
+	}
+	if err := read(r, &in); err != nil {
+		return err
+	}
+	status, data, err := s.Out.Get(r.Context(), in.URL, maxPicture)
+	if err != nil || status != http.StatusOK {
+		return errFetch
+	}
+	kind, ok := pictureKind(data[:min(len(data), 512)])
+	if !ok {
+		return errPicture
+	}
+	w.Header().Set("Content-Type", kind)
+	_, _ = w.Write(data) // the app is gone
 	return nil
 }
 
