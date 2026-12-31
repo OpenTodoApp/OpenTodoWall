@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { About } from './About'
+import { About, Welcome } from './About'
 import { Account } from './Account'
 import { AddTo } from './AddTo'
 import { api, type Links, type OtherApp } from './api'
@@ -72,6 +72,7 @@ export function Shell({
   const [side, setSide] = useState(!phone && !guest)
   const [open, setOpen] = useState<'find' | 'time' | 'export' | 'account' | 'about' | 'present' | null>(null)
   const [state, setState] = useState(sync.state)
+  const [welcome, setWelcome] = useState(!guest && !session.demo && !!session.me.welcome)
   const [dropping, setDropping] = useState(false)
   const [incoming, setIncoming] = useState<{ what: Incoming; first: string } | null>(null)
   const [links, setLinks] = useState<Links>({})
@@ -1005,6 +1006,16 @@ export function Shell({
                 <b>{t.followNow}</b>
               </button>
             ))
+        )}
+        {welcome && !incoming && (
+          <Welcome
+            onClose={() => {
+              setWelcome(false)
+              // Without a network it is shown once more: nothing else depends on it.
+              void api.welcomed().catch(() => {})
+              void db.setAbout('me', { ...session.me, welcome: false })
+            }}
+          />
         )}
         {open === 'about' && <About version={session.version} onClose={() => setOpen(null)} />}
         {open === 'account' && (

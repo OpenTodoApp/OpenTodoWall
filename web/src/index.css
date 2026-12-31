@@ -365,6 +365,23 @@ dialog.panel small {
 .about .row:hover {
   background: var(--color-hover);
 }
+.welcome {
+  width: min(400px, calc(100vw - 32px));
+  text-align: center;
+}
+.welcome > .mark {
+  width: 56px;
+  height: 56px;
+  margin-inline: auto;
+}
+.welcome h1 {
+  font-size: 22px;
+}
+.welcome > .button {
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+}
 .about .support {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
