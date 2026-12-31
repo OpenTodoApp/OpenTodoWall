@@ -1,0 +1,233 @@
+import { useMemo, useState } from 'react'
+
+import { linked } from './board/cards'
+import { contentOf, site } from './board/paint'
+import { inside, reading } from './board/geometry'
+import { styleOf, toggleLine } from './board/text'
+import type { Card } from './data/model'
+import type { Pictures } from './data/pictures'
+import type { Store } from './data/store'
+import { t } from './i18n'
+import { isDark } from './board/colour'
+import { Icon } from './ui/ui'
+
+/** A wall as a page, for a phone and for whoever listens to it: the same cards in reading order, section by section. */
+export function Page({
+  store,
+  pictures,
+  wall,
+  found,
+  onWall,
+  onPicture,
+}: {
+  store: Store
+  pictures: Pictures
+  wall: string
+  found: Set<string> | null
+  onWall: (id: string) => void
+  onPicture: (id: string) => void
+}) {
+  const [writing, setWriting] = useState<string | null>(null)
+  const all = store.cardsOf(wall)
+  const parts = useMemo(() => partsOf(all), [all])
+  if (!all.length) return <div className="page empty">{t.emptyPhone}</div>
+
+  const card = (c: Card) => {
+    if (found && !found.has(c.id)) return null
+    switch (c.type) {
+      case 'image':
+        return (
+          <button
+            key={c.id}
+            type="button"
+            className="card card-image"
+            onClick={() => onPicture(c.id)}
+            style={{ aspectRatio: `${c.w}/${c.h}`, backgroundColor: c.colors[0] }}
+          >
+            <img src={pictures.url(c.picture, true)} alt={c.text || t.picture} loading="lazy" decoding="async" />
+          </button>
+        )
+      case 'palette':
+        return (
+          <div key={c.id} className="card card-palette">
+            {c.colors.map((color, i) => (
+              <span
+                key={i}
+                className="swatch"
+                style={{ backgroundColor: color, color: isDark(color) ? '#fff' : '#111' }}
+              >
+                {color.slice(1)}
+              </span>
+            ))}
+          </div>
+        )
+      case 'ink':
+        return (
+          <div key={c.id} className="card card-ink">
+            <svg viewBox={`0 0 ${c.size}`} style={{ maxHeight: 240, maxWidth: c.w }} role="img" aria-label={t.drawing}>
+              <path d={c.path} />
+            </svg>
+          </div>
+        )
+      case 'wall': {
+        const inIt = store
+          .cardsOf(c.to)
+          .filter((o) => o.type === 'image')
+          .slice(0, 4)
+        return (
+          <button key={c.id} type="button" className="card card-wall" onClick={() => onWall(c.to)}>
+            <span className="door">
+              <Icon name="wall" />
+              {store.state.walls.get(c.to)?.title || t.untitled}
+            </span>
+            {inIt.length > 0 && (
+              <span className="strip">
+                {inIt.map((o) => (
+                  <img key={o.id} src={pictures.url(o.picture, true)} alt="" loading="lazy" />
+                ))}
+              </span>
+            )}
+          </button>
+        )
+      }
+      case 'link':
+        return (
+          <a
+            key={c.id}
+            className="card card-link"
+            href={/^https?:/.test(c.url) ? c.url : undefined}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <span className="site">{site(c.url)}</span>
+            <strong dir="auto">{c.text || c.url}</strong>
+          </a>
+        )
+      default:
+        return writing === c.id ? (
+          <textarea
+            key={c.id}
+            className="card card-note"
+            autoFocus
+            dir="auto"
+            defaultValue={c.text}
+            rows={c.text.split('\n').length + 1}
+            onBlur={(e) => {
+              const text = e.target.value.trimEnd()
+              store.edit((d) => d.card(c.id, text.trim() ? { text } : { gone: true }))
+              setWriting(null)
+            }}
+          />
+        ) : (
+          <Note
+            key={c.id}
+            card={c}
+            onTick={(line) => store.edit((d) => d.card(c.id, { text: toggleLine(c.text, line) }))}
+            onWrite={() => setWriting(c.id)}
+          />
+        )
+    }
+  }
+
+  return (
+    <div className="page">
+      {parts.map(({ zone, blocks }) => {
+        const shown = blocks.map((b) => b.map(card)).filter((b) => b.some(Boolean))
+        if (found && !shown.length) return null
+        return (
+          <section key={zone?.id ?? ''}>
+            {zone && <h2 dir="auto">{zone.text}</h2>}
+            {shown.map((b, i) => (b.length > 1 ? <Bricks key={i}>{b}</Bricks> : b))}
+          </section>
+        )
+      })}
+    </div>
+  )
+}
+
+const Bricks = ({ children }: { children: React.ReactNode[] }) => (
+  <div className="bricks">
+    {[0, 1].map((k) => (
+      <div key={k}>{children.filter((_, i) => i % 2 === k)}</div>
+    ))}
+  </div>
+)
+
+function Note({ card, onTick, onWrite }: { card: Card; onTick: (line: number) => void; onWrite: () => void }) {
+  return (
+    <div
+      className={`card card-note${card.color ? ` paper-${card.color}` : ''}${card.size === 'big' ? ' big' : ''}`}
+      onClick={(e) => !(e.target as Element).closest('a, button') && onWrite()}
+    >
+      {card.text.split('\n').map((written, i) => {
+        const [style, text] = styleOf(written)
+        if (style === 'heading')
+          return (
+            <h3 key={i} dir="auto">
+              {text}
+            </h3>
+          )
+        const done = style === 'done'
+        return (
+          <p key={i} className={`line-${style}`} dir="auto">
+            {style === 'item' && <span className="bullet" />}
+            {(done || style === 'todo') && (
+              <button
+                type="button"
+                className="tick"
+                role="checkbox"
+                aria-checked={done}
+                aria-label={text}
+                onClick={() => onTick(i)}
+              >
+                <Icon name="check" />
+              </button>
+            )}
+            <span>
+              {text
+                ? linked(text).map((part, k) =>
+                    typeof part === 'string' ? (
+                      part
+                    ) : (
+                      <a key={k} href={(part as HTMLAnchorElement).href} target="_blank" rel="noopener noreferrer">
+                        {part.textContent}
+                      </a>
+                    ),
+                  )
+                : ' '}
+            </span>
+          </p>
+        )
+      })}
+      <button type="button" className="only-read" onClick={onWrite}>
+        {t.edit}
+      </button>
+    </div>
+  )
+}
+
+/** The sections of a wall and what is in none, each as blocks: pictures that follow one another make one. */
+export function partsOf(cards: Card[]): { zone?: Card; blocks: Card[][] }[] {
+  const read = reading(60)
+  const zones = cards.filter((c) => c.type === 'zone').sort(reading(200))
+  const taken = new Set<string>()
+  const parts = zones.map((zone) => {
+    const mine = inside(zone, cards).filter((c) => !taken.has(c.id))
+    for (const c of mine) taken.add(c.id)
+    return { zone: zone as Card | undefined, y: zone.y, x: zone.x, blocks: blocksOf(mine.sort(read)) }
+  })
+  const rest = cards.filter((c) => c.type !== 'zone' && !taken.has(c.id)).sort(read)
+  const first = contentOf(rest.length ? rest : cards)
+  if (rest.length) parts.unshift({ zone: undefined, x: first.x, y: first.y, blocks: blocksOf(rest) })
+  return parts
+}
+
+function blocksOf(cards: Card[]): Card[][] {
+  const blocks: Card[][] = []
+  for (const c of cards) {
+    const last = blocks.at(-1)
+    if (c.type === 'image' && last?.[0]?.type === 'image') last.push(c)
+    else blocks.push([c])
+  }
+  return blocks
+}

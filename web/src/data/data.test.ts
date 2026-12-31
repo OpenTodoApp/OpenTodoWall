@@ -1,0 +1,238 @@
+import 'fake-indexeddb/auto'
+import { createHash } from 'node:crypto'
+import { describe, expect, it, vi } from 'vitest'
+import { Refusal, type API, type Page } from '../api'
+import { moments, stateAt } from '../history'
+import { Clock, timeOf } from './clock'
+import { DB } from './db'
+import { State, type Change } from './model'
+import { digest } from './sha256'
+import { Store } from './store'
+import { Sync } from './sync'
+
+let names = 0
+const device = async () => Store.open(await DB.open(`wall-${names++}`))
+
+/** A server that keeps what it gets, in memory. */
+function server() {
+  const log: Change[] = []
+  const sent: string[] = []
+  const fake = {
+    down: false,
+    refuse: (_: Change): string | undefined => undefined,
+    log,
+    sent,
+    status: async () => ({ version: '', setup: false, now: 5_000 }),
+    changes: async (after: number): Promise<Page> => {
+      if (fake.down) throw new Refusal('offline')
+      return { changes: log.filter((c) => c.seq! > after).slice(0, 3), more: log.length - after > 3 }
+    },
+    send: async (changes: Change[]) => {
+      if (fake.down) throw new Refusal('offline')
+      for (const c of changes) {
+        const code = fake.refuse(c)
+        if (code) throw new Refusal(code)
+      }
+      for (const c of changes) if (!log.some((o) => o.id === c.id)) log.push({ ...c, seq: log.length + 1 })
+      sent.push('changes')
+    },
+    sendPicture: async (hash: string) => void sent.push(hash),
+    sendSmall: async () => {},
+  }
+  return fake
+}
+const connect = (store: Store, to: ReturnType<typeof server>) => new Sync(store, to as unknown as API)
+const texts = (s: Store) => s.cardsOf('w').map((c) => c.text)
+
+describe('the clock', () => {
+  it('never gives a stamp twice, nor one before the last, even when the time goes back', () => {
+    let now = 1000
+    const c = new Clock('me', () => now)
+    const stamps = [c.stamp(), c.stamp()]
+    now = 500
+    stamps.push(c.stamp())
+    expect([...stamps].sort()).toEqual(stamps)
+    expect(new Set(stamps).size).toBe(3)
+  })
+  it('is later than what it saw from another device', () => {
+    const [ahead, behind] = [new Clock('b', () => 9000), new Clock('a', () => 1000)]
+    const seen = ahead.stamp()
+    behind.see(seen)
+    expect(behind.stamp() > seen).toBe(true)
+  })
+  it('goes back to the server’s time when it ran ahead', () => {
+    const c = new Clock('a', () => 90_000)
+    c.stamp()
+    c.correct(2000)
+    expect(timeOf(c.stamp())).toBe(2000)
+  })
+})
+
+describe('the state', () => {
+  const change = (at: string, field: string, value: Change['value']): Change => ({
+    id: at + field,
+    kind: 'card',
+    entity: 'c',
+    field,
+    value,
+    at,
+    step: 's',
+  })
+  it('is the same whatever order the changes come in', () => {
+    const all = [change('1', 'text', 'a'), change('3', 'text', 'c'), change('2', 'text', 'b'), change('2', 'x', 4)]
+    for (const order of [all, [...all].reverse()]) {
+      const s = new State()
+      for (const c of order) s.apply(c)
+      expect(s.cards.get('c')).toMatchObject({ text: 'c', x: 4 })
+    }
+  })
+  it('leaves out values of the wrong shape', () => {
+    const s = new State()
+    for (const c of [
+      change('1', 'x', 'left'),
+      change('1', 'type', 'video'),
+      change('1', 'colors', ['red;']),
+      change('1', 'new', 1),
+    ])
+      s.apply(c)
+    expect(s.cards.get('c')).toMatchObject({ x: 0, type: 'note', colors: [] })
+  })
+})
+
+describe('steps', () => {
+  it('undoes and redoes what one step did', async () => {
+    const s = await device()
+    let id = ''
+    s.edit((d) => (id = d.add('card', { wall: 'w', text: 'one' })))
+    s.edit((d) => d.card(id, { text: 'two', x: 9 }))
+    s.undo()
+    expect(s.cardsOf('w')[0]).toMatchObject({ text: 'one', x: 0 })
+    s.undo()
+    expect(texts(s)).toEqual([])
+    expect(s.canUndo).toBe(false)
+    s.redo()
+    s.redo()
+    expect(s.cardsOf('w')[0]).toMatchObject({ text: 'two', x: 9 })
+  })
+  it('counts a new note and its first words as one', async () => {
+    const s = await device()
+    let id = ''
+    s.edit((d) => (id = d.add('card', { wall: 'w', text: '' })))
+    s.edit((d) => d.card(id, { text: 'words' }), true)
+    s.undo()
+    expect(texts(s)).toEqual([])
+    s.redo()
+    expect(texts(s)).toEqual(['words'])
+  })
+  it('forgets a note that was left empty', async () => {
+    const s = await device()
+    let id = ''
+    s.edit((d) => (id = d.add('card', { wall: 'w' })))
+    s.edit((d) => d.card(id, { gone: true }), true)
+    expect(s.canUndo).toBe(false)
+    await s.settled()
+    expect(moments(await s.db.outbox(99))).toEqual([])
+  })
+  it('is there again when the app opens', async () => {
+    const s = await device()
+    s.edit((d) => d.add('card', { wall: 'w', text: 'kept' }))
+    await s.settled()
+    expect(texts(await Store.open(s.db))).toEqual(['kept'])
+  })
+  it('opens no wall that is in a deleted one, and none in a circle', async () => {
+    const s = await device()
+    let [a, b] = ['', '']
+    s.edit((d) => {
+      a = d.add('wall', { title: 'a' })
+      b = d.add('wall', { title: 'b' })
+      d.add('card', { type: 'wall', wall: a, to: b })
+    })
+    expect(s.trail(b)).toEqual([a, b])
+    expect(s.tops().map((w) => w.title)).toEqual(['a'])
+    s.edit((d) => d.wall(a, { gone: true }))
+    expect(s.isOpen(b)).toBe(false)
+    s.edit((d) => d.add('card', { type: 'wall', wall: b, to: a }))
+    expect(s.trail(b)).toEqual([a, b])
+  })
+})
+
+describe('sync', () => {
+  it('brings two devices to the same walls after both changed one card without a network', async () => {
+    const at = server()
+    const [a, b] = [await device(), await device()]
+    const [sa, sb] = [connect(a, at), connect(b, at)]
+    let id = ''
+    a.edit((d) => (id = d.add('card', { wall: 'w', text: 'start' })))
+    await sa.run()
+    await sb.run()
+    at.down = true
+    a.edit((d) => d.card(id, { text: 'from a' }))
+    b.edit((d) => d.card(id, { x: 50 }))
+    await sa.run()
+    expect(sa.state).toBe('offline')
+    at.down = false
+    for (const s of [sa, sb, sa]) await s.run()
+    for (const s of [a, b]) expect(s.cardsOf('w')).toMatchObject([{ text: 'from a', x: 50 }])
+    expect(sa.state).toBe('saved')
+    expect(await a.db.outbox(9)).toEqual([])
+    sa.stop()
+    sb.stop()
+  })
+  it('sends the rest when the server cannot read one change', async () => {
+    const at = server()
+    const a = await device()
+    at.refuse = (c) => (c.value === 'bad' ? 'unclear' : undefined)
+    for (const text of ['good', 'bad', 'fine']) a.edit((d) => d.add('card', { wall: 'w', text }))
+    await connect(a, at).run()
+    expect(at.log.filter((c) => c.field === 'text').map((c) => c.value)).toEqual(['good', 'fine'])
+    expect(await a.db.outbox(9)).toEqual([])
+  })
+  it('stamps its changes again when its clock runs ahead', async () => {
+    const at = server()
+    const a = await device()
+    at.refuse = (c) => (timeOf(c.at) > 6_000 ? 'clock' : undefined)
+    a.edit((d) => d.add('card', { wall: 'w', text: 'early' }))
+    await connect(a, at).run()
+    expect(at.log.find((c) => c.field === 'text')?.value).toBe('early')
+    a.edit((d) => d.card(a.cardsOf('w')[0]!.id, { text: 'later' }))
+    expect(texts(a)).toEqual(['later'])
+  })
+  it('sends pictures before the cards that show them', async () => {
+    const at = server()
+    const a = await device()
+    await a.db.addPicture({ hash: 'h', file: new Blob(), small: new Blob() })
+    a.edit((d) => d.add('card', { wall: 'w', picture: 'h' }))
+    const s = connect(a, at)
+    s.onPicture = vi.fn()
+    await s.run()
+    expect(at.sent).toEqual(['h', 'changes'])
+    expect(s.onPicture).toHaveBeenCalledWith('h')
+  })
+  it('keeps what waits when the person was signed out', async () => {
+    const at = server()
+    const a = await device()
+    at.refuse = () => 'signed_out'
+    a.edit((d) => d.add('card', { wall: 'w' }))
+    const s = connect(a, at)
+    await s.run()
+    expect(s.state).toBe('signed out')
+    expect((await a.db.outbox(99)).length).toBeGreaterThan(0)
+  })
+})
+
+it('shows a wall as it was after each step, in the order things were made', async () => {
+  const a = await device()
+  let id = ''
+  a.edit((d) => (id = d.add('card', { wall: 'w', text: 'one' })))
+  a.edit((d) => d.card(id, { text: 'two' }))
+  await a.settled()
+  const all = moments((await a.db.outbox(99)).reverse())
+  expect(all.map((_, n) => stateAt(all, n).cards.get(id)?.text)).toEqual(['one', 'two'])
+})
+
+it('makes the same fingerprint as everyone else', () => {
+  for (const n of [0, 3, 55, 56, 64, 1000]) {
+    const bytes = new Uint8Array(n).map((_, i) => i * 7)
+    expect(Buffer.from(digest(bytes)).toString('hex')).toBe(createHash('sha256').update(bytes).digest('hex'))
+  }
+})

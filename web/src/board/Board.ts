@@ -1,0 +1,1450 @@
+import { newID } from '../data/clock'
+import type { Card, Line } from '../data/model'
+import type { Pictures } from '../data/pictures'
+import type { Store } from '../data/store'
+import { fill, show } from './cards'
+import {
+  bounds,
+  clamp,
+  curve,
+  HEAD,
+  holds,
+  inside,
+  lens,
+  lineAt,
+  meets,
+  PAD,
+  reading,
+  rectOf,
+  smooth,
+  snap,
+  type Camera,
+  type Guide,
+  type Point,
+  type Rect,
+} from './geometry'
+import {
+  coloursOf,
+  contentOf,
+  paintCard,
+  paintInside,
+  paintLine,
+  paintZone,
+  type Brush,
+  type Colours,
+  type Source,
+} from './paint'
+import { heightOf, linesOf, nextLine, toggleLine } from './text'
+import { tidy, type Order } from './tidy'
+
+/** From this many cards in view on, they are painted on the canvas: they are small by then, and a browser moves one
+ * canvas far faster than hundreds of elements. Going back asks for fewer, so that it does not flicker between the two. */
+const FAR = 130
+const NEAR = 100
+/** How long, in milliseconds, making elements may take in one frame, so that a move never waits for them. */
+const PER_FRAME = 4
+const ZOOM = { least: 0.03, most: 6 }
+const TITLE = 56
+
+type Drag =
+  | { kind: 'pan'; from: Point; cam: Camera; moved: boolean; tap: boolean }
+  | { kind: 'move'; from: Point; cards: Card[]; moved: boolean }
+  | { kind: 'size'; from: Point; card: Card; rect: Rect; moved: boolean }
+  | { kind: 'line'; from: string; to: Point; over?: Card; moved: boolean }
+  | { kind: 'lasso'; from: Point; to: Point; keep: Set<string>; moved: boolean }
+  | { kind: 'pen'; points: Point[]; moved: boolean }
+
+interface Node {
+  el: HTMLElement
+  card: Card
+  /** The size of the canvas of a wall's card, and what it was painted from. */
+  painted: string
+}
+
+/** The wall on the screen: what is seen of it, moving around it, and changing it with a pointer. React draws what is
+ * around it (App.tsx) and is told through onChange. */
+export class Board {
+  wall = ''
+  cam: Camera = { x: 0, y: 0, z: 1 }
+  selected = new Set<string>()
+  line: string | null = null
+  pen = false
+  /** The card being written. */
+  writing: string | null = null
+  /** It was just made: its words belong to the same step. */
+  private fresh = false
+  /** The cards found by a search; the others step back. */
+  found: Set<string> | null = null
+  /** Another source than the store: the wall as it was. Nothing can be changed then. */
+  past: Source | null = null
+  /** Room the controls take, so that what is shown fits beside them. */
+  room = { top: 64, bottom: 76, side: 48 }
+
+  /** Something React shows has changed: the selection, a mode, the wall. */
+  onChange: () => void = () => {}
+  /** The wall shown is another one. */
+  onWall: (wall: string) => void = () => {}
+  onZoom: (z: number) => void = () => {}
+  /** The element that stays above the selection. */
+  bar: HTMLElement | null = null
+
+  private readonly under = document.createElement('canvas')
+  private readonly world = document.createElement('div')
+  private readonly over = document.createElement('canvas')
+  private readonly sizer = handle('sizer')
+  private readonly liner = handle('liner')
+  private nodes = new Map<string, Node>()
+  private view = { w: 0, h: 0, ratio: 1 }
+  private colours!: Colours
+  private far = false
+  private due = 0
+  /** What the canvas under the cards shows: as long as it covers the window, a moving camera only moves it. */
+  private painted: { cam: Camera; window: Rect; at: number; took: number } | null = null
+  private moving = false
+  /** How much wider than the window the canvas under the cards is, on each side, and its pixels for each of the screen's. */
+  private spread = { margin: 0, ratio: 1 }
+  /** Where cards are shown while they move, instead of where they are. */
+  private shown = new Map<string, Rect>()
+  private pointers = new Map<number, Point>()
+  private drag: Drag | null = null
+  private pinch: { d: number; mid: Point } | null = null
+  private guides: Guide[] = []
+  private space = false
+  private flight = 0
+  private tween = 0
+  private lastTap = { at: 0, p: { x: 0, y: 0 } }
+  private calm: ReturnType<typeof setTimeout> | undefined
+  private field: HTMLTextAreaElement | HTMLInputElement | null = null
+  private readonly stops: (() => void)[] = []
+  private readonly live: Source
+
+  constructor(
+    private readonly stage: HTMLElement,
+    private readonly store: Store,
+    private readonly pictures: Pictures,
+  ) {
+    this.live = {
+      title: (id) => store.state.walls.get(id)?.title ?? '',
+      cards: (id) => store.cardsOf(id),
+      lines: (id) => store.linesOf(id),
+    }
+    this.under.className = this.over.className = 'layer'
+    this.world.className = 'world'
+    stage.append(this.under, this.world, this.over, this.sizer, this.liner)
+    this.colours = coloursOf(stage)
+
+    const on = <K extends keyof HTMLElementEventMap>(
+      name: K,
+      f: (e: HTMLElementEventMap[K]) => void,
+      options?: AddEventListenerOptions,
+    ) => {
+      stage.addEventListener(name, f, options)
+      this.stops.push(() => stage.removeEventListener(name, f))
+    }
+    on('pointerdown', this.down)
+    on('pointermove', this.move)
+    on('pointerup', this.up)
+    on('pointercancel', this.cancel)
+    on('wheel', this.wheel, { passive: false })
+    const size = new ResizeObserver(() => this.resize())
+    size.observe(stage)
+    const night = matchMedia('(prefers-color-scheme: dark)')
+    const recolour = () => {
+      this.colours = coloursOf(stage)
+      this.repaint()
+    }
+    night.addEventListener('change', recolour)
+    pictures.onLoad = () => this.repaint()
+    this.stops.push(
+      () => size.disconnect(),
+      () => night.removeEventListener('change', recolour),
+      store.subscribe(() => this.changed()),
+    )
+    this.resize()
+  }
+
+  destroy() {
+    this.finish()
+    cancelAnimationFrame(this.due)
+    clearTimeout(this.calm)
+    this.flight++
+    this.tween++
+    this.pictures.onLoad = () => {}
+    for (const stop of this.stops) stop()
+    this.stage.replaceChildren()
+  }
+
+  // What is there
+
+  get source(): Source {
+    return this.past ?? this.live
+  }
+  private get cards() {
+    return this.source.cards(this.wall)
+  }
+  private card(id: string): Card | undefined {
+    return this.cards.find((c) => c.id === id)
+  }
+  get chosen(): Card[] {
+    return this.selected.size ? this.cards.filter((c) => this.selected.has(c.id)) : []
+  }
+  private rect(c: Card): Rect {
+    return this.shown.get(c.id) ?? rectOf(c)
+  }
+
+  private changed() {
+    const here = new Set(this.cards.map((c) => c.id))
+    for (const id of this.selected) if (!here.has(id)) this.selected.delete(id)
+    this.repaint()
+    this.onChange()
+  }
+
+  // Drawing
+
+  private asleep = false
+  /** Draws nothing while the wall is shown as a page. */
+  sleep(on: boolean) {
+    this.asleep = on
+    if (on) {
+      for (const n of this.nodes.values()) n.el.remove()
+      this.nodes.clear()
+    } else this.repaint()
+  }
+
+  /** Where the stage is on the page: asked for once, as asking makes the browser lay the page out. */
+  private corner: Point = { x: 0, y: 0 }
+
+  private resize() {
+    const { left, top } = this.stage.getBoundingClientRect()
+    this.corner = { x: left, y: top }
+    this.view = { w: this.stage.clientWidth, h: this.stage.clientHeight, ratio: Math.min(devicePixelRatio || 1, 2.5) }
+    const { w, h, ratio } = this.view
+    this.over.width = Math.round(w * ratio)
+    this.over.height = Math.round(h * ratio)
+    const margin = Math.round(Math.min(w, h) * 0.3)
+    const [W, H] = [w + 2 * margin, h + 2 * margin]
+    // Not more pixels than a phone has the memory for.
+    this.spread = { margin, ratio: Math.min(ratio, Math.sqrt(9_000_000 / Math.max(1, W * H))) }
+    this.under.width = Math.round(W * this.spread.ratio)
+    this.under.height = Math.round(H * this.spread.ratio)
+    this.under.style.width = `${W}px`
+    this.under.style.height = `${H}px`
+    this.painted = null
+    this.frame()
+  }
+
+  /** Paints everything again, the walls inside the cards too. */
+  private repaint() {
+    for (const n of this.nodes.values()) n.painted = ''
+    this.ask()
+    this.settle()
+  }
+
+  private ask() {
+    this.painted = null
+    this.askToMove()
+  }
+  private askToMove() {
+    this.due ||= requestAnimationFrame(this.frame)
+  }
+
+  /** While the camera moves, the browser stretches what it has drawn; once it rests, it draws it again, sharp. */
+  private settle() {
+    this.moving = true
+    this.world.classList.add('moving')
+    clearTimeout(this.calm)
+    this.calm = setTimeout(() => {
+      this.moving = false
+      this.world.classList.remove('moving')
+      this.world.style.setProperty('--z', String(this.cam.z))
+      this.sharpen()
+      this.ask()
+    }, 140)
+  }
+
+  private get window(): Rect {
+    const { cam, view } = this
+    return { x: -cam.x / cam.z, y: -cam.y / cam.z, w: view.w / cam.z, h: view.h / cam.z }
+  }
+
+  private frame = () => {
+    cancelAnimationFrame(this.due)
+    this.due = 0
+    if (!this.view.w || !this.wall || this.asleep) return
+    const { cam } = this
+    const seen = this.window
+    const cards = this.cards
+    const visible = cards.filter((c) => c.type !== 'zone' && meets(this.rect(c), seen))
+    this.far = !this.writing && visible.length > (this.far ? NEAR : FAR)
+    if (this.far !== this.world.hidden || !this.covers(seen)) this.paintUnder(cards)
+    this.placeUnder()
+    this.world.hidden = this.far
+    if (!this.far) {
+      this.world.style.transform = `translate(${cam.x}px,${cam.y}px) scale(${cam.z})`
+      if (!this.place(cards, seen)) this.askToMove()
+    }
+    this.paintOver()
+    this.anchor()
+  }
+
+  private brush(g: CanvasRenderingContext2D, ratio = this.view.ratio): Brush {
+    return {
+      g,
+      scale: this.cam.z * ratio,
+      colours: this.colours,
+      pictures: this.pictures,
+      source: this.source,
+    }
+  }
+
+  /** Clears a canvas and puts it in the wall's coordinates. */
+  private enter(canvas: HTMLCanvasElement, ratio: number, margin = 0): CanvasRenderingContext2D {
+    const g = canvas.getContext('2d')!
+    const { x, y, z } = this.cam
+    g.setTransform(1, 0, 0, 1, 0, 0)
+    g.clearRect(0, 0, canvas.width, canvas.height)
+    g.setTransform(z * ratio, 0, 0, z * ratio, (x + margin) * ratio, (y + margin) * ratio)
+    return g
+  }
+
+  /** Whether what is painted will do while the camera moves: it reaches as far as one sees, and is about as large. */
+  private covers(seen: Rect): boolean {
+    const { painted, moving, cam } = this
+    if (!painted) return false
+    if (cam === painted.cam) return true
+    const k = cam.z / painted.cam.z
+    if (!moving) return false
+    // Zooming out fast one sees past its edge. A slow device shows that for a moment rather than stop to paint.
+    if (performance.now() - painted.at < painted.took * 4) return true
+    return k > 0.4 && k < 2 && within(seen, painted.window)
+  }
+
+  private placeUnder() {
+    const { cam, painted } = this
+    if (!painted) return
+    const k = cam.z / painted.cam.z
+    const { margin } = this.spread
+    this.under.style.transform = `translate(${cam.x - (painted.cam.x + margin) * k}px,${cam.y - (painted.cam.y + margin) * k}px) scale(${k})`
+  }
+
+  private paintUnder(cards: Card[]) {
+    const { margin, ratio } = this.spread
+    const g = this.enter(this.under, ratio, margin)
+    const { cam, colours } = this
+    const edge = margin / cam.z
+    const now = this.window
+    const seen = { x: now.x - edge, y: now.y - edge, w: now.w + 2 * edge, h: now.h + 2 * edge }
+    const start = performance.now()
+    // The dots spread as the wall gets smaller, so there are always about as many.
+    const step = 26 * 2 ** Math.max(0, Math.ceil(Math.log2(0.6 / cam.z)))
+    const dot = 2 / cam.z
+    g.fillStyle = colours.dot
+    for (let x = Math.ceil(seen.x / step) * step; x < seen.x + seen.w; x += step)
+      for (let y = Math.ceil(seen.y / step) * step; y < seen.y + seen.h; y += step)
+        g.fillRect(x - dot / 2, y - dot / 2, dot, dot)
+
+    const brush = this.brush(g, ratio)
+    const dim = (on: boolean) => (g.globalAlpha = on ? 1 : 0.1)
+    const isFound = (id: string) => !this.found || this.found.has(id)
+    for (const c of cards) {
+      if (c.type !== 'zone') continue
+      const r = this.rect(c)
+      if (!meets(r, seen)) continue
+      dim(isFound(c.id))
+      paintZone(brush, c, r, this.writing !== c.id)
+      if (this.selected.has(c.id)) this.ring(g, r, 18)
+    }
+    const all = new Map(cards.map((c) => [c.id, c]))
+    for (const l of this.source.lines(this.wall)) {
+      const [a, b] = [all.get(l.a), all.get(l.b)]
+      if (!a || !b) continue
+      const [from, to] = [this.rect(a), this.rect(b)]
+      if (!meets(bounds([from, to]), seen)) continue
+      dim(isFound(a.id) && isFound(b.id))
+      paintLine(brush, l, from, to, this.line === l.id)
+    }
+    if (this.far)
+      for (const c of cards) {
+        const r = this.rect(c)
+        if (c.type === 'zone' || !meets(r, seen)) continue
+        dim(isFound(c.id))
+        paintCard(brush, c, r)
+        if (this.selected.has(c.id)) this.ring(g, r, 10)
+      }
+    g.globalAlpha = 1
+    const at = performance.now()
+    this.painted = { cam, window: seen, at, took: at - start }
+  }
+
+  private ring(g: CanvasRenderingContext2D, r: Rect, radius: number) {
+    g.beginPath()
+    g.roundRect(r.x, r.y, r.w, r.h, radius)
+    g.lineWidth = 2 / this.cam.z
+    g.strokeStyle = this.colours.accent
+    g.stroke()
+  }
+
+  private hasOver = false
+  private paintOver() {
+    const { drag, cam } = this
+    const busy =
+      this.guides.length > 0 || (drag?.moved && (drag.kind === 'lasso' || drag.kind === 'pen' || drag.kind === 'line'))
+    if (!busy && !this.hasOver) return
+    const g = this.enter(this.over, this.view.ratio)
+    this.hasOver = !!busy
+    if (!busy) return
+    g.strokeStyle = this.colours.accent
+    g.lineWidth = 1.4 / cam.z
+    for (const { axis, at, from, to } of this.guides) {
+      g.beginPath()
+      if (axis === 'x') g.rect(at, from, 0, to - from)
+      else g.rect(from, at, to - from, 0)
+      g.stroke()
+    }
+    if (drag?.kind === 'lasso') {
+      const r = between(drag.from, drag.to)
+      g.beginPath()
+      g.rect(r.x, r.y, r.w, r.h)
+      g.stroke()
+      g.globalAlpha = 0.1
+      g.fillStyle = this.colours.accent
+      g.fill()
+      g.globalAlpha = 1
+    }
+    if (drag?.kind === 'pen') {
+      g.strokeStyle = this.colours.text
+      g.lineWidth = 4
+      g.lineCap = g.lineJoin = 'round'
+      g.stroke(new Path2D(smooth(drag.points)))
+    }
+    if (drag?.kind === 'line') {
+      const from = this.card(drag.from)
+      if (!from) return
+      const to = drag.over ? this.rect(drag.over) : { ...drag.to, w: 0, h: 0 }
+      if (drag.over) this.ring(g, to, 10)
+      paintLine(this.brush(g), { text: '' }, this.rect(from), to, true)
+    }
+  }
+
+  /** Makes, moves and removes the elements of the cards near the window. Says whether that is all of them. */
+  private place(cards: Card[], seen: Rect): boolean {
+    const margin = 260 / this.cam.z
+    const wide = { x: seen.x - margin, y: seen.y - margin, w: seen.w + 2 * margin, h: seen.h + 2 * margin }
+    const left = new Set(this.nodes.keys())
+    const start = performance.now()
+    let all = true
+    // What is in the window comes first, then what is around it, a few at a time.
+    const near = cards.flatMap((c, order) => {
+      const r = this.rect(c)
+      return c.type !== 'zone' && (meets(r, wide) || c.id === this.writing) ? [{ c, r, order }] : []
+    })
+    if (near.some(({ c }) => !this.nodes.has(c.id)))
+      near.sort((a, b) => Number(meets(b.r, seen)) - Number(meets(a.r, seen)))
+    for (const { c, r, order } of near) {
+      let n = this.nodes.get(c.id)
+      if (!n) {
+        if (performance.now() - start > PER_FRAME) {
+          all = false
+          continue
+        }
+        const el = document.createElement('div')
+        el.dataset.id = c.id
+        n = { el, card: c, painted: '' }
+        this.nodes.set(c.id, n)
+        fill(el, c, this.pictures, this.source, c.w * this.cam.z * this.view.ratio)
+        this.world.append(el)
+      } else if (n.card !== c) {
+        // Only where it is may have changed, or what is in it.
+        if (this.writing !== c.id && differs(n.card, c)) {
+          fill(n.el, c, this.pictures, this.source, c.w * this.cam.z * this.view.ratio)
+          n.painted = ''
+        }
+        n.card = c
+      }
+      left.delete(c.id)
+      if (this.drag?.kind === 'size' && this.drag.card.id === c.id && !c.h)
+        fill(n.el, { ...c, w: Math.round(r.w) }, this.pictures, this.source, 0)
+      const { style, classList } = n.el
+      style.transform = `translate(${r.x}px,${r.y}px)`
+      style.width = `${r.w}px`
+      if (this.writing !== c.id) style.height = `${r.h}px`
+      style.zIndex = String(this.drag?.kind === 'move' && this.shown.has(c.id) ? 100_000 : order)
+      classList.toggle('selected', this.selected.has(c.id))
+      classList.toggle('lifted', this.drag?.kind === 'move' && this.drag.moved && this.selected.has(c.id))
+      classList.toggle('dim', !!this.found && !this.found.has(c.id))
+      if (c.type === 'wall' && !n.painted) this.paintMini(n, r)
+    }
+    for (const id of left) {
+      this.nodes.get(id)?.el.remove()
+      this.nodes.delete(id)
+    }
+    return all
+  }
+
+  private paintMini(n: Node, r: Rect) {
+    const canvas = n.el.querySelector('canvas')
+    if (!canvas) return
+    const scale = Math.min(this.cam.z * this.view.ratio, 1800 / r.w)
+    const [w, h] = [Math.max(1, Math.round(r.w * scale)), Math.max(1, Math.round(r.h * scale))]
+    canvas.width = w
+    canvas.height = h
+    n.painted = `${w} ${h}`
+    const g = canvas.getContext('2d')!
+    g.scale(scale, scale)
+    paintInside({ ...this.brush(g), scale }, n.card.to, { x: 0, y: 0, w: r.w, h: r.h }, 1)
+    const title = n.el.querySelector('.door')
+    if (title && this.writing !== n.card.id) title.textContent = this.source.title(n.card.to)
+  }
+
+  /** Once the camera rests: pictures and walls inside cards as sharp as they are now large. */
+  private sharpen() {
+    if (this.far) return
+    for (const n of this.nodes.values()) {
+      const wide = n.card.w * this.cam.z * this.view.ratio
+      if (n.card.type === 'image') {
+        const img = n.el.querySelector('img')
+        if (img) show(img, n.card, this.pictures, wide)
+      }
+      if (n.card.type === 'wall') {
+        const w = Math.round(Math.min(wide, 1800))
+        if (!n.painted.startsWith(`${w} `)) this.paintMini(n, this.rect(n.card))
+      }
+    }
+  }
+
+  /** Keeps the bar and the handles at the selection. */
+  private anchor() {
+    const { bar, cam, view } = this
+    const cards = this.chosen
+    const busy = !!(
+      this.writing ||
+      this.past ||
+      this.found ||
+      this.pen ||
+      (this.drag?.moved && this.drag.kind !== 'pan')
+    )
+    const one = cards.length === 1 && !busy
+    this.sizer.hidden = this.liner.hidden = !one
+    if (!cards.length || busy) {
+      if (bar) bar.style.visibility = 'hidden'
+      return
+    }
+    const r = bounds(cards.map((c) => this.rect(c)))
+    const [x, y, X, Y] = [
+      cam.x + r.x * cam.z,
+      cam.y + r.y * cam.z,
+      cam.x + (r.x + r.w) * cam.z,
+      cam.y + (r.y + r.h) * cam.z,
+    ]
+    if (bar) {
+      const [w, h] = [bar.offsetWidth, bar.offsetHeight]
+      const above = y - h - 14 >= this.room.top - 8
+      bar.style.visibility = 'visible'
+      bar.style.transform = `translate(${Math.round(clamp((x + X) / 2 - w / 2, 8, Math.max(8, view.w - w - 8)))}px,${Math.round(
+        clamp(above ? y - h - 14 : Y + 14, this.room.top - 8, view.h - h - this.room.bottom),
+      )}px)`
+    }
+    if (one) {
+      this.sizer.style.transform = `translate(${X}px,${Y}px)`
+      this.liner.style.transform = `translate(${X}px,${(y + Y) / 2}px)`
+    }
+  }
+
+  // The camera
+
+  private at(p: Point): Point {
+    return { x: (p.x - this.cam.x) / this.cam.z, y: (p.y - this.cam.y) / this.cam.z }
+  }
+  get centre(): Point {
+    return this.at({ x: this.view.w / 2, y: (this.room.top + this.view.h - this.room.bottom) / 2 })
+  }
+
+  private look(cam: Camera) {
+    this.cam = cam
+    this.onZoom(cam.z)
+    this.askToMove()
+    this.settle()
+  }
+
+  zoomAt(p: Point, by: number) {
+    this.flight++
+    const z = clamp(this.cam.z * by, ZOOM.least, ZOOM.most)
+    const k = z / this.cam.z
+    this.look({ z, x: p.x - (p.x - this.cam.x) * k, y: p.y - (p.y - this.cam.y) * k })
+    this.through()
+  }
+  zoomBy(by: number) {
+    this.zoomAt({ x: this.view.w / 2, y: this.view.h / 2 }, by)
+  }
+
+  private fitting(r: Rect, most = 1, pad = this.room.side): Camera {
+    const { w, h } = this.view
+    const side = Math.min(pad, w * 0.06)
+    const { top, bottom } = this.room
+    const z = clamp(Math.min((w - 2 * side) / r.w, (h - top - bottom) / r.h), ZOOM.least, most)
+    return { z, x: (w - r.w * z) / 2 - r.x * z, y: top + (h - top - bottom - r.h * z) / 2 - r.y * z }
+  }
+
+  fit(slow = true) {
+    return this.fly(this.fitting(contentOf(this.cards)), slow ? 550 : 0)
+  }
+  fitTo(r: Rect, most?: number) {
+    return this.fly(this.fitting(r, most), 550)
+  }
+
+  private fly(to: Camera, ms: number): Promise<void> {
+    const flight = ++this.flight
+    if (!ms || still()) {
+      this.look(to)
+      return Promise.resolve()
+    }
+    const from = this.cam
+    const { w, h } = this.view
+    const mid = (c: Camera) => ({ x: (w / 2 - c.x) / c.z, y: (h / 2 - c.y) / c.z })
+    const [a, b] = [mid(from), mid(to)]
+    const start = performance.now()
+    return new Promise((done) => {
+      const step = (now: number) => {
+        if (flight !== this.flight) return done()
+        const p = clamp((now - start) / ms, 0, 1)
+        if (p === 1) {
+          this.look(to)
+          return done()
+        }
+        const e = p < 0.5 ? 4 * p ** 3 : 1 - (-2 * p + 2) ** 3 / 2
+        const z = from.z * (to.z / from.z) ** e
+        // As the scale goes, so the middle goes: what is flown to stays on its way straight.
+        const k = Math.abs(to.z / from.z - 1) < 0.01 ? e : (1 / z - 1 / from.z) / (1 / to.z - 1 / from.z)
+        this.look({ z, x: w / 2 - (a.x + (b.x - a.x) * k) * z, y: h / 2 - (a.y + (b.y - a.y) * k) * z })
+        requestAnimationFrame(step)
+      }
+      requestAnimationFrame(step)
+    })
+  }
+
+  // From wall to wall
+
+  /** Shows a wall, all of it, or as the camera given sees it. */
+  open(wall: string, cam?: Camera) {
+    this.finish()
+    this.flight++
+    this.tween++
+    this.wall = wall
+    this.selected.clear()
+    this.shown.clear()
+    this.line = null
+    this.drag = null
+    this.far = false
+    for (const n of this.nodes.values()) n.el.remove()
+    this.nodes.clear()
+    this.look(cam ?? this.fitting(contentOf(this.cards)))
+    this.frame()
+    this.onWall(wall)
+    this.onChange()
+  }
+
+  /** Zoomed far enough into a wall's card, one is in that wall; far enough out of a wall, back in the one around it. The
+   * camera does not jump: the card shows the wall itself, smaller. */
+  private through() {
+    if (this.past || this.found || this.drag || this.writing) return
+    const { w, h } = this.view
+    const mid = this.at({ x: w / 2, y: h / 2 })
+    for (const c of this.cards)
+      if (
+        c.type === 'wall' &&
+        this.live.cards(c.to).length &&
+        holds(rectOf(c), mid) &&
+        (c.w * this.cam.z > w * 0.92 || c.h * this.cam.z > h * 0.98)
+      )
+        return this.into(c)
+    const door = this.store.door(this.wall)
+    if (!door || !this.cards.length) return
+    const z = this.cam.z / lens(rectOf(door), contentOf(this.cards)).m
+    if (door.w * z < w * 0.6 && door.h * z < h * 0.66) this.out(door)
+  }
+  private into(c: Card) {
+    const { m, x, y } = lens(rectOf(c), contentOf(this.live.cards(c.to)))
+    const { cam } = this
+    this.open(c.to, { z: cam.z * m, x: cam.x + cam.z * x, y: cam.y + cam.z * y })
+  }
+  private out(door: Card) {
+    const { m, x, y } = lens(rectOf(door), contentOf(this.cards))
+    const z = this.cam.z / m
+    this.open(door.wall, { z, x: this.cam.x - z * x, y: this.cam.y - z * y })
+  }
+
+  /** Goes to a wall from wherever this is, through its card when it is on this wall, and to a card on it. */
+  async visit(wall: string, card?: string) {
+    const target = () => {
+      const c = card && this.card(card)
+      return c ? this.fitTo(rectOf(c), 1.3) : this.fit()
+    }
+    if (wall === this.wall) return target()
+    const door = this.cards.find((c) => c.type === 'wall' && c.to === wall)
+    if (door && this.live.cards(wall).length && !still()) {
+      const flight = this.flight + 1
+      await this.fly(this.fitting(rectOf(door), 9, 0), 450)
+      if (this.flight !== flight) return
+      this.into(door)
+    } else this.open(wall)
+    return target()
+  }
+
+  // Changing the wall
+
+  /** Shows a change of places as a movement. */
+  private glide(change: () => void) {
+    if (still()) return change()
+    const before = new Map(this.cards.map((c) => [c.id, this.rect(c)]))
+    change()
+    const run = ++this.tween
+    const moves = this.cards.flatMap((c) => {
+      const [from, to] = [before.get(c.id), rectOf(c)]
+      return from && (from.x !== to.x || from.y !== to.y || from.w !== to.w || from.h !== to.h)
+        ? [{ id: c.id, from, to }]
+        : []
+    })
+    const start = performance.now()
+    const step = (now: number) => {
+      if (run !== this.tween) return
+      const p = clamp((now - start) / 480, 0, 1)
+      const e = 1 - (1 - p) ** 4
+      const mix = (a: number, b: number) => a + (b - a) * e
+      this.shown.clear()
+      if (p < 1) {
+        for (const { id, from, to } of moves)
+          this.shown.set(id, { x: mix(from.x, to.x), y: mix(from.y, to.y), w: mix(from.w, to.w), h: mix(from.h, to.h) })
+        requestAnimationFrame(step)
+      } else this.repaint()
+      this.ask()
+    }
+    step(start)
+  }
+
+  select(ids: Iterable<string>) {
+    this.selected = new Set(ids)
+    this.line = null
+    this.ask()
+    this.onChange()
+  }
+  selectAll() {
+    this.select(this.cards.map((c) => c.id))
+  }
+
+  private get top() {
+    return this.cards.reduce((z, c) => Math.max(z, c.z), 0)
+  }
+
+  /** Puts new cards on the wall, around a point or the middle of what is seen, and selects them. */
+  add(cards: Partial<Card>[], at?: Point): string[] {
+    if (this.past) return []
+    let ids: string[] = []
+    const made = cards.map((c) => ({ w: 260, x: 0, y: 0, ...c }) as Card)
+    const h = (c: Card) => c.h || 60
+    // A few come side by side; the person tidies them, or leaves them.
+    const columns = Math.ceil(Math.sqrt(made.length))
+    const wide = Math.max(...made.map((c) => c.w)) + 20
+    const heights = Array<number>(columns).fill(0)
+    const placed = made.map((c, i) => {
+      const k = made.length < 4 ? i % columns : heights.indexOf(Math.min(...heights))
+      const p = { x: k * wide, y: heights[k]! }
+      heights[k]! += h(c) + 20
+      return { ...c, ...p }
+    })
+    const all = bounds(placed.map((c) => ({ x: c.x, y: c.y, w: c.w, h: h(c) })))
+    const top = this.top
+    const box = { x: 0, y: 0, w: all.w, h: Math.max(all.h, 100) }
+    const free = at ? undefined : this.freeSpot(box)
+    const corner = free ?? { x: at!.x - all.w / 2, y: at!.y - Math.min(all.h / 2, 200) }
+    this.store.edit((d) => {
+      ids = placed.map((c, i) =>
+        d.add('card', {
+          ...c,
+          wall: this.wall,
+          z: top + 1 + i,
+          x: Math.round(corner.x + c.x),
+          y: Math.round(corner.y + c.y),
+        }),
+      )
+    })
+    this.select(ids)
+    this.reveal(bounds(this.chosen.map(rectOf)))
+    return ids
+  }
+
+  /** The place nearest to the middle of the window where a box lies on no other card. */
+  private freeSpot({ w, h }: Rect): Point {
+    const { centre } = this
+    const taken = this.cards.filter((c) => c.type !== 'zone').map(rectOf)
+    // In a section or out of it, never across its edge or on its name.
+    const zones = this.cards.filter((c) => c.type === 'zone').map(rectOf)
+    const across = (p: Rect) =>
+      zones.some(
+        (r) => meets(r, p) && (p.x < r.x || p.y < r.y + TITLE || p.x + p.w > r.x + r.w || p.y + p.h > r.y + r.h),
+      )
+    const free = (p: Rect) => !across(p) && !taken.some((r) => meets(r, p))
+    const start = { x: centre.x - w / 2, y: centre.y - h / 2 }
+    const step = 40
+    for (let ring = 0; ring < 60; ring++) {
+      let best: Point | undefined
+      let far = Infinity
+      for (let i = -ring; i <= ring; i++)
+        for (const [dx, dy] of [
+          [i, -ring],
+          [i, ring],
+          [-ring, i],
+          [ring, i],
+        ] as const) {
+          const p = { x: start.x + dx * step, y: start.y + dy * step }
+          const d = Math.hypot(dx, dy)
+          if (d < far && free({ x: p.x - 16, y: p.y - 16, w: w + 32, h: h + 32 })) {
+            best = p
+            far = d
+          }
+        }
+      if (best) return best
+    }
+    return start
+  }
+
+  /** Moves the window as little as it takes to see a box. */
+  private reveal(r: Rect) {
+    const { cam, view, room } = this
+    const over = (from: number, to: number, a: number, b: number) =>
+      from < a ? a - from : to > b ? Math.max(b - to, a - from) : 0
+    const dx = over(cam.x + r.x * cam.z, cam.x + (r.x + r.w) * cam.z, 20, view.w - 20)
+    const dy = over(cam.y + r.y * cam.z, cam.y + (r.y + r.h) * cam.z, room.top, view.h - room.bottom)
+    if (dx || dy) void this.fly({ z: cam.z, x: cam.x + dx, y: cam.y + dy }, this.writing ? 0 : 350)
+  }
+
+  write(kind: 'note' | 'todo' | 'big' = 'note', at?: Point) {
+    const text = kind === 'todo' ? '[ ] ' : kind === 'big' ? '# ' : ''
+    const [id] = this.add(
+      [{ type: 'note', text, w: kind === 'big' ? 640 : 280, size: kind === 'big' ? 'big' : '' }],
+      at && { x: at.x + 130, y: at.y + 30 },
+    )
+    if (id) this.edit(id, true)
+  }
+
+  /** A new wall, as a card on this one. */
+  addWall(title: string) {
+    let id = ''
+    const { top } = this
+    const p = this.freeSpot({ x: 0, y: 0, w: 380, h: 270 })
+    this.store.edit((d) => {
+      const wall = d.add('wall', { title })
+      id = d.add('card', {
+        type: 'wall',
+        wall: this.wall,
+        to: wall,
+        w: 380,
+        h: 270,
+        x: Math.round(p.x),
+        y: Math.round(p.y),
+        z: top + 1,
+      })
+    })
+    this.select([id])
+    this.reveal(bounds(this.chosen.map(rectOf)))
+    this.edit(id, true)
+  }
+
+  /** A zone around what is selected, or an empty one. */
+  addZone(title: string) {
+    const cards = this.chosen.filter((c) => c.type !== 'zone')
+    const size = { x: 0, y: 0, w: 580, h: 330 }
+    const r = cards.length ? bounds(cards.map(rectOf)) : { ...size, ...this.freeSpot(size) }
+    let id = ''
+    this.store.edit((d) => {
+      id = d.add('card', {
+        type: 'zone',
+        wall: this.wall,
+        text: title,
+        x: Math.round(r.x - 22),
+        y: Math.round(r.y - 66),
+        w: Math.round(r.w + 44),
+        h: Math.round(r.h + 88),
+      })
+    })
+    this.select([id])
+    this.reveal(bounds(this.chosen.map(rectOf)))
+    this.edit(id, true)
+  }
+
+  remove() {
+    const cards = this.chosen
+    const { line } = this
+    if (this.past || (!cards.length && !line)) return 0
+    this.store.edit((d) => {
+      for (const c of cards) {
+        d.card(c.id, { gone: true })
+        if (c.type === 'wall') d.wall(c.to, { gone: true })
+      }
+      if (line) d.line(line, { gone: true })
+    })
+    this.select([])
+    return cards.length + (line ? 1 : 0)
+  }
+
+  duplicate() {
+    const cards = this.chosen.filter((c) => c.type !== 'wall')
+    if (this.past || !cards.length) return
+    const { top } = this
+    const now = new Map<string, string>()
+    this.store.edit((d) => {
+      for (const { id, ...c } of cards) now.set(id, d.add('card', { ...c, x: c.x + 28, y: c.y + 28, z: top + 1 }))
+      for (const l of this.live.lines(this.wall)) {
+        const [a, b] = [now.get(l.a), now.get(l.b)]
+        if (a && b) d.line(newID(), { wall: l.wall, a, b, text: l.text })
+      }
+    })
+    this.select(now.values())
+  }
+
+  paper(color: string) {
+    this.store.edit((d) => this.chosen.forEach((c) => c.type === 'note' && d.card(c.id, { color })))
+  }
+
+  /** The colours of the picture selected, as a card under it. */
+  palette() {
+    const [c] = this.chosen
+    if (!c?.colors.length) return
+    this.store.edit((d) =>
+      d.add('card', {
+        type: 'palette',
+        wall: this.wall,
+        colors: c.colors,
+        x: c.x,
+        y: c.y + c.h + 14,
+        w: c.w,
+        h: 100,
+        z: this.top + 1,
+      }),
+    )
+  }
+
+  /** Puts the wall, or what is selected, in order. */
+  tidy(order: Order = 'reading') {
+    if (this.past) return
+    const all = this.live.cards(this.wall)
+    const chosen = this.chosen
+    const next = tidy(all, chosen, order)
+    this.glide(() => this.store.edit((d) => next.forEach((c) => d.card(c.id, { x: c.x, y: c.y, w: c.w, h: c.h }))))
+    if (!chosen.length) void this.fit()
+  }
+
+  undo(redo = false) {
+    if (this.past) return
+    this.finish()
+    this.glide(() => (redo ? this.store.redo() : this.store.undo()))
+  }
+
+  /** Moves the selection a little: the arrow keys. */
+  nudge(dx: number, dy: number) {
+    if (this.past) return
+    this.store.edit((d) => this.carried(this.chosen).forEach((c) => d.card(c.id, { x: c.x + dx, y: c.y + dy })))
+  }
+
+  /** The next card, as one reads the wall: the Tab key. */
+  step(back: boolean) {
+    const cards = [...this.cards].sort(reading(60))
+    if (!cards.length) return
+    const i = cards.findIndex((c) => this.selected.has(c.id))
+    const next = cards[(i + (back ? (i < 0 ? 0 : -1) : 1) + cards.length) % cards.length]!
+    this.select([next.id])
+    const r = rectOf(next)
+    const seen = this.window
+    if (r.x < seen.x || r.y < seen.y || r.x + r.w > seen.x + seen.w || r.y + r.h > seen.y + seen.h)
+      void this.fitTo(r, this.cam.z)
+    return next
+  }
+
+  /** Cards, with what is in the zones among them. */
+  private carried(cards: Card[]): Card[] {
+    const all = this.live.cards(this.wall)
+    const set = new Map(cards.map((c) => [c.id, c]))
+    for (const z of cards) if (z.type === 'zone') for (const c of inside(z, all)) set.set(c.id, c)
+    return [...set.values()]
+  }
+
+  // Writing
+
+  /** Opens a card's words. A card is written in place, in a field that looks like it. */
+  edit(id: string, fresh = false) {
+    const c = this.card(id)
+    if (!c || this.past || !['note', 'link', 'zone', 'wall'].includes(c.type)) return
+    this.finish()
+    if (this.cam.z < 0.55)
+      this.look({ ...this.fitting(rectOf(c), 1), z: Math.max(0.55, Math.min(1, this.fitting(rectOf(c), 1).z)) })
+    this.writing = id
+    this.fresh = fresh
+    this.frame()
+    const title = c.type === 'zone' || c.type === 'wall'
+    const field = document.createElement(title ? 'input' : 'textarea')
+    this.field = field
+    field.className = `field field-${c.type}${c.size === 'big' ? ' field-big' : ''}`
+    field.value = c.type === 'wall' ? this.live.title(c.to) : c.text
+    field.dir = 'auto'
+    const el = this.nodes.get(id)?.el
+    if (c.type === 'zone' || !el) {
+      field.style.transform = `translate(${c.x + 22}px,${c.y + 14}px)`
+      field.style.width = `${c.w - 44}px`
+      this.world.append(field)
+    } else {
+      el.classList.add('writing')
+      el.append(field)
+    }
+    const grow = () => {
+      if (!(field instanceof HTMLTextAreaElement) || !el) return
+      field.style.height = '0'
+      const words = heightOf(linesOf(field.value, c.w - 2 * PAD.x, c.size)) + 2 * PAD.y
+      const h = Math.max(words, field.scrollHeight)
+      field.style.height = `${h}px`
+      el.style.height = `${h}px`
+    }
+    grow()
+    field.addEventListener('input', grow)
+    field.addEventListener('keydown', (e) => {
+      e.stopPropagation()
+      if ((e as KeyboardEvent).isComposing) return
+      const { key, metaKey, ctrlKey, shiftKey } = e as KeyboardEvent
+      if (key === 'Escape' || (key === 'Enter' && (title || metaKey || ctrlKey))) {
+        e.preventDefault()
+        this.finish()
+        this.stage.focus()
+      } else if (
+        key === 'Enter' &&
+        !shiftKey &&
+        field.selectionStart === field.selectionEnd &&
+        field.selectionStart !== null
+      ) {
+        const next = nextLine(field.value, field.selectionStart)
+        if (next.at === field.selectionStart + 1) return
+        e.preventDefault()
+        field.value = next.text
+        field.setSelectionRange(next.at, next.at)
+        grow()
+      }
+    })
+    field.addEventListener('blur', () => this.field === field && this.finish())
+    field.focus({ preventScroll: true })
+    if (title) field.select()
+    else field.setSelectionRange(field.value.length, field.value.length)
+    this.onChange()
+  }
+
+  /** Keeps what was written. A note left empty goes away. */
+  finish() {
+    const { field, writing } = this
+    if (!field || !writing) return
+    this.field = this.writing = null
+    const text = field.value.trimEnd().slice(0, 100_000)
+    field.remove()
+    const n = this.nodes.get(writing)
+    n?.el.remove()
+    this.nodes.delete(writing)
+    const c = this.card(writing)
+    if (c) {
+      const empty = !text.replace(/^(# |- |\[.\] )/, '').trim()
+      this.store.edit((d) => {
+        if (c.type === 'note' && empty) d.card(c.id, { gone: true })
+        else if (empty) return
+        else if (c.type === 'wall') d.wall(c.to, { title: text.trim() })
+        else d.card(c.id, { text })
+      }, this.fresh)
+    }
+    this.repaint()
+    this.onChange()
+  }
+
+  setPen(on: boolean) {
+    this.finish()
+    this.pen = on
+    this.stage.classList.toggle('pen', on)
+    this.select([])
+  }
+
+  setFound(ids: Set<string> | null) {
+    this.finish()
+    this.found = ids
+    this.ask()
+    if (ids?.size) {
+      const cards = this.cards.filter((c) => ids.has(c.id) && c.type !== 'zone')
+      if (cards.length) void this.fitTo(bounds(cards.map(rectOf)), 1.1)
+    }
+  }
+
+  setPast(past: Source | null) {
+    this.finish()
+    const moving = !!past && !!this.past
+    const change = () => {
+      this.past = past
+      if (this.selected.size) this.select([])
+      this.repaint()
+    }
+    if (moving || !past) this.glide(change)
+    else change()
+  }
+
+  hold(space: boolean) {
+    this.space = space
+    this.stage.classList.toggle('grab', space)
+  }
+
+  // Pointers
+
+  /** The card under a point. A zone is taken by its title, or anywhere once it is selected. */
+  private cardAt(p: Point): Card | undefined {
+    const cards = this.cards
+    for (let i = cards.length - 1; i >= 0; i--) {
+      const c = cards[i]!
+      const r = this.rect(c)
+      if (!holds(r, p)) continue
+      if (c.type !== 'zone' || p.y < r.y + TITLE || this.selected.has(c.id)) return c
+    }
+    return undefined
+  }
+
+  private here(e: { clientX: number; clientY: number }): Point {
+    return { x: e.clientX - this.corner.x, y: e.clientY - this.corner.y }
+  }
+  /** Where on the wall something was dropped. */
+  spot(e: { clientX: number; clientY: number }): Point {
+    return this.at(this.here(e))
+  }
+
+  private down = (e: PointerEvent) => {
+    const target = e.target as Element
+    if (this.field && (target === this.field || this.field.contains(target))) return
+    this.finish()
+    const p = this.here(e)
+    this.pointers.set(e.pointerId, p)
+    if (this.pointers.size === 2) {
+      const [a, b] = [...this.pointers.values()] as [Point, Point]
+      this.pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), mid: middle(a, b) }
+      this.drag = null
+      this.shown.clear()
+      this.guides = []
+      return
+    }
+    if (this.pointers.size > 2) return
+    const w = this.at(p)
+    const touch = e.pointerType === 'touch'
+    const pan = (tap: boolean): Drag => ({ kind: 'pan', from: p, cam: this.cam, moved: false, tap })
+    if (e.button === 1 || this.space || this.past) this.drag = pan(false)
+    else if (e.button) return void this.pointers.delete(e.pointerId)
+    else if (this.pen) this.drag = { kind: 'pen', points: [w], moved: false }
+    else if (this.sizer.contains(target) && this.chosen[0])
+      this.drag = { kind: 'size', from: w, card: this.chosen[0], rect: rectOf(this.chosen[0]), moved: false }
+    else if (this.liner.contains(target) && this.chosen[0])
+      this.drag = { kind: 'line', from: this.chosen[0].id, to: w, moved: false }
+    else if (target.closest('a, [data-tick]')) return void this.pointers.delete(e.pointerId)
+    else {
+      const c = this.cardAt(w)
+      // A finger moves the wall, and the cards that it has selected with a tap.
+      if (touch && !(c && this.selected.has(c.id))) this.drag = pan(true)
+      else if (c) {
+        if (e.shiftKey) {
+          const next = new Set(this.selected)
+          if (!next.delete(c.id)) next.add(c.id)
+          this.select(next)
+        } else if (!this.selected.has(c.id)) this.select([c.id])
+        this.drag = { kind: 'move', from: w, cards: this.carried(this.chosen), moved: false }
+      } else {
+        this.drag = {
+          kind: 'lasso',
+          from: w,
+          to: w,
+          keep: e.shiftKey ? new Set(this.selected) : new Set(),
+          moved: false,
+        }
+        if (!e.shiftKey) this.pick(w)
+      }
+    }
+    this.flight++
+    this.stage.setPointerCapture(e.pointerId)
+    this.stage.classList.toggle('grabbing', this.drag.kind === 'pan')
+  }
+
+  /** Selects the line under a point, or nothing. */
+  private pick(w: Point) {
+    const cards = new Map(this.cards.map((c) => [c.id, c]))
+    const rect = (id: string) => {
+      const c = cards.get(id)
+      return c && this.rect(c)
+    }
+    const l = lineAt(this.source.lines(this.wall), rect, w, 9 / this.cam.z)
+    this.select([])
+    this.line = l?.id ?? null
+    this.onChange()
+  }
+
+  private move = (e: PointerEvent) => {
+    if (!this.pointers.has(e.pointerId)) return
+    const p = this.here(e)
+    this.pointers.set(e.pointerId, p)
+    if (this.pinch && this.pointers.size >= 2) {
+      const [a, b] = [...this.pointers.values()] as [Point, Point]
+      const d = Math.hypot(a.x - b.x, a.y - b.y)
+      const mid = middle(a, b)
+      const { cam, pinch } = this
+      this.cam = { ...cam, x: cam.x + mid.x - pinch.mid.x, y: cam.y + mid.y - pinch.mid.y }
+      this.pinch = { d, mid }
+      return this.zoomAt(mid, d / pinch.d)
+    }
+    const { drag } = this
+    if (!drag) return
+    const w = this.at(p)
+    if (!drag.moved && drag.kind !== 'pen') {
+      const from =
+        drag.kind === 'pan'
+          ? drag.from
+          : drag.kind === 'line'
+            ? undefined
+            : { x: drag.from.x * this.cam.z + this.cam.x, y: drag.from.y * this.cam.z + this.cam.y }
+      if (from && Math.hypot(p.x - from.x, p.y - from.y) < 5) return
+    }
+    drag.moved = true
+    if (drag.kind === 'pan')
+      return this.look({ ...drag.cam, x: drag.cam.x + p.x - drag.from.x, y: drag.cam.y + p.y - drag.from.y })
+    if (drag.kind === 'pen') {
+      // The browser gathers what moved between two frames; a drawing needs all of it.
+      const all = e.getCoalescedEvents?.() ?? []
+      for (const q of all.length ? all : [e]) drag.points.push(this.at(this.here(q)))
+    } else if (drag.kind === 'lasso') {
+      drag.to = w
+      const r = between(drag.from, w)
+      this.selected = new Set(drag.keep)
+      for (const c of this.cards) {
+        const q = rectOf(c)
+        const whole = q.x > r.x && q.y > r.y && q.x + q.w < r.x + r.w && q.y + q.h < r.y + r.h
+        if (c.type === 'zone' ? whole : meets(q, r)) this.selected.add(c.id)
+      }
+    } else if (drag.kind === 'line') {
+      drag.to = w
+      const c = this.cardAt(w)
+      drag.over = c && c.id !== drag.from && c.type !== 'zone' ? c : undefined
+    } else if (drag.kind === 'size')
+      this.shown.set(drag.card.id, resized(drag.card, drag.rect, w.x - drag.from.x, w.y - drag.from.y))
+    else this.carry(drag, w, e.altKey)
+    this.ask()
+  }
+
+  private carry(drag: Extract<Drag, { kind: 'move' }>, w: Point, free: boolean) {
+    let [dx, dy] = [w.x - drag.from.x, w.y - drag.from.y]
+    this.guides = []
+    if (!free && this.cam.z > 0.2) {
+      const mine = new Set(drag.cards.map((c) => c.id))
+      const seen = this.window
+      const others = this.cards.filter((c) => !mine.has(c.id)).map(rectOf)
+      const box = bounds(drag.cards.map(rectOf))
+      const s = snap(
+        { ...box, x: box.x + dx, y: box.y + dy },
+        others.filter((r) => meets(r, seen)),
+        7 / this.cam.z,
+      )
+      dx += s.dx
+      dy += s.dy
+      this.guides = s.guides
+    }
+    for (const c of drag.cards) {
+      const r = rectOf(c)
+      this.shown.set(c.id, { ...r, x: r.x + dx, y: r.y + dy })
+    }
+  }
+
+  private cancel = (e: PointerEvent) => {
+    this.pointers.delete(e.pointerId)
+    this.pinch = null
+    this.drag = null
+    this.shown.clear()
+    this.guides = []
+    this.stage.classList.remove('grabbing')
+    this.ask()
+  }
+
+  private up = (e: PointerEvent) => {
+    if (!this.pointers.delete(e.pointerId)) return
+    if (this.pinch) {
+      if (!this.pointers.size) this.pinch = null
+      return
+    }
+    const { drag } = this
+    this.drag = null
+    this.guides = []
+    this.stage.classList.remove('grabbing')
+    if (!drag) return
+    const p = this.here(e)
+    if (!drag.moved) this.tap(drag, p, e.timeStamp)
+    else {
+      this.lastTap.at = 0
+      this.drop(drag)
+    }
+    this.ask()
+    this.onChange()
+  }
+
+  private tap(drag: Drag, p: Point, at: number) {
+    const again = at - this.lastTap.at < 380 && Math.hypot(p.x - this.lastTap.p.x, p.y - this.lastTap.p.y) < 14
+    this.lastTap = { at: again ? 0 : at, p }
+    if (drag.kind === 'pen' || drag.kind === 'size' || drag.kind === 'line' || (this.past && !again)) return
+    const w = this.at(p)
+    const c = this.cardAt(w)
+    if (again) return this.twice(c, w)
+    if (drag.kind === 'pan' && drag.tap) {
+      if (c) this.select([c.id])
+      else this.pick(w)
+    } else if (drag.kind === 'move' && c && this.selected.size > 1 && this.selected.has(c.id)) this.select([c.id])
+  }
+
+  /** Twice on a card opens it: its words, the wall behind it, the picture up close. Twice on the wall writes there. */
+  private twice(c: Card | undefined, w: Point) {
+    if (this.past) return
+    if (!c) return this.write('note', w)
+    if (c.type === 'wall') return void this.visit(c.to)
+    if (c.type === 'image') return void this.fly(this.fitting(rectOf(c), 4, 20), 450)
+    this.edit(c.id)
+  }
+
+  private drop(drag: Drag) {
+    const shown = new Map(this.shown)
+    this.shown.clear()
+    switch (drag.kind) {
+      case 'move': {
+        const { top } = this
+        const rest = this.cards.filter((c) => !shown.has(c.id))
+        this.store.edit((d) => {
+          for (const c of drag.cards) {
+            const r = shown.get(c.id)
+            if (!r) continue
+            // What is put on another card lies on top of it.
+            const over = c.type !== 'zone' && rest.some((o) => o.type !== 'zone' && o.z >= c.z && meets(rectOf(o), r))
+            d.card(c.id, { x: Math.round(r.x), y: Math.round(r.y), ...(over ? { z: top + 1 } : {}) })
+          }
+        })
+        return
+      }
+      case 'size': {
+        const r = shown.get(drag.card.id)
+        if (r)
+          this.store.edit((d) =>
+            d.card(drag.card.id, { w: Math.round(r.w), ...(drag.card.h ? { h: Math.round(r.h) } : {}) }),
+          )
+        return
+      }
+      case 'line': {
+        const { from, over, to } = drag
+        if (over) {
+          const there = this.live.lines(this.wall).some((l) => l.a === from && l.b === over.id)
+          if (!there) this.store.edit((d) => d.add('line', { wall: this.wall, a: from, b: over.id }))
+          return
+        }
+        // Let go over the wall, a new note is at the end of the line.
+        const a = this.card(from)
+        if (!a || distanceTo(this.rect(a), to) < 40) return
+        let id = ''
+        this.store.edit((d) => {
+          id = d.add('card', {
+            type: 'note',
+            wall: this.wall,
+            w: 260,
+            x: Math.round(to.x),
+            y: Math.round(to.y - 24),
+            z: this.top + 1,
+          })
+          d.add('line', { wall: this.wall, a: from, b: id })
+        })
+        this.select([id])
+        this.edit(id, true)
+        return
+      }
+      case 'pen': {
+        if (drag.points.length < 3) return
+        const r = bounds(drag.points.map((q) => ({ ...q, w: 0, h: 0 })))
+        const [w, h] = [Math.max(8, Math.round(r.w)), Math.max(8, Math.round(r.h))]
+        const path = smooth(drag.points.map((q) => ({ x: q.x - r.x, y: q.y - r.y })))
+        this.store.edit((d) =>
+          d.add('card', {
+            type: 'ink',
+            wall: this.wall,
+            x: Math.round(r.x),
+            y: Math.round(r.y),
+            w,
+            h,
+            size: `${w} ${h}`,
+            path,
+            z: this.top + 1,
+          }),
+        )
+      }
+    }
+  }
+
+  private wheel = (e: WheelEvent) => {
+    e.preventDefault()
+    const p = this.here(e)
+    const k = e.deltaMode ? 16 : 1
+    if (e.ctrlKey || e.metaKey) return this.zoomAt(p, Math.exp(-clamp(e.deltaY * k, -60, 60) * 0.011))
+    this.flight++
+    const [dx, dy] = e.shiftKey && !e.deltaX ? [e.deltaY * k, 0] : [e.deltaX * k, e.deltaY * k]
+    this.look({ ...this.cam, x: this.cam.x - dx, y: this.cam.y - dy })
+  }
+
+  /** Ticks a box in a note. */
+  tick(card: string, source: number) {
+    const c = this.live.cards(this.wall).find((o) => o.id === card)
+    if (c && !this.past) this.store.edit((d) => d.card(card, { text: toggleLine(c.text, source) }))
+  }
+
+  /** Names the line selected. */
+  nameLine(text: string) {
+    const { line } = this
+    if (line) this.store.edit((d) => d.line(line, { text: text.trim() }))
+  }
+  get lineNow(): Line | undefined {
+    return this.line ? this.source.lines(this.wall).find((l) => l.id === this.line) : undefined
+  }
+  /** Where on the screen the line selected has its name. */
+  get lineSpot(): Point | undefined {
+    const l = this.lineNow
+    const [a, b] = l ? [this.card(l.a), this.card(l.b)] : []
+    if (!a || !b) return undefined
+    const { mid } = curve(rectOf(a), rectOf(b))
+    return { x: mid.x * this.cam.z + this.cam.x, y: mid.y * this.cam.z + this.cam.y }
+  }
+
+  /** For the speed test: how many cards are elements now, and whether they are painted instead. */
+  get drawn() {
+    return { elements: this.nodes.size, far: this.far }
+  }
+}
+
+function handle(name: string): HTMLElement {
+  const el = document.createElement('div')
+  el.className = `handle ${name}`
+  el.hidden = true
+  return el
+}
+
+const within = (a: Rect, b: Rect) => a.x >= b.x && a.y >= b.y && a.x + a.w <= b.x + b.w && a.y + a.h <= b.y + b.h
+const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+const middle = (a: Point, b: Point): Point => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })
+const between = (a: Point, b: Point): Rect => ({
+  x: Math.min(a.x, b.x),
+  y: Math.min(a.y, b.y),
+  w: Math.abs(a.x - b.x),
+  h: Math.abs(a.y - b.y),
+})
+const distanceTo = (r: Rect, p: Point) =>
+  Math.hypot(Math.max(r.x - p.x, 0, p.x - r.x - r.w), Math.max(r.y - p.y, 0, p.y - r.y - r.h))
+
+/** Pictures and drawings keep their shape; text finds its own height. */
+function resized(c: Card, r: Rect, dx: number, dy: number): Rect {
+  const w = Math.max(c.type === 'ink' ? 16 : 90, r.w + dx)
+  if (c.type === 'image' || c.type === 'ink') return { ...r, w, h: (r.h * w) / r.w }
+  if (!c.h) return { ...r, w, h: rectOf({ ...c, w: Math.round(w) }).h }
+  return { ...r, w, h: Math.max(c.type === 'wall' ? HEAD + 60 : 70, r.h + dy) }
+}
+
+const INSIDE = ['type', 'text', 'color', 'picture', 'colors', 'url', 'to', 'path', 'size', 'w'] as const
+const differs = (a: Card, b: Card) => INSIDE.some((k) => a[k] !== b[k])

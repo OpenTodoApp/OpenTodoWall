@@ -1,0 +1,122 @@
+import type { Card } from '../data/model'
+import type { Pictures } from '../data/pictures'
+import { icon } from '../ui/icons'
+import { isDark } from './colour'
+import { LINK_TOP, linkText, PAD } from './geometry'
+import { site, type Source } from './paint'
+import { linesOf, looksOf } from './text'
+
+/** A card's inside, as elements: what the canvas paints when the card is far (paint.ts), sharp and with words that can be
+ * read aloud when it is near. */
+export function fill(el: HTMLElement, c: Card, pictures: Pictures, source: Source, wide: number) {
+  el.className = `card card-${c.type}${c.color ? ` paper-${c.color}` : ''}${c.size === 'big' ? ' big' : ''}`
+  switch (c.type) {
+    case 'image': {
+      const img = document.createElement('img')
+      img.draggable = false
+      img.decoding = 'async'
+      img.alt = c.text
+      show(img, c, pictures, wide)
+      el.style.backgroundColor = c.colors[0] ?? ''
+      el.replaceChildren(img)
+      return
+    }
+    case 'palette':
+      el.replaceChildren(
+        ...c.colors.map((color) => {
+          const i = make('span', 'swatch', color.slice(1))
+          i.style.backgroundColor = color
+          i.style.color = isDark(color) ? '#fff' : '#111'
+          return i
+        }),
+      )
+      return
+    case 'ink': {
+      const [w, h] = c.size.split(' ')
+      el.replaceChildren(svg(`0 0 ${w || c.w} ${h || c.h}`, c.path))
+      return
+    }
+    case 'wall':
+      el.replaceChildren(make('h3', 'door', source.title(c.to)), document.createElement('canvas'))
+      return
+    case 'link': {
+      const a = make('a', 'site', site(c.url)) as HTMLAnchorElement
+      a.href = /^https?:/.test(c.url) ? c.url : '#'
+      a.target = '_blank'
+      a.rel = 'noopener noreferrer'
+      a.append(icon('open'))
+      el.replaceChildren(a, words(c, LINK_TOP))
+      return
+    }
+    default:
+      el.replaceChildren(words(c, PAD.y))
+  }
+}
+
+/** The picture's file when it is shown large, the small one before. */
+export function show(img: HTMLImageElement, c: Card, pictures: Pictures, wide: number) {
+  const src = pictures.url(c.picture, wide <= 640)
+  if (img.dataset.src === src || (img.dataset.src && wide <= 640)) return
+  img.dataset.src = src
+  img.src = src
+}
+
+function words(c: Card, top: number): HTMLElement {
+  const box = make('div', 'words')
+  const looks = looksOf(c.size)
+  for (const l of linesOf(c.type === 'link' ? linkText(c) : c.text, c.w - 2 * PAD.x, c.size)) {
+    const line = make('div', `line line-${l.style}`)
+    line.dir = 'auto'
+    line.style.top = `${top + l.y}px`
+    line.style.left = `${PAD.x + looks[l.style].indent}px`
+    line.append(...linked(l.text))
+    box.append(line)
+    if (l.first && l.style === 'item') mark('span', 'bullet')
+    if (l.first && (l.style === 'todo' || l.style === 'done')) {
+      const b = mark('button', 'tick')
+      b.dataset.tick = String(l.source)
+      b.setAttribute('role', 'checkbox')
+      b.setAttribute('aria-checked', String(l.style === 'done'))
+      b.setAttribute('aria-label', l.text)
+      b.append(icon('check'))
+    }
+    function mark(tag: string, name: string) {
+      const m = make(tag, name)
+      m.style.top = `${top + l.y + l.height / 2}px`
+      m.style.left = `${PAD.x}px`
+      box.append(m)
+      return m
+    }
+  }
+  return box
+}
+
+/** Words, with the addresses in them as links. */
+export function linked(text: string): (string | HTMLElement)[] {
+  return text.split(/(https?:\/\/[^\s<>"]+)/).map((part, i) => {
+    if (i % 2 === 0) return part
+    const a = make('a', 'inline', part) as HTMLAnchorElement
+    a.href = part
+    a.target = '_blank'
+    a.rel = 'noopener noreferrer'
+    return a
+  })
+}
+
+function make(tag: string, name: string, text = ''): HTMLElement {
+  const el = document.createElement(tag)
+  el.className = name
+  if (text) el.textContent = text
+  return el
+}
+
+function svg(viewBox: string, d: string): SVGElement {
+  const NS = 'http://www.w3.org/2000/svg'
+  const s = document.createElementNS(NS, 'svg')
+  s.setAttribute('viewBox', viewBox)
+  s.setAttribute('preserveAspectRatio', 'none')
+  const p = document.createElementNS(NS, 'path')
+  p.setAttribute('d', d)
+  s.append(p)
+  return s
+}

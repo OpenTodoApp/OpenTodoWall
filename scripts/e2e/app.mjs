@@ -1,0 +1,286 @@
+// Uses the built app as a person does, on two devices, with the server going away in between.
+//   make e2e
+import { deflateSync, crc32 } from 'node:zlib'
+import { mkdirSync, readFileSync } from 'node:fs'
+import { enter, HOME, start } from './server.mjs'
+
+const shots = process.env.SHOTS
+if (shots) mkdirSync(shots, { recursive: true })
+let failed = 0
+const check = (what, ok, more = '') => {
+  if (!ok) failed++
+  console.log(`${ok ? '  ok ' : 'FAIL '} ${what}${ok ? '' : ` ${JSON.stringify(more)}`}`)
+}
+
+/** A picture of one colour, as a PNG file. */
+function png(w, h, [r, g, b]) {
+  const row = Buffer.concat([Buffer.from([0]), Buffer.alloc(w * 3, Buffer.from([r, g, b]))])
+  const part = (type, data) => {
+    const body = Buffer.concat([Buffer.from(type), data])
+    const [size, sum] = [Buffer.alloc(4), Buffer.alloc(4)]
+    size.writeUInt32BE(data.length)
+    sum.writeUInt32BE(crc32(body))
+    return Buffer.concat([size, body, sum])
+  }
+  const head = Buffer.alloc(13)
+  head.writeUInt32BE(w, 0)
+  head.writeUInt32BE(h, 4)
+  head.set([8, 2, 0, 0, 0], 8)
+  const data = deflateSync(Buffer.concat(Array(h).fill(row)))
+  return Buffer.concat([Buffer.from('\x89PNG\r\n\x1a\n', 'latin1'), part('IHDR', head), part('IDAT', data), part('IEND', Buffer.alloc(0))])
+}
+const FILES = [
+  ['sea', 600, 400, [10, 70, 120]],
+  ['rust', 400, 600, [150, 55, 30]],
+  ['moss', 500, 500, [90, 106, 53]],
+].map(([name, w, h, c]) => ({ name: `${name}.png`, mimeType: 'image/png', buffer: png(w, h, c) }))
+
+const app = await start()
+const errors = []
+const listen = (page, where) => {
+  page.on('pageerror', (e) => errors.push(`${where}: ${e.message}`))
+  page.on('console', (m) => m.type() === 'error' && !/Failed to load resource|ERR_CONNECTION|EventSource/.test(m.text()) && errors.push(`${where}: ${m.text()}`))
+}
+try {
+  const first = await app.browser.newContext({ viewport: { width: 1280, height: 800 }, locale: 'en-GB', acceptDownloads: true })
+  const page = await first.newPage()
+  page.setDefaultTimeout(6000)
+  listen(page, 'computer')
+  const shot = async (p, name) => {
+    if (!shots) return
+    await p.waitForTimeout(350)
+    await p.screenshot({ path: `${shots}/${name}.png` })
+  }
+  await page.goto(HOME)
+  await page.getByLabel('Code').waitFor()
+  await shot(page, 'setup')
+  await enter(page, true)
+  const cards = () => page.evaluate(() => window.store.cardsOf(window.board.wall).map(({ type, x, y, w, h, text, colors, color }) => ({ type, x, y, w, h, text, colors, color })))
+  const screen = (test) =>
+    page.evaluate((src) => {
+      const { board, store } = window
+      const c = store.cardsOf(board.wall).find(new Function('c', `return ${src}`))
+      const { x, y, z } = board.cam
+      const h = c.h || document.querySelector(`[data-id="${c.id}"]`)?.offsetHeight || 60
+      const left = document.querySelector('.stage').getBoundingClientRect().left
+      return { x: left + x + (c.x + c.w / 2) * z, y: y + (c.y + h / 2) * z, w: c.w * z, h: h * z }
+    }, test)
+  const sent = () => page.waitForFunction(async () => !(await window.store.db.outbox(1)).length && !(await window.store.db.pictures()).length, null, { polling: 100 })
+  const rest = () => page.waitForTimeout(700)
+  check('a new account has a wall', (await page.locator('.name').textContent()) === 'My wall')
+
+  // Writing
+  await page.mouse.dblclick(300, 250)
+  await page.keyboard.type('# Trip\n- ferry\nbread\n\n[ ] book the boat\npack')
+  await shot(page, 'writing')
+  await page.keyboard.press('Escape')
+  let all = await cards()
+  check('a list goes on by itself, and ends with an empty line', all[0]?.text === '# Trip\n- ferry\n- bread\n[ ] book the boat\n[ ] pack', all)
+  await page.getByRole('checkbox', { name: 'pack' }).click()
+  check('a box is ticked', (await cards())[0].text.endsWith('[x] pack'))
+  await page.mouse.dblclick(700, 650)
+  await page.keyboard.press('Escape')
+  check('an empty note goes away', (await cards()).length === 1)
+
+  // Pictures
+  await page.locator('input[type=file]').setInputFiles(FILES)
+  await page.waitForFunction(() => window.store.cardsOf(window.board.wall).length === 4)
+  all = await cards()
+  check('three pictures, with their colours and shapes', all.filter((c) => c.type === 'image' && c.colors.length).length === 3 && all.some((c) => c.w === 320 && c.h === 213), all)
+  await sent()
+
+  // Moving, connecting, undoing
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('0')
+  await rest()
+  const sea = await screen("c.text === 'sea'")
+  await page.mouse.move(sea.x, sea.y)
+  await page.mouse.down()
+  await page.mouse.move(sea.x - 30, sea.y + 60, { steps: 5 })
+  await page.mouse.up()
+  const moved = (await cards()).find((c) => c.text === 'sea')
+  check('a card is dragged', moved.y > all.find((c) => c.text === 'sea').y, moved)
+  await page.keyboard.press('Control+z')
+  await rest()
+  check('and goes back', (await cards()).find((c) => c.text === 'sea').y === all.find((c) => c.text === 'sea').y)
+  await page.keyboard.press('Control+Shift+z')
+  await rest()
+  check('and forth', (await cards()).find((c) => c.text === 'sea').y === moved.y)
+  const from = await screen("c.text === 'sea'")
+  const to = await screen("c.text === 'moss'")
+  await page.mouse.click(from.x, from.y)
+  await page.mouse.move(from.x + from.w / 2, from.y)
+  await page.mouse.down()
+  await page.mouse.move(to.x, to.y, { steps: 6 })
+  await page.mouse.up()
+  check('two cards are connected', (await page.evaluate(() => window.store.linesOf(window.board.wall).length)) === 1)
+  await page.mouse.click(from.x, from.y)
+  await page.getByRole('button', { name: 'Take its colours' }).click()
+  check('a palette from a picture', (await cards()).some((c) => c.type === 'palette' && c.colors.length))
+
+  // A section, tidying
+  await page.keyboard.press('Control+a')
+  await page.locator('.bar').getByRole('button', { name: 'Section' }).click()
+  await page.keyboard.type('Ideas')
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('t')
+  await rest()
+  await page.waitForTimeout(400)
+  all = await cards()
+  const zone = all.find((c) => c.type === 'zone')
+  check('a section holds what is in it when tidied', zone?.text === 'Ideas' && all.every((c) => c === zone || (c.x > zone.x && c.x + c.w < zone.x + zone.w && c.y > zone.y)), all)
+  await shot(page, 'wall')
+
+  // Drawing
+  await page.keyboard.press('d')
+  await page.mouse.move(1000, 200)
+  await page.mouse.down()
+  for (let i = 0; i < 12; i++) await page.mouse.move(1000 + i * 9, 200 + Math.sin(i) * 25)
+  await page.mouse.up()
+  await page.keyboard.press('Escape')
+  check('a drawing', (await cards()).some((c) => c.type === 'ink'))
+
+  // A link
+  await page.evaluate(() => {
+    const data = new DataTransfer()
+    data.setData('text/plain', 'https://example.com/a-place-to-stay')
+    dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true }))
+  })
+  check('a pasted address is a link', (await cards()).some((c) => c.type === 'link' && c.text === 'a place to stay'))
+
+  // A wall in a wall
+  await page.keyboard.press('0')
+  await rest()
+  await page.locator('.tools').getByRole('button', { name: 'Wall', exact: true }).click()
+  await page.keyboard.type('Kitchen')
+  await page.keyboard.press('Enter')
+  const outer = await page.evaluate(() => window.board.wall)
+  await page.keyboard.press('Enter')
+  await page.waitForFunction((w) => window.board.wall !== w, outer)
+  await shot(page, 'empty')
+  await page.keyboard.press('n')
+  await page.keyboard.type('Oak and brass')
+  await page.keyboard.press('Escape')
+  await page.locator('input[type=file]').setInputFiles(FILES.slice(0, 2))
+  await page.waitForFunction(() => window.store.cardsOf(window.board.wall).length === 3)
+  await rest()
+  await page.mouse.move(640, 400)
+  await page.keyboard.down('Control')
+  for (let i = 0; i < 40 && (await page.evaluate(() => window.board.wall)) !== outer; i++) {
+    await page.mouse.wheel(0, 40)
+    await page.waitForTimeout(30)
+  }
+  check('zooming out of a wall leads to the one around it', (await page.evaluate(() => window.board.wall)) === outer)
+  await shot(page, 'left')
+  for (let i = 0; i < 40 && (await page.evaluate(() => window.board.wall)) === outer; i++) {
+    await page.mouse.wheel(0, -40)
+    await page.waitForTimeout(30)
+  }
+  await page.keyboard.up('Control')
+  check('and zooming in goes back into it', (await page.evaluate(() => window.board.wall)) !== outer)
+  await page.goBack()
+  await sent()
+
+  // Searching
+  await page.keyboard.press('/')
+  await page.keyboard.type('oak')
+  check('words are found on another wall', (await page.locator('.find li').count()) === 1 && (await page.locator('.find li small').textContent()) === 'Kitchen')
+  await page.locator('.find input').fill('blue')
+  check('and a colour by its name', (await page.locator('.find li').count()) >= 2)
+  await shot(page, 'find')
+  await page.keyboard.press('Escape')
+
+  // Without a network
+  await page.evaluate(() => navigator.serviceWorker.ready)
+  await page.waitForTimeout(600)
+  await page.reload()
+  await page.waitForFunction(() => window.store?.state.cards.size > 5)
+  await page.waitForTimeout(3600) // the small pictures are copied once the app has been still for a while
+  await app.stop()
+  await page.reload()
+  await page.locator('.name').waitFor()
+  await page.waitForTimeout(500)
+  check('the app opens without its server', (await page.locator('.name').textContent()) === 'My wall')
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('0')
+  await rest()
+  const loaded = await page.evaluate(() => [...document.querySelectorAll('.card-image img')].map((i) => i.naturalWidth))
+  check('with its pictures', loaded.length > 0 && loaded.every(Boolean), loaded)
+  await page.keyboard.press('n')
+  await page.keyboard.type('Written on the ferry')
+  await page.keyboard.press('Escape')
+  await page.getByText('Offline. Changes are kept').waitFor()
+  await shot(page, 'offline')
+  await app.again()
+  const second = await app.browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'it-IT', colorScheme: 'dark' })
+  const phone = await second.newPage()
+  phone.setDefaultTimeout(6000)
+  listen(phone, 'phone')
+  await phone.goto(HOME)
+  await phone.getByLabel('Indirizzo email').fill('ada@example.com')
+  await phone.getByLabel('Password').fill('correct horse battery')
+  await shot(phone, 'signin-phone')
+  await phone.keyboard.press('Enter')
+  await phone.getByText('Written on the ferry').waitFor({ timeout: 15_000 })
+  check('what was written without a network arrives on the phone', true)
+  await shot(phone, 'phone')
+
+  // The phone's page
+  await phone.locator('.page').getByText('Written on the ferry').click()
+  await phone.locator('textarea').fill('Written on the ferry, twice')
+  await phone.locator('.trail').click({ position: { x: 5, y: 5 } })
+  await page.waitForFunction(() => window.store.cardsOf(window.board.wall).some((c) => c.text.endsWith('twice')))
+  check('and what the phone writes arrives here by itself', true)
+  await phone.getByRole('button', { name: 'Vedi come muro' }).click()
+  await phone.waitForTimeout(600)
+  await shot(phone, 'phone-wall')
+  await phone.getByRole('button', { name: 'Muri' }).click()
+  await shot(phone, 'phone-side')
+
+  // Going back in time
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'History' }).click()
+  const range = page.locator('.time input')
+  await page.waitForFunction(() => document.querySelector('.time input')?.max > 8)
+  const now = await cards()
+  await range.fill('4')
+  await page.waitForTimeout(700)
+  await shot(page, 'history')
+  await page.getByRole('button', { name: 'Go back to this' }).click()
+  const then = await cards()
+  check('the wall goes back to what it was', then.length < now.length && then.length > 0, [now.length, then.length])
+  await page.locator('.toast button').click()
+  check('and that can be undone', JSON.stringify(await cards()) === JSON.stringify(now))
+
+  // Taking it out
+  const take = async (name) => {
+    await page.getByRole('button', { name: 'Export' }).click()
+    const [d] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name }).click()])
+    return [d.suggestedFilename(), readFileSync(await d.path())]
+  }
+  const [zipName, zip] = await take('JSON Canvas')
+  check('JSON Canvas comes with its pictures and the walls inside', zipName === 'My wall.zip' && ['My wall.canvas', 'Kitchen.canvas', 'pictures/'].every((n) => zip.includes(n)))
+  const [picName, pic] = await take('Picture (PNG)')
+  check('the wall is saved as a picture', picName === 'My wall.png' && pic.length > 20_000, pic.length)
+  if (shots) (await import('node:fs')).writeFileSync(`${shots}/export.zip`, zip), (await import('node:fs')).writeFileSync(`${shots}/export.png`, pic)
+
+  // Leaving
+  await sent()
+  await page.getByRole('button', { name: 'Account' }).click()
+  await shot(page, 'account')
+  await page.getByRole('button', { name: 'Sign out' }).click()
+  await page.getByLabel('Password', { exact: true }).waitFor()
+  const left = await page.evaluate(
+    () => new Promise((ok) => (indexedDB.open('wall').onsuccess = (e) => (e.target.result.transaction('held').objectStore('held').count().onsuccess = (c) => ok(c.target.result)))),
+  )
+  check('signing out leaves nothing on the device', left === 0, left)
+} catch (e) {
+  failed++
+  console.error(e)
+  if (shots) for (const c of app.browser.contexts()) for (const p of c.pages()) await p.screenshot({ path: `${shots}/failed-${p.viewportSize().width}.png` }).catch(() => {})
+} finally {
+  await app.end()
+}
+check('no errors in the browser', !errors.length, errors)
+process.exit(failed ? 1 : 0)

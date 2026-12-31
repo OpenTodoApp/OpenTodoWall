@@ -1,0 +1,262 @@
+import { Clock, newID } from './clock'
+import type { DB } from './db'
+import { State, type Card, type Change, type Kind, type Line, type Value, type Wall } from './model'
+
+type Write = { kind: Kind; entity: string; field: string; value: Value }
+type Fields<T> = Partial<Omit<T, 'id'>>
+
+/** One thing a person did: what it wrote, and what was there before. */
+interface Step {
+  id: string
+  after: Write[]
+  before: Write[]
+}
+
+/** Collects what one step writes. */
+export class Draft {
+  readonly writes: Write[] = []
+  add(kind: 'card', fields: Fields<Card>): string
+  add(kind: 'line', fields: Fields<Line>): string
+  add(kind: 'wall', fields: Fields<Wall>): string
+  add(kind: Kind, fields: object): string {
+    const id = newID()
+    this.write(kind, id, fields)
+    return id
+  }
+  card(id: string, fields: Fields<Card>) {
+    this.write('card', id, fields)
+  }
+  line(id: string, fields: Fields<Line>) {
+    this.write('line', id, fields)
+  }
+  wall(id: string, fields: Fields<Wall>) {
+    this.write('wall', id, fields)
+  }
+  private write(kind: Kind, entity: string, fields: object) {
+    for (const [field, value] of Object.entries(fields))
+      this.writes.push({ kind, entity, field, value: value as Value })
+  }
+}
+
+/** The walls, as this device knows them. Every write is a step: applied at once, kept on the device, sent when there is a
+ * network, and undone as one. */
+export class Store {
+  readonly state = new State()
+  /** Goes up with every change; React and the board watch it. */
+  version = 0
+  /** Told after this device wrote something. */
+  onWrite: () => void = () => {}
+  private listeners = new Set<() => void>()
+  private undos: Step[] = []
+  private redos: Step[] = []
+  private saving: Promise<unknown> = Promise.resolve()
+  /** Set when the device could not keep a change: its storage is full, or closed. */
+  broken = false
+
+  constructor(
+    readonly db: DB,
+    readonly clock: Clock,
+  ) {}
+
+  static async open(db: DB): Promise<Store> {
+    let device = await db.about<string>('device')
+    if (!device) {
+      device = newID()
+      await db.setAbout('device', device)
+    }
+    const store = new Store(db, new Clock(device))
+    store.take(await db.held())
+    return store
+  }
+
+  subscribe = (listener: () => void) => {
+    this.listeners.add(listener)
+    return () => void this.listeners.delete(listener)
+  }
+  getVersion = () => this.version
+
+  tell() {
+    this.version++
+    for (const l of this.listeners) l()
+  }
+
+  /** Takes in changes from elsewhere. */
+  take(changes: Change[]) {
+    let news = false
+    for (const c of changes) {
+      this.clock.see(c.at)
+      news = this.state.apply(c) || news
+    }
+    if (news) this.tell()
+  }
+
+  /** Does one step. Fields that would not change are left out; a step that changes nothing is none. With `join` it is
+   * part of the last step: a note and its first words are written, and undone, as one. */
+  edit(make: (d: Draft) => void, join = false) {
+    const draft = new Draft()
+    make(draft)
+    const last = new Map<string, Write>()
+    for (const w of draft.writes) last.set(`${w.entity} ${w.field}`, w)
+    const after = [...last.values()].filter((w) => !same(this.state.value(w.kind, w.entity, w.field), w.value))
+    if (!after.length) return
+    const before = after.map((w) => {
+      // What did not exist before is gone after an undo; its other fields stay, for a redo.
+      const was = this.state.value(w.kind, w.entity, w.field)
+      return { ...w, value: was ?? w.value }
+    })
+    for (const w of after)
+      if (
+        this.state.value(w.kind, w.entity, 'gone') === undefined &&
+        !before.some((b) => b.entity === w.entity && b.field === 'gone')
+      ) {
+        before.push({ ...w, field: 'gone', value: true })
+        after.push({ ...w, field: 'gone', value: false })
+      }
+    this.redos = []
+    const open = join ? this.undos.pop() : undefined
+    const step = open ? joined(open, before, after) : { id: newID(), before, after }
+    // A card made and taken away in one step leaves nothing to undo.
+    if (!open || !isNothing(step)) this.undos.push(step)
+    if (this.undos.length > 200) this.undos.shift()
+    this.write(after, step.id)
+  }
+
+  get canUndo() {
+    return this.undos.length > 0
+  }
+  get canRedo() {
+    return this.redos.length > 0
+  }
+
+  undo() {
+    const step = this.undos.pop()
+    if (!step) return
+    this.redos.push(step)
+    this.write(step.before)
+  }
+
+  redo() {
+    const step = this.redos.pop()
+    if (!step) return
+    this.undos.push(step)
+    this.write(step.after)
+  }
+
+  private write(writes: Write[], step = newID()) {
+    const changes = writes.map((w): Change => ({ ...w, id: newID(), at: this.clock.stamp(), step }))
+    for (const c of changes) this.state.apply(c)
+    this.tell()
+    this.saving = this.saving
+      .then(() => this.db.keep(changes, true))
+      .then(() => this.onWrite())
+      .catch(() => {
+        this.broken = true
+        this.tell()
+      })
+  }
+
+  /** Resolves once everything done so far is kept on the device. */
+  settled(): Promise<unknown> {
+    return this.saving
+  }
+
+  // What is on the walls
+
+  /** The card that opens a wall from another, if there is one that is not gone. */
+  door(wall: string): Card | undefined {
+    return this.doors().get(wall)
+  }
+
+  private doorsAt = -1
+  private doorsNow = new Map<string, Card>()
+  private doors() {
+    if (this.doorsAt !== this.version) {
+      this.doorsAt = this.version
+      this.doorsNow = new Map()
+      for (const c of this.state.cards.values()) if (c.type === 'wall' && c.to && !c.gone) this.doorsNow.set(c.to, c)
+    }
+    return this.doorsNow
+  }
+
+  /** The walls from the outermost to this one. */
+  trail(wall: string): string[] {
+    const trail = [wall]
+    for (let up = this.door(wall)?.wall; up && !trail.includes(up); up = this.door(up)?.wall) trail.unshift(up)
+    return trail
+  }
+
+  /** Whether a wall can be opened: it is there, and so are the walls it is in. */
+  isOpen(wall: string): boolean {
+    return this.trail(wall).every((id) => this.state.walls.get(id)?.gone === false)
+  }
+
+  /** The walls in no other wall, oldest first. */
+  tops(): Wall[] {
+    return [...this.state.walls.values()].filter((w) => !w.gone && !this.door(w.id)).sort(byAge(this.state))
+  }
+
+  /** The walls that were deleted, the last one first. */
+  deleted(): Wall[] {
+    const at = (w: Wall) => this.state.at(w.id, 'gone') ?? ''
+    return [...this.state.walls.values()]
+      .filter((w) => w.gone && w.title !== '' && !this.door(w.id))
+      .sort((a, b) => (at(a) < at(b) ? 1 : -1))
+  }
+
+  cardsOf(wall: string): Card[] {
+    return this.on().cards.get(wall) ?? []
+  }
+  linesOf(wall: string): Line[] {
+    return this.on().lines.get(wall) ?? []
+  }
+
+  private onAt = -1
+  private onNow = { cards: new Map<string, Card[]>(), lines: new Map<string, Line[]>() }
+  private on() {
+    if (this.onAt !== this.version) {
+      this.onAt = this.version
+      this.onNow = byWall(this.state)
+    }
+    return this.onNow
+  }
+}
+
+/** The cards and lines of each wall that are not gone, the cards from the bottom to the top. */
+export function byWall(state: State) {
+  const cards = new Map<string, Card[]>()
+  const lines = new Map<string, Line[]>()
+  const push = <T>(map: Map<string, T[]>, key: string, value: T) => {
+    const list = map.get(key)
+    if (list) list.push(value)
+    else map.set(key, [value])
+  }
+  for (const c of state.cards.values()) if (!c.gone) push(cards, c.wall, c)
+  for (const list of cards.values())
+    list.sort((a, b) => Number(b.type === 'zone') - Number(a.type === 'zone') || a.z - b.z || (a.id < b.id ? -1 : 1))
+  for (const l of state.lines.values())
+    if (!l.gone && !state.cards.get(l.a)?.gone && !state.cards.get(l.b)?.gone) push(lines, l.wall, l)
+  return { cards, lines }
+}
+
+const byAge = (state: State) => (a: Wall, b: Wall) => {
+  const [x, y] = [state.at(a.id, 'gone') ?? '', state.at(b.id, 'gone') ?? '']
+  return x < y ? -1 : x > y ? 1 : 0
+}
+
+const same = (a: Value | undefined, b: Value) =>
+  a === b || (Array.isArray(a) && Array.isArray(b) && a.join() === b.join())
+
+function joined(step: Step, before: Write[], after: Write[]): Step {
+  const same = (a: Write) => (b: Write) => a.entity === b.entity && a.field === b.field
+  return {
+    id: step.id,
+    before: [...step.before, ...before.filter((w) => !step.before.some(same(w)))],
+    after: [...step.after.filter((w) => !after.some(same(w))), ...after],
+  }
+}
+
+const isNothing = (s: Step) =>
+  s.after.every((w) => {
+    const gone = (list: Write[]) => list.some((o) => o.entity === w.entity && o.field === 'gone' && o.value === true)
+    return gone(s.before) && gone(s.after)
+  })

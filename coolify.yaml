@@ -1,0 +1,17 @@
+# OpenTodo Wall on Coolify, built from this repository.
+services:
+  wall:
+    build: .
+    restart: unless-stopped
+    environment:
+      - SERVICE_URL_WALL_8080
+      - OTW_PUBLIC_URL=${SERVICE_URL_WALL}
+      - TZ=${TZ:-UTC}
+    volumes:
+      - wall-data:/data
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+
+volumes:
+  wall-data:

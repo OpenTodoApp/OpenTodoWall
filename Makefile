@@ -1,0 +1,35 @@
+# What CI runs. `make check` before every pull request.
+.PHONY: check web server specs build app speed image run
+
+check: web server specs app
+
+web:
+	cd web && npm ci --no-fund --no-audit && npm run check && npm test
+
+server:
+	./scripts/check-go.sh
+
+specs:
+	OPENSPEC_TELEMETRY=0 npx --yes @fission-ai/openspec@1.14.0 validate --all --strict
+
+build:
+	cd web && npm run build
+	CGO_ENABLED=0 go build -o opentodowall ./cmd/opentodowall
+
+# Uses every feature of the built app in a browser, on a computer and on a phone, with and without a network. Needs
+# Playwright and its Chromium: npm i -g playwright@$(cat .playwright-version) && playwright install chromium
+app: build
+	PLAYWRIGHT="$${PLAYWRIGHT:-$$(npm root -g)/playwright}" node scripts/e2e/app.mjs
+
+# Moves and zooms a wall of 1,000 cards, on a computer and on a phone four times slower. Not in CI: its runners share
+# their processors, so a time measured there means little.
+speed: build
+	PLAYWRIGHT="$${PLAYWRIGHT:-$$(npm root -g)/playwright}" node scripts/e2e/speed.mjs
+
+image:
+	docker build -t opentodowall .
+	./scripts/check-image.sh opentodowall
+
+# The built app on http://localhost:8080, with its data in ./.data.
+run: build
+	OTW_DATA_DIR=.data OTW_PUBLIC_URL=http://localhost:8080 ./opentodowall
