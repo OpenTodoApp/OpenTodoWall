@@ -40,3 +40,21 @@ On a small screen a wall SHALL open as a page, its cards in reading order under 
 
 - **WHEN** a wall with a section opens on a phone
 - **THEN** the section's name is a title with its cards below it
+
+### Requirement: Beginning
+
+An empty wall SHALL offer templates, each drawn small as it will be. Choosing one SHALL put its cards on the wall in one step, and give the wall its name unless the person named it.
+
+#### Scenario: A brainstorm
+
+- **WHEN** the person makes a new wall and chooses Brainstorm
+- **THEN** the wall is called Brainstorm and has the question with ideas around it
+
+### Requirement: Duplicating
+
+A wall SHALL be duplicated with its cards, lines and the walls inside it. The copy SHALL share nothing with the first: a change to one is not seen on the other. Comments stay with the first.
+
+#### Scenario: A wall used as a template
+
+- **WHEN** the person duplicates a wall and changes the copy
+- **THEN** the first is as it was

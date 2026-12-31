@@ -11,7 +11,7 @@ import { coloursOf } from './board/paint'
 import type { Card } from './data/model'
 import { isBoard, OPENS, planOf } from './bring/files'
 import { had } from './bring/pictures'
-import { countOf, put, type Plan } from './bring/plan'
+import { countOf, fill, put, type Plan, type PlannedWall } from './bring/plan'
 import { ACCEPT } from './data/pictures'
 import { asCanvas, asPicture, fileName, save } from './export'
 import { colourNamed, DOTS, find, type Found } from './find'
@@ -20,6 +20,7 @@ import { fetched, takeIncoming, type Incoming } from './incoming'
 import { Comments } from './Comments'
 import { crowdOf, initials, Presence, type Crowd } from './people'
 import { Present } from './Present'
+import { Templates } from './Templates'
 import { Share } from './Share'
 import { Page } from './Page'
 import { Shelf, SHELF } from './Shelf'
@@ -430,6 +431,10 @@ export function Shell({
     }
     await addFiles(files, end(to), from)
   }
+  const begin = (w: PlannedWall) => {
+    fill(store, wall, w, !guest && [t.newWall, t.untitled].includes(title))
+    if (!page) void board?.visit(wall)
+  }
   const takeOut = async (what: 'picture' | 'canvas') => {
     setOpen(null)
     if (!board) return
@@ -567,7 +572,6 @@ export function Shell({
             if (tick && card) board?.tick(card.dataset.id!, Number(tick.dataset.tick))
           }}
         />
-        {!page && here && !store.cardsOf(wall).length && !board?.past && mayEdit && <p className="hint">{t.empty}</p>}
         {page && here && (
           <Page
             store={store}
@@ -580,6 +584,13 @@ export function Shell({
             invite={mayTalk && !mayEdit}
             onComment={mayTalk ? (id) => (board?.select([id]), setBeside('comments')) : undefined}
           />
+        )}
+
+        {here && !store.cardsOf(wall).length && !board?.past && mayEdit && (
+          <div className="hint">
+            <p>{page ? t.emptyPhone : t.empty}</p>
+            <Templates onPick={begin} />
+          </div>
         )}
 
         <header className="top">
@@ -773,9 +784,7 @@ export function Shell({
             {mayEdit && one && one.type !== 'ink' && one.type !== 'palette' && one.type !== 'image' && (
               <Button icon="pen" label={t.edit} onClick={() => board.edit(one.id)} />
             )}
-            {mayEdit && one?.type !== 'wall' && (
-              <Button icon="copy" label={t.duplicate} onClick={() => board.duplicate()} />
-            )}
+            {mayEdit && <Button icon="copy" label={t.duplicate} onClick={() => board.duplicate()} />}
             {mayEdit && <Button icon="trash" label={t.delete} onClick={remove} />}
           </div>
         )}

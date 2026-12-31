@@ -1,7 +1,7 @@
 import { heightOfCard, inside, rectOf } from '../board/geometry'
 import type { Added } from '../data/pictures'
 import type { Card } from '../data/model'
-import type { Store } from '../data/store'
+import type { Draft, Store } from '../data/store'
 
 /** A card to be made. */
 export interface Piece extends Partial<Omit<Card, 'id' | 'wall'>> {
@@ -57,21 +57,35 @@ export function put(store: Store, plan: Plan, had: Map<string, Added>, place?: {
     for (const [key, w] of plan.walls) ids.set(key, d.add('wall', { title: w.title }))
     if (place) door = d.add('card', { w: 380, h: 270, ...place, type: 'wall', to: ids.get(plan.first)! })
     const doors = new Set([plan.first])
-    for (const [key, w] of plan.walls) {
-      const wall = ids.get(key)!
-      const cards = laidOut(w.pieces.map((p) => cardOf(p, had, ids, doors, plan)))
-      const made = new Map<string, string>()
-      cards.forEach(({ card: { id: _, ...c }, key }, i) => made.set(key, d.add('card', { ...c, wall, z: i })))
-      for (const l of w.lines) {
-        const [a, b] = [made.get(l.a), made.get(l.b)]
-        if (a && b && a !== b) d.add('line', { wall, a, b, text: l.text })
-      }
-    }
+    for (const [key, w] of plan.walls)
+      write(
+        d,
+        ids.get(key)!,
+        w.pieces.map((p) => cardOf(p, had, ids, doors, plan)),
+        w.lines,
+      )
   })
   return { wall: ids.get(plan.first)!, door }
 }
 
-interface Made {
+function write(d: Draft, wall: string, all: Made[], lines: PlannedWall['lines']) {
+  const made = new Map<string, string>()
+  laidOut(all).forEach(({ card: { id: _, ...c }, key }, i) => made.set(key, d.add('card', { ...c, wall, z: i })))
+  for (const l of lines) {
+    const [a, b] = [made.get(l.a), made.get(l.b)]
+    if (a && b && a !== b) d.add('line', { wall, a, b, text: l.text })
+  }
+}
+
+/** Puts what is planned on a wall that is there and empty, with its name unless the person gave it one. */
+export function fill(store: Store, wall: string, { title, pieces, lines }: PlannedWall, rename: boolean) {
+  store.edit((d) => {
+    if (rename) d.wall(wall, { title })
+    write(d, wall, pieces.map(planned), lines)
+  })
+}
+
+export interface Made {
   key: string
   column?: string
   /** How tall it was where it came from; 0 when that is not known. */
@@ -81,10 +95,18 @@ interface Made {
 
 const BLANK = { id: '', wall: '', x: 0, y: 0, w: 280, h: 0, z: 0, text: '', colors: [], size: '', url: '' }
 
+/** A piece that needs nothing from elsewhere: no picture, no other wall. */
+export const planned = ({ key, column, to: _, ...said }: Piece): Made => ({
+  key,
+  column,
+  was: said.h ?? 0,
+  card: { ...BLANK, type: 'note', ...said } as Card,
+})
+
 function cardOf(p: Piece, had: Map<string, Added>, ids: Map<string, string>, doors: Set<string>, plan: Plan): Made {
-  const { key, column, picture, to, ...said } = p
-  const made = { key, column, was: p.h ?? 0 }
-  const c = { ...BLANK, type: 'note', ...said } as Card
+  const { picture, to, ...said } = p
+  const made = planned(said)
+  const c = made.card
   if (p.type === 'image') {
     const file = had.get(picture ?? '')
     if (file) {
@@ -106,7 +128,7 @@ function cardOf(p: Piece, had: Map<string, Added>, ids: Map<string, string>, doo
     if (c.to) c.text = ''
   }
   if (c.type === 'note' || c.type === 'link' || c.type === 'task') c.h = 0
-  return { ...made, card: c }
+  return made
 }
 
 /** Gives every card its place: columns one card under the other, and what a card that is taller here would now cover

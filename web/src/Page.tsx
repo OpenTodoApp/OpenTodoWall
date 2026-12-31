@@ -37,7 +37,7 @@ export function Page({
   const [writing, setWriting] = useState<string | null>(null)
   const all = store.cardsOf(wall)
   const parts = useMemo(() => partsOf(all), [all])
-  if (!all.length) return <div className="page empty">{t.emptyPhone}</div>
+  if (!all.length) return <div className="page" />
 
   const said = store.commentsOf(wall)
   const card = (c: Card) => {

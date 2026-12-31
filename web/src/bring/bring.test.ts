@@ -7,7 +7,8 @@ import { Store } from '../data/store'
 import { zip } from '../export'
 import { planOf } from './files'
 import { boardIn, milanotePlan, wordsOf } from './milanote'
-import { paperOf, put, type Plan } from './plan'
+import { fill, paperOf, put, type Plan } from './plan'
+import { templates } from '../templates'
 import { unzip } from './unzip'
 import { plain } from './words'
 
@@ -277,4 +278,32 @@ it('finds the nearest paper', () => {
     '',
   ])
   expect(plain('**a** and `b` 2*3*4 [x](https://e.example)')).toBe('a and b 2*3*4 x (https://e.example)')
+})
+
+it('begins from a template, and copies a wall with the walls in it', async () => {
+  const store = await Store.open(await DB.open('templates'))
+  let wall = ''
+  for (const { wall: planned } of templates()) {
+    store.edit((d) => (wall = d.add('wall', { title: 'New wall' })))
+    fill(store, wall, planned, true)
+    expect(store.state.walls.get(wall)!.title).toBe(planned.title)
+    expect(store.cardsOf(wall)).toHaveLength(planned.pieces.length)
+    expect(store.linesOf(wall)).toHaveLength(planned.lines.length)
+    expect(store.cardsOf(wall).some((c) => JSON.stringify(c).includes('undefined'))).toBe(false)
+  }
+  let [inner, copy] = ['', '']
+  store.edit((d) => {
+    inner = d.add('wall', { title: 'Inner' })
+    const a = d.add('card', { wall: inner, text: 'deep' })
+    d.add('line', { wall: inner, a, b: d.add('card', { wall: inner, text: 'deeper', z: 1 }), text: 'to' })
+    d.add('card', { wall, type: 'wall', to: inner })
+  })
+  store.edit((d) => (copy = store.copyWall(d, wall, 'Again')))
+  const door = store.cardsOf(copy).find((c) => c.type === 'wall')!
+  expect(door.to).not.toBe(inner)
+  expect(store.cardsOf(door.to).map((c) => c.text)).toEqual(['deep', 'deeper'])
+  expect(store.linesOf(door.to)).toHaveLength(1)
+  store.undo()
+  expect(store.tops().some((w) => w.title === 'Again')).toBe(false)
+  expect(store.cardsOf(inner)).toHaveLength(2)
 })

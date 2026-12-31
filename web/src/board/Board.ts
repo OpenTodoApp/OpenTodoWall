@@ -953,12 +953,15 @@ export class Board {
   }
 
   duplicate() {
-    const cards = this.chosen.filter((c) => c.type !== 'wall')
+    const cards = this.chosen
     if (this.fixed || !cards.length) return
     const { top } = this
     const now = new Map<string, string>()
     this.store.edit((d) => {
-      for (const { id, ...c } of cards) now.set(id, d.add('card', { ...c, x: c.x + 28, y: c.y + 28, z: top + 1 }))
+      for (const { id, ...c } of cards) {
+        const to = c.type === 'wall' ? this.store.copyWall(d, c.to) : c.to
+        now.set(id, d.add('card', { ...c, to, x: c.x + 28, y: c.y + 28, z: top + 1 }))
+      }
       for (const l of this.live.lines(this.wall)) {
         const [a, b] = [now.get(l.a), now.get(l.b)]
         if (a && b) d.line(newID(), { wall: l.wall, a, b, text: l.text })
