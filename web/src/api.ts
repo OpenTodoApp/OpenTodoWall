@@ -4,6 +4,8 @@ export interface Person {
   id: string
   email: string
   name: string
+  /** The welcome was not closed yet, on any device. */
+  welcome?: boolean
 }
 export interface Status {
   version: string
@@ -159,6 +161,7 @@ export const api = {
     json<{ me: Person }>(call('POST', '/setup', { code, name, email, password })),
   signIn: (email: string, password: string) => json<{ me: Person }>(call('POST', '/signin', { email, password })),
   demo: () => json<{ me: Person }>(call('POST', '/demo')),
+  welcomed: () => call('POST', '/welcomed'),
   signOut: () => call('POST', '/signout'),
   password: (old: string, next: string) => call('POST', '/password', { old, new: next }),
   /** The owner's other apps, to go to. */

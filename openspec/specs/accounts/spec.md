@@ -50,3 +50,17 @@ Signing out SHALL delete the walls and pictures kept on the device. When some ch
 
 - **WHEN** the owner signs out without a network after writing a note
 - **THEN** the app asks before deleting it
+
+### Requirement: Welcome
+
+The first time the owner opens Wall, a dialog SHALL welcome them with links to Buy Me a Coffee, GitHub Sponsors and the source on GitHub, each opening a new tab and loading nothing from there. Closing it SHALL be kept on the server, so that no device shows it again. It SHALL not be shown to guests or in the demo. The two links to support Wall SHALL stay in About.
+
+#### Scenario: A second device
+
+- **WHEN** the owner closed the welcome on the computer and signs in on the phone
+- **THEN** the phone shows the wall and no welcome
+
+#### Scenario: A guest
+
+- **WHEN** someone opens a link to a wall
+- **THEN** no welcome is shown

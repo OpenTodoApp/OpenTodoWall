@@ -54,7 +54,14 @@ try {
   await page.goto(HOME)
   await page.getByLabel('Code').waitFor()
   await shot(page, 'setup')
-  await enter(page, true)
+  await enter(page, true, true)
+  await shot(page, 'welcome')
+  check('the welcome has ways to support Wall', (await page.getByRole('dialog').locator('a').evaluateAll((l) => l.map((a) => a.host))).join() === 'buymeacoffee.com,github.com,github.com')
+  await page.getByRole('button', { name: 'Open my wall' }).click()
+  await page.waitForTimeout(300)
+  await page.reload()
+  await page.waitForFunction(() => window.board?.wall)
+  check('and does not come back', !(await page.getByRole('dialog').count()))
   const cards = () => page.evaluate(() => window.store.cardsOf(window.board.wall).map(({ type, x, y, w, h, text, colors, color }) => ({ type, x, y, w, h, text, colors, color })))
   const screen = (test) =>
     page.evaluate((src) => {

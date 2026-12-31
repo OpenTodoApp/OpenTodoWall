@@ -16,6 +16,7 @@ until 1.0, a new 0.x may need a step, and it is written here.
   the wall. When OpenTodo cannot be reached they show as last seen.
 - **Your other apps** are icons at the side: OpenTodo, Family and Read, a press away. Wall adds itself to the list in
   OpenTodo, and leaves it when you disconnect.
+- **A welcome** the first time you open Wall, with ways to support it. It is shown once; they stay in About.
 - **About:** the guide, where to report a problem, and how to support Wall.
 - **Articles and highlights from Read,** next to the wall, to drag onto it.
 - **Claude and other agents** read and write walls with a token from Account (MCP); `otw` does the same from a terminal.
