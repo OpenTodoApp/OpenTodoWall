@@ -75,6 +75,7 @@ jobs:
               done
             done
           done
+          ./scripts/release/linux-packages.sh "$VERSION" dist
           ./scripts/check-binary.sh dist/opentodowall-linux-amd64
           [ "$(dist/opentodowall-linux-amd64 version)" = "$VERSION" ]
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
