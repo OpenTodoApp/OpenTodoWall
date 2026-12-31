@@ -47,6 +47,15 @@ func TestDemoVisitorsAreApart(t *testing.T) {
 	}
 	r.want(r.call("GET", "/api/v1/changes", ""), 200, "Festival Marea")
 	r.want(r.call("GET", "/api/v1/walls/demo-marea/history", ""), 200, "Three evenings")
+	added := map[string]bool{}
+	for _, c := range r.list("/api/v1/changes") {
+		added[c.Entity] = added[c.Entity] || c.Field == "gone"
+	}
+	for id, ok := range added {
+		if !ok {
+			t.Errorf("the history cannot say that %s was added", id)
+		}
+	}
 	r.cookie = a
 	r.want(r.call("POST", "/api/v1/changes", `{"changes":[{"id":"mine","kind":"wall","entity":"mine","field":"title","value":"Only mine","at":"1800000000000-0000-devA","step":"mine"}]}`), 204, "")
 	r.want(r.call("GET", "/api/v1/changes", ""), 200, "Only mine")

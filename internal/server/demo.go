@@ -168,10 +168,15 @@ func sampleWalls(ctx context.Context, st *store.Store, now time.Time) error {
 		return err
 	}
 	var all []store.Change
+	made := map[string]bool{}
 	for i, step := range steps {
 		at := now.AddDate(0, 0, step.Day).Add(time.Duration(i-len(steps)) * time.Minute)
 		clock := fmt.Sprintf("%013d-0000-demo", at.UnixMilli())
 		for _, t := range step.Things {
+			if !made[t.ID] { // as the app does, so that the history says what was added
+				made[t.ID] = true
+				t.Set["gone"] = json.RawMessage("false")
+			}
 			for field, v := range t.Set {
 				all = append(all, store.Change{ID: store.NewID(), Kind: t.Kind, Entity: t.ID, Field: field, Value: v, At: clock, Step: fmt.Sprintf("demo-%d", i)})
 			}
