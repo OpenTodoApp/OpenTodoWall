@@ -36,11 +36,23 @@ extension Card {
     }
 }
 
-/// What the server takes.
+/// How much the server takes, in bytes (internal/server/room.go). With `originals` a picture is kept as it was too, beside the
+/// light one.
+public struct Limits: Codable, Equatable, Sendable {
+    public var originals = false
+    public var picture = 10 << 20
+    public var file = 50 << 20
+    public init(originals: Bool = false, picture: Int = 10 << 20, file: Int = 50 << 20) {
+        (self.originals, self.picture, self.file) = (originals, picture, file)
+    }
+}
+
+/// How large a picture is kept (web/src/data/pictures.ts).
 public enum Most {
-    public static let picture = 40 << 20
-    public static let file = 200 << 20
-    public static let inDemo = 10 << 20
+    /// The longest side of a picture that is kept: sharp on a large screen, a tenth of what a camera makes.
+    public static let detail = 2560
+    /// A picture no larger than that and no heavier than this stays as it is.
+    public static let light = 2 << 20
     /// The long side of a small picture.
     public static let small = 640.0
 }

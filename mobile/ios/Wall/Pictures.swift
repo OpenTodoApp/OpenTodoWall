@@ -81,27 +81,29 @@ final class Pictures: @unchecked Sendable {
         }
     }
 
-    /// Takes a picture in, as a card of it.
-    func add(_ p: PictureFile, wide: Double = 300) async throws -> [String: Value] {
+    /// Takes a picture in, as a card of it. `name` is its file's.
+    func add(_ p: PictureFile, wide: Double = 300, name: String = "") async throws -> [String: Value] {
         let hash = try await files.add(picture: p.data, small: p.small)
         let w = min(wide, p.width)
+        var more: [String: Value] = [:]
+        if let whole = p.original {
+            more = ["original": .string(try await files.add(file: whole)), "size": .string(Outbox.size(whole, name))]
+            try? FileManager.default.removeItem(at: whole)
+        }
         return [
             "type": .string("image"), "picture": .string(hash), "colors": .strings(p.colors), "w": .number(w.rounded()),
             "h": .number(max(1, (p.height * w / p.width).rounded())),
-        ]
+        ].merging(more) { _, new in new }
     }
 
     /// Takes any other file in, with a picture of it when it is a film.
     func add(file: URL, name: String) async throws -> [String: Value] {
         let hash = try await files.add(file: file)
-        let bytes = (try? file.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
-        let kind = (name as NSString).pathExtension.lowercased()
-        let isPlain = !kind.isEmpty && kind.count <= 8 && kind.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber) }
         var card: [String: Value] = [
-            "type": .string("file"), "file": .string(hash), "size": .string(isPlain ? "\(bytes) \(kind)" : "\(bytes)"),
+            "type": .string("file"), "file": .string(hash), "size": .string(Outbox.size(file, name)),
             "text": .string(String(name.prefix(500))), "w": .number(300),
         ]
-        if let still = await Still.of(file), let p = PictureFile(still) {
+        if let still = await Still.of(file), let p = try? PictureFile(still) {
             card.merge(try await add(p, wide: 420)) { old, _ in old }
             let w = min(420, p.width)
             (card["w"], card["h"]) = (.number(w.rounded()), .number((p.height * w / p.width).rounded()))

@@ -231,6 +231,7 @@ private struct Notices: View {
     var body: some View {
         if session.store.broken { line("This device has no room left: what you change now may be lost.", "externaldrive.badge.exclamationmark") }
         if session.sync.state == .signedOut { line("Signed out. Sign in again in Account to save what is on this device.", "exclamationmark.icloud") }
+        if session.sync.state == .noRoom { line("Your server has no space left for pictures and files. New ones wait on this device.", "exclamationmark.icloud") }
         if session.sync.state == .offline { line("Offline. Changes are kept on this device.", "icloud.slash") }
         if model.waiting.refused > 0 { line("The server did not take \(model.waiting.refused) of the things you added.", "exclamationmark.triangle") }
         if model.waiting.coming > 0 { line("\(model.waiting.coming) still on their way to the server", "arrow.up.circle") }

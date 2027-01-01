@@ -96,6 +96,14 @@ final class LiveTests: XCTestCase {
             XCTAssertEqual((answer as? HTTPURLResponse)?.statusCode, 204, String(decoding: said, as: UTF8.self))
         }
         try await until("what was caught") { a.store.cardsOf(wall).contains { $0.text == "Ciao è" } }
+
+        // With the file as it was beside the picture, from a server that says how much it takes.
+        if try await api.status().me?.limits != nil {
+            let more = Caught(wall: wall, section: "Phone", cards: [.init(.image, picture: hash, size: "15 jpg", original: file)])
+            try more.write([.init(picture: hash, whole), .init(file: file, plan)], to: body)
+            _ = try await URLSession.shared.upload(for: more.request(origin: origin, key: key), fromFile: body)
+            try await until("the original") { a.store.cardsOf(wall).contains { $0.original == file && $0.about.kind == "jpg" } }
+        }
         XCTAssertEqual(a.store.cardsOf(wall).filter { $0.type == .zone }.count, 1)
         XCTAssertEqual(a.store.cardsOf(wall).filter { $0.type == .file }.count, 1)
 

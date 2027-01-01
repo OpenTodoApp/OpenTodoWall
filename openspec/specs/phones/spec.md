@@ -84,6 +84,20 @@ What waits beside a wall SHALL be in the menu of the wall, with how many cards w
 - **WHEN** the person presses their template on an empty wall
 - **THEN** its cards are there in one step, and the template stays as it was
 
+### Requirement: Heavy pictures from a phone
+
+A picture longer than 2560 pixels, or heavier than 2 MB, SHALL be made light on the phone before it is sent, as in the browser (`cards`); one that moves SHALL stay as it is, and the app SHALL say so when it is too heavy. Where the owner keeps originals, the file as it was SHALL go too, without where it was taken, and SHALL be what the person can share from the picture up close. When the server has no space left, pictures and files SHALL wait on the phone and be sent again by themselves, and what is written SHALL go on being saved.
+
+#### Scenario: A photo from the share menu
+
+- **WHEN** the person shares a photo of 12 MB to Wall
+- **THEN** a light one is on the wall, and the original beside it when the owner keeps those
+
+#### Scenario: No space on the server
+
+- **WHEN** the person adds a photo and the server's space is full
+- **THEN** the app says so, the words written later are saved, and the photo is sent once there is space
+
 ### Requirement: What one says
 
 A recording SHALL be kept as a sound. Its words SHALL be written beside it only when the phone can do that by itself: no sound leaves the phone for it.

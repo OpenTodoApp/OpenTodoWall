@@ -34,9 +34,8 @@ struct Destination: Codable {
     var walls: [Place]
     /// The wall chosen last.
     var last: String?
-    /// The most bytes of a file, and of a picture.
-    var mostFile: Int
-    var mostPicture: Int
+    /// How much the server takes.
+    var limits: Limits
 
     static var now: Destination? {
         get { AppGroup.read("destination.json").flatMap { try? JSONDecoder().decode(Destination.self, from: $0) } }

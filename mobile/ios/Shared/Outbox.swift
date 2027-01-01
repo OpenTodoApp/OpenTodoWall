@@ -68,18 +68,23 @@ final class Outbox: NSObject, URLSessionDataDelegate, @unchecked Sendable {
             case .link(let url, let title):
                 cards.append(.init(.link, text: String((title ?? "").prefix(500)), url: url.absoluteString))
             case .picture(let url):
-                guard let p = PictureFile(url) else { throw Problem.unreadable }
-                if p.data.count > to.mostPicture { throw Problem.tooLarge(url.lastPathComponent) }
+                let p: PictureFile
+                do { p = try PictureFile(url, to.limits) } catch PictureFile.Problem.tooHeavy { throw Problem.tooLarge(url.lastPathComponent) } catch { throw Problem.unreadable }
                 let (hash, whole) = try keep(p.data), (_, small) = try keep(p.small)
-                cards.append(.init(.image, picture: hash))
+                if let whole = p.original {
+                    let original = try Hash.of(file: whole), place = work.appendingPathComponent(newID())
+                    try FileManager.default.moveItem(at: whole, to: place)
+                    cards.append(.init(.image, picture: hash, size: Outbox.size(place, url.lastPathComponent), original: original))
+                    parts.append(.init(file: original, place))
+                } else {
+                    cards.append(.init(.image, picture: hash))
+                }
                 parts += [.init(picture: hash, whole), .init(small: hash, small)]
             case .file(let url, let name):
                 let bytes = (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
-                if bytes > to.mostFile { throw Problem.tooLarge(name) }
+                if bytes > to.limits.file { throw Problem.tooLarge(name) }
                 let hash = try Hash.of(file: url)
-                let kind = (name as NSString).pathExtension.lowercased()
-                let isPlain = !kind.isEmpty && kind.count <= 8 && kind.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber) }
-                cards.append(.init(.file, text: String(name.prefix(500)), file: hash, size: isPlain ? "\(bytes) \(kind)" : "\(bytes)"))
+                cards.append(.init(.file, text: String(name.prefix(500)), file: hash, size: Outbox.size(url, name)))
                 parts.append(.init(file: hash, url))
             }
         }
@@ -96,6 +101,14 @@ final class Outbox: NSObject, URLSessionDataDelegate, @unchecked Sendable {
             throw error
         }
         send(id)
+    }
+
+    /// The bytes of a file and its kind, as a card keeps them.
+    static func size(_ file: URL, _ name: String) -> String {
+        let bytes = (try? file.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
+        let kind = (name as NSString).pathExtension.lowercased()
+        let isPlain = !kind.isEmpty && kind.count <= 8 && kind.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber) }
+        return isPlain ? "\(bytes) \(kind)" : "\(bytes)"
     }
 
     private func send(_ id: String) {

@@ -175,6 +175,8 @@
 "Same room down" = "Stesso spazio in verticale";
 "Save as a template" = "Salva come modello";
 "Save" = "Salva";
+"Your server has no space left for pictures and files. New ones wait on this device." = "Sul tuo server non c’è più spazio per immagini e file. Quelli nuovi aspettano su questo dispositivo.";
+"Share the original (%@)" = "Condividi l’originale (%@)";
 "Saved among your templates." = "Salvato tra i tuoi modelli.";
 "Saved" = "Salvato";
 "Saving…" = "Salvo…";

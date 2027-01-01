@@ -50,6 +50,7 @@ enum Words {
         case .saved: (String(localized: "Saved"), "checkmark.icloud")
         case .saving: (String(localized: "Saving…"), "arrow.triangle.2.circlepath.icloud")
         case .offline: (String(localized: "Offline. Changes are kept on this device."), "icloud.slash")
+        case .noRoom: (String(localized: "Your server has no space left for pictures and files. New ones wait on this device."), "exclamationmark.icloud")
         case .signedOut: (String(localized: "Signed out. Sign in to save what is on this device."), "exclamationmark.icloud")
         }
     }

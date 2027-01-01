@@ -189,6 +189,8 @@ final class Session {
     /// The cards copied last, to be pasted on any wall, and the turn of the system's clipboard they are at. Cut, they went from where
     /// they were.
     @ObservationIgnored var clip: (ids: [String], cut: Bool, turn: Int)?
+    /// How much the server takes, as it said last.
+    @ObservationIgnored private(set) var limits: Limits
     /// A word on what was done, for a moment.
     private(set) var told = ""
     @ObservationIgnored private var telling: Task<Void, Never>?
@@ -197,6 +199,7 @@ final class Session {
 
     init(store: Store, api: API, files: FileStore, person: Person, isDemo: Bool) {
         (self.store, self.api, self.files, self.person, self.isDemo) = (store, api, files, person, isDemo)
+        limits = person.limits ?? (isDemo ? Limits(file: Limits().picture) : Limits())
         sync = Sync(store: store, api: api, files: files, name: person.name)
         pictures = Pictures(files)
     }
@@ -226,7 +229,7 @@ final class Session {
         guard let page = try? await api.page(c.url) else { return [:] }
         var fields: [String: Value] = !page.title.isEmpty && c.isUnnamed ? ["text": .string(page.title)] : [:]
         guard !page.picture.isEmpty, let data = try? await api.picture(at: page.picture),
-            let p = await Task.detached(operation: { PictureFile(data) }).value, let card = try? await pictures.add(p)
+            let p = await Task.detached(operation: { try? PictureFile(data) }).value, let card = try? await pictures.add(p)
         else { return fields }
         (fields["picture"], fields["colors"]) = (card["picture"], card["colors"])
         return fields
@@ -234,7 +237,12 @@ final class Session {
 
     func begin() {
         Task {
+            if let said = try? await store.kept.about("limits"), let l = try? JSONDecoder().decode(Limits.self, from: Data(said.utf8)) { limits = l }
             await sync.start()
+            if let l = try? await api.status().me?.limits, l != limits {
+                limits = l
+                if let data = try? JSONEncoder().encode(l) { try? await store.kept.setAbout("limits", String(decoding: data, as: UTF8.self)) }
+            }
             publish()
             copy()
         }
@@ -242,7 +250,7 @@ final class Session {
 
     /// Brings the small pictures here while there is a network.
     private func copy() {
-        guard copying == nil, sync.state == .saved else { return }
+        guard copying == nil, sync.state == .saved || sync.state == .noRoom else { return }
         let all = Set(store.state.cards.values.filter { !$0.gone && !$0.picture.isEmpty }.map(\.picture))
         copying = Task.detached(priority: .utility) { [files, weak self] in
             await files.copy(all)
@@ -297,9 +305,7 @@ final class Session {
             for c in store.cardsOf(wall) where c.type == .wall { put(c.to, path + [title]) }
         }
         for w in store.recent() { put(w.wall.id, []) }
-        let most = isDemo ? Most.inDemo : Most.file
-        Destination.now = Destination(
-            origin: api.origin, walls: all, last: Destination.now?.last, mostFile: most, mostPicture: min(most, Most.picture))
+        Destination.now = Destination(origin: api.origin, walls: all, last: Destination.now?.last, limits: limits)
         WidgetCenter.shared.reloadAllTimelines()
         drawPreviews(all.filter(\.path.isEmpty).prefix(12).map(\.id))
     }
@@ -334,7 +340,7 @@ final class Session {
     func cards(of pieces: [Outbox.Piece]) async -> [[String: Value]] {
         var cards: [[String: Value]] = []
         refused = []
-        let most = isDemo ? Most.inDemo : Most.file
+        let limits = limits
         func refuse(_ name: String) { refused.append(name) }
         for piece in pieces {
             switch piece {
@@ -349,15 +355,15 @@ final class Session {
             case .link(let url, let title):
                 cards.append(["type": .string("link"), "url": .string(url.absoluteString), "text": .string(title ?? "")])
             case .picture(let url):
-                let p = await Task.detached { PictureFile(url) }.value
-                guard let p, p.data.count <= min(most, Most.picture), let card = try? await pictures.add(p) else {
+                let p = await Task.detached { try? PictureFile(url, limits) }.value
+                guard let p, let card = try? await pictures.add(p, name: url.lastPathComponent) else {
                     refuse(url.lastPathComponent)
                     continue
                 }
                 cards.append(card)
             case .file(let url, let name):
                 let bytes = (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
-                guard bytes <= most, let card = try? await pictures.add(file: url, name: name) else {
+                guard bytes <= limits.file, let card = try? await pictures.add(file: url, name: name) else {
                     refuse(name)
                     continue
                 }

@@ -205,7 +205,7 @@ struct BoardScreen: View {
             HStack(spacing: 8) {
                 BadgeMark(badge: store.state.walls[desk.wall]?.badge ?? .unknown, size: 24)
                 Text(Words.title(store.title(desk.wall))).font(.body.weight(.semibold)).lineLimit(1)
-                if session.sync.state == .offline || session.sync.state == .signedOut {
+                if [.offline, .signedOut, .noRoom].contains(session.sync.state) {
                     Image(systemName: Words.sync(session.sync.state).symbol).font(.footnote).foregroundStyle(Color.muted)
                 }
                 Image(systemName: "chevron.down").font(.caption2.weight(.bold)).foregroundStyle(Color.muted)

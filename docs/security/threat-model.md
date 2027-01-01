@@ -84,8 +84,8 @@ What an attacker could try, what stops them, the test that shows it, and what is
   of it is in a backup, and signing out deletes it all.
 - The app asks only the server the person entered, never follows it to another address, and takes http only on a local network
   (`ServerAddress`, held to `mobile/contract/wall.json`). Words are taken from a recording only on the phone.
-- A photo loses where it was taken before it is sent. A widget on a locked phone can show a wall: it is there because the
-  person put it there.
+- A photo loses where it was taken before it is sent, and its original too; one it cannot be taken out of is not kept as
+  it was. A widget on a locked phone can show a wall: it is there because the person put it there.
 
 ## Not defended
 

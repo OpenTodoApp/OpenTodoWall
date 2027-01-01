@@ -102,6 +102,8 @@ public struct Card: Thing, Equatable, Identifiable, Sendable {
     public var color = ""
     /// The hash of the picture's file.
     public var picture = ""
+    /// The hash of the picture as it was before it was made light, where the owner keeps those. `size` is its.
+    public var original = ""
     /// What stands out in a picture, or a palette: #rrggbb.
     public var colors: [String] = []
     /// The part of the picture that shows, as "x y w h" in parts of the whole, or "" for all of it. `h` is as tall as it.
@@ -117,7 +119,7 @@ public struct Card: Thing, Equatable, Identifiable, Sendable {
     public var stroke = ""
     /// The hash of a file that is not a picture. `text` is its name.
     public var file = ""
-    /// "big" for a headline; the box of a drawing, as "w h"; the bytes and the kind of a file, as "2400000 pdf".
+    /// "big" for a headline; the box of a drawing, as "w h"; the bytes and the kind of a file or an original, as "2400000 pdf".
     public var size = ""
     /// A task in OpenTodo, by its id there.
     public var task = ""
@@ -130,8 +132,8 @@ public struct Card: Thing, Equatable, Identifiable, Sendable {
     public init(id: String = "") { self.id = id }
 
     static let names = [
-        "wall", "type", "x", "y", "w", "h", "z", "locked", "aside", "gone", "text", "color", "picture", "colors", "crop", "caption", "url", "to",
-        "path", "stroke", "file", "size", "task", "done", "due",
+        "wall", "type", "x", "y", "w", "h", "z", "locked", "aside", "gone", "text", "color", "picture", "original", "colors", "crop", "caption", "url",
+        "to", "path", "stroke", "file", "size", "task", "done", "due",
     ]
 
     subscript(field: String) -> Value? {
@@ -149,6 +151,7 @@ public struct Card: Thing, Equatable, Identifiable, Sendable {
         case "text": return .string(text)
         case "color": return .string(color)
         case "picture": return .string(picture)
+        case "original": return .string(original)
         case "colors": return .strings(colors)
         case "crop": return .string(crop)
         case "caption": return .string(caption)
@@ -180,6 +183,7 @@ public struct Card: Thing, Equatable, Identifiable, Sendable {
         case "text": set(&text, value.string)
         case "color": set(&color, value.string)
         case "picture": set(&picture, value.string)
+        case "original": set(&original, value.string)
         case "colors": if let v = value.strings, v.allSatisfy(isColor) { colors = v }
         case "crop": set(&crop, value.string)
         case "caption": set(&caption, value.string)

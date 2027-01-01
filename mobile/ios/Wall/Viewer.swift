@@ -17,7 +17,7 @@ struct Viewer: View {
         ZStack {
             Color.surface.ignoresSafeArea()
             if let first {
-                Look(cards: cards, at: cards.firstIndex { $0.id == card.id } ?? 0, first: first, bring: bring) { dismiss() }.ignoresSafeArea()
+                Look(cards: cards, at: cards.firstIndex { $0.id == card.id } ?? 0, first: first, bring: { try await bring($0) }, original: { try await bring($0, asItWas: true) }) { dismiss() }.ignoresSafeArea()
             } else {
                 VStack(spacing: 20) {
                     if let problem { Text(problem).multilineTextAlignment(.center) } else { ProgressView() }
@@ -41,10 +41,10 @@ struct Viewer: View {
         return all.contains { $0.id == card.id } ? all : [card]
     }
 
-    /// The file under a name that says what it is.
-    private func bring(_ card: Card) async throws -> URL {
+    /// The file under a name that says what it is: a picture as the wall keeps it, or as it was.
+    private func bring(_ card: Card, asItWas: Bool = false) async throws -> URL {
         let isPicture = card.type == .image
-        let whole = try await session.files.whole(isPicture ? card.picture : card.file, isPicture: isPicture)
+        let whole = try await session.files.whole(asItWas ? card.original : isPicture ? card.picture : card.file, isPicture: isPicture && !asItWas)
         var name = card.text.replacingOccurrences(of: "/", with: "-")
         if isPicture {
             let type = CGImageSourceCreateWithURL(whole as CFURL, nil).flatMap(CGImageSourceGetType).flatMap { UTType($0 as String) }
@@ -70,6 +70,7 @@ struct Viewer: View {
         let at: Int
         let first: URL
         let bring: (Card) async throws -> URL
+        let original: (Card) async throws -> URL
         let close: () -> Void
 
         func makeUIViewController(context: Context) -> UINavigationController {
@@ -101,8 +102,32 @@ struct Viewer: View {
                     MainActor.assumeIsolated { self?.near(c) }
                 }
             }
+            /// Beside the button that closes, the file as it was, when the owner keeps those.
+            private func offer(_ card: Card, _ c: QLPreviewController) {
+                let close = c.navigationItem.leftBarButtonItems?.first
+                guard !card.original.isEmpty else { return c.navigationItem.leftBarButtonItems = [close].compactMap { $0 } }
+                let button = UIBarButtonItem(title: nil, image: UIImage(systemName: "photo.badge.arrow.down"), primaryAction: nil, menu: nil)
+                let words = String(localized: "Share the original (\(card.about.line))")
+                button.accessibilityLabel = words
+                button.menu = UIMenu(children: [UIAction(title: words, image: UIImage(systemName: "square.and.arrow.up")) { [look, weak c, weak button] _ in
+                    Task {
+                        let url = try? await look.original(card)
+                        guard let c else { return }
+                        guard let url else {
+                            let no = UIAlertController(title: nil, message: String(localized: "It is not on this phone yet, and the server cannot be reached."), preferredStyle: .alert)
+                            no.addAction(UIAlertAction(title: String(localized: "Close"), style: .cancel))
+                            return c.present(no, animated: true)
+                        }
+                        let share = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+                        share.popoverPresentationController?.sourceItem = button
+                        c.present(share, animated: true)
+                    }
+                }])
+                c.navigationItem.leftBarButtonItems = [close, button].compactMap { $0 }
+            }
             private func near(_ c: QLPreviewController) {
                 let at = c.currentPreviewItemIndex
+                if look.cards.indices.contains(at) { offer(look.cards[at], c) }
                 for i in [at, at + 1, at - 1] where items.indices.contains(i) && asked.insert(i).inserted {
                     Task {
                         guard let url = try? await look.bring(look.cards[i]) else { return _ = asked.remove(i) }

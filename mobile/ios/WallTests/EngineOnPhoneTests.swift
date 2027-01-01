@@ -44,11 +44,52 @@ final class OnPhoneTests: XCTestCase {
             return (CGImageSourceCopyPropertiesAtIndex(s, 0, nil) as? [CFString: Any])?[kCGImagePropertyGPSDictionary]
         }
         XCTAssertNotNil(place(out as Data))
-        let p = try XCTUnwrap(PictureFile(out as Data))
+        let p = try PictureFile(out as Data)
         XCTAssertNil(place(p.data))
         XCTAssertNil(place(p.small))
         XCTAssertEqual(p.width / p.height, 1.5, accuracy: 0.01)
         XCTAssertEqual(p.colors.count, 1)
+    }
+
+    /// A heavy photo is made light, and kept as it was only where the owner wants that, without its place.
+    func testHeavyPicturesAreMadeLight() throws {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 3200, height: 1600), format: format).image { c in
+            for x in 0..<160 {
+                for y in 0..<80 {
+                    UIColor(hue: CGFloat(x * y % 97) / 97, saturation: 1, brightness: CGFloat(x % 7) / 7, alpha: 1).setFill()
+                    c.fill(CGRect(x: x * 20, y: y * 20, width: 20, height: 20))
+                }
+            }
+        }
+        func size(_ s: CGImageSource?) -> [Double] {
+            let info = s.flatMap { CGImageSourceCopyPropertiesAtIndex($0, 0, nil) } as? [CFString: Any]
+            return [kCGImagePropertyPixelWidth, kCGImagePropertyPixelHeight].map { info?[$0] as? Double ?? 0 }
+        }
+        func isPlaced(_ s: CGImageSource?) -> Bool {
+            (s.flatMap { CGImageSourceCopyPropertiesAtIndex($0, 0, nil) } as? [CFString: Any])?[kCGImagePropertyGPSDictionary] != nil
+        }
+        for kind in ["public.jpeg", "public.heic"] {
+            let out = NSMutableData()
+            let to = CGImageDestinationCreateWithData(out, kind as CFString, 1, nil)!
+            CGImageDestinationAddImage(to, image.cgImage!, [
+                kCGImagePropertyGPSDictionary: [kCGImagePropertyGPSLatitude: 45.4, kCGImagePropertyGPSLatitudeRef: "N"],
+            ] as CFDictionary)
+            XCTAssertTrue(CGImageDestinationFinalize(to))
+            let p = try PictureFile(out as Data)
+            XCTAssertEqual(size(CGImageSourceCreateWithData(p.data as CFData, nil)), [2560, 1280], kind)
+            XCTAssertEqual(p.width, 3200, accuracy: 1)
+            XCTAssertNil(p.original)
+            let kept = try PictureFile(out as Data, Limits(originals: true))
+            // Where the place cannot be taken out, there is no original.
+            guard let original = kept.original else { XCTAssertNotEqual(kind, "public.jpeg"); continue }
+            let whole = CGImageSourceCreateWithURL(original as CFURL, nil)
+            XCTAssertEqual(size(whole), [3200, 1600], kind)
+            XCTAssertFalse(isPlaced(whole), kind)
+            try FileManager.default.removeItem(at: original)
+        }
     }
 
     func testDrawingsAreRead() {

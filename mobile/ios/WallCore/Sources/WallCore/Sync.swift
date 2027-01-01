@@ -4,7 +4,11 @@ import Observation
 /// Sends what this device did and takes in what others did, whenever there is a network (web/src/data/sync.ts).
 @MainActor @Observable
 public final class Sync {
-    public enum State: Sendable { case saved, saving, offline, signedOut }
+    public enum State: Sendable {
+        case saved, saving, offline, signedOut
+        /// For pictures and files: the words are saved.
+        case noRoom
+    }
     public private(set) var state = State.saving
     /// Who else is here.
     public private(set) var people: [Onlooker] = []
@@ -29,6 +33,10 @@ public final class Sync {
 
     static let batch = 400
     static let bytes = 2 << 20
+    /// How many seconds a file waits that the server had no room for.
+    static let roomAgain = 300.0
+    /// The server's space is full: until this time what waits is not sent again.
+    @ObservationIgnored private var noRoom: Date?
 
     public init(store: Store, api: API, files: FileStore, name: String) {
         (self.store, self.api, self.files, self.name) = (store, api, files, name)
@@ -96,17 +104,22 @@ public final class Sync {
                 try await pull()
             }
             wait = 2
-            state = .saved
+            state = noRoom == nil ? .saved : .noRoom
+            if noRoom != nil { later(Sync.roomAgain) }
         } catch {
             if stopped { return }
             if let e = error as? Refusal, e.isSignedOut { state = .signedOut; return }
             state = .offline
             let pause = wait
             wait = min(wait * 2, 60)
-            retry = Task { [weak self] in
-                try? await Task.sleep(nanoseconds: UInt64(pause * 1e9))
-                if !Task.isCancelled { await self?.run() }
-            }
+            later(pause)
+        }
+    }
+
+    private func later(_ seconds: Double) {
+        retry = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(seconds * 1e9))
+            if !Task.isCancelled { await self?.run() }
         }
     }
 
@@ -119,12 +132,18 @@ public final class Sync {
     }
 
     private func pushFiles(pictures: Bool) async throws {
+        if let until = noRoom, Date() < until { return }
+        if pictures { noRoom = nil }
         for w in try await store.kept.waiting() where w.isPicture == pictures {
             state = .saving
             do {
                 guard let whole = files.here(w.hash, small: false) else { throw Refusal("not_found") }
                 try await api.put(w.isPicture ? "/pictures/\(w.hash)" : "/files/\(w.hash)", file: whole)
                 if w.isPicture, let small = files.here(w.hash, small: true) { try await api.put("/pictures/\(w.hash)/small", file: small) }
+            } catch let e as Refusal where e.code == "no_room" {
+                // No room now is not no for ever: the file waits here, and the words go on.
+                noRoom = Date().addingTimeInterval(Sync.roomAgain)
+                return
             } catch let e as Refusal where e.isFinal {
                 lost.insert(w.hash) // the server will never take it: the card stays without it
             }

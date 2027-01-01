@@ -14,9 +14,11 @@ public struct Caught: Codable, Equatable, Sendable {
         public var picture = ""
         public var file = ""
         public var size = ""
-        public init(_ type: Kind, text: String = "", url: String = "", picture: String = "", file: String = "", size: String = "") {
+        /// Only when there is one: an older server knows nothing of it.
+        public var original: String?
+        public init(_ type: Kind, text: String = "", url: String = "", picture: String = "", file: String = "", size: String = "", original: String? = nil) {
             (self.type, self.text, self.url) = (type, text, url)
-            (self.picture, self.file, self.size) = (picture, file, size)
+            (self.picture, self.file, self.size, self.original) = (picture, file, size, original)
         }
     }
     public var id: String

@@ -18,6 +18,8 @@ public struct Person: Codable, Equatable, Sendable {
     public var id: String
     public var email: String
     public var name: String
+    /// How much the server takes; missing from an older one.
+    public var limits: Limits?
 }
 
 public struct Status: Codable, Sendable {
