@@ -35,8 +35,8 @@ wall.example.com { reverse_proxy 192.168.1.10:8083 }
 Then set `OTW_PUBLIC_URL=https://wall.example.com`. With another proxy:
 
 - Pass on the `Host`, `X-Forwarded-For` and `X-Forwarded-Proto` headers.
-- Allow bodies of 200 MB, for files. In nginx: `client_max_body_size 200m;`. Cloudflare takes 100 MB on its free plan: and
-  the app says so when a file did not arrive.
+- Allow bodies as large as the largest file in **Settings → Pictures and files**: 50 MB, or up to 200 if you choose so. In
+  nginx: `client_max_body_size 200m;`. Cloudflare takes 100 MB on its free plan. The app says so when a file did not arrive.
 - Do not hold back `/api/v1/news` and `/api/v1/g/…/news`. They stay open, and bring changes from other devices.
 
 ## Backups

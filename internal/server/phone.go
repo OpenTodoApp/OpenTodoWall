@@ -128,7 +128,11 @@ func (s *Server) phoneWalls(w http.ResponseWriter, r *http.Request, _ *visitor) 
 		}
 	}
 	put("", nil)
-	s.answer(w, http.StatusOK, map[string]any{"walls": all})
+	most, err := s.limits(r.Context())
+	if err != nil {
+		return err
+	}
+	s.answer(w, http.StatusOK, map[string]any{"walls": all, "limits": most})
 	return nil
 }
 
@@ -152,6 +156,8 @@ type sentCard struct {
 	// File is the hash of a file, and Size its bytes and kind, as in the app ("2400000 m4a").
 	File string `json:"file"`
 	Size string `json:"size"`
+	// Original is the hash of an image as it was before it was made light, sent as a file; Size is then its own.
+	Original string `json:"original"`
 }
 
 // phoneCards takes a form whose first part, "cards", says what is sent; then come the files it names, as
@@ -185,7 +191,7 @@ func (s *Server) phoneCards(w http.ResponseWriter, r *http.Request, _ *visitor) 
 		if err := in.Cards[i].check(); err != nil {
 			return err
 		}
-		wanted[in.Cards[i].Picture], wanted[in.Cards[i].File] = true, true
+		wanted[in.Cards[i].Picture], wanted[in.Cards[i].File], wanted[in.Cards[i].Original] = true, true, true
 	}
 	for {
 		part, err := form.NextPart()
@@ -200,7 +206,7 @@ func (s *Server) phoneCards(w http.ResponseWriter, r *http.Request, _ *visitor) 
 			return errUnclear
 		}
 		if err := s.keepPart(r, what, hash, part); err != nil {
-			return err
+			return heard(r, err)
 		}
 	}
 	if err := s.addSent(r, &in); err != nil {
@@ -224,13 +230,6 @@ func (s *Server) keepPart(r *http.Request, what, hash string, part io.Reader) er
 	if err != nil {
 		return unclear(err)
 	}
-	most := int64(maxPicture)
-	if what == "file" {
-		most = maxFile
-	}
-	if s.Demo {
-		most = demoPicture
-	}
 	kind := fileKind(head)
 	if what != "file" {
 		var ok bool
@@ -240,10 +239,12 @@ func (s *Server) keepPart(r *http.Request, what, hash string, part io.Reader) er
 	}
 	switch what {
 	case "picture", "file":
-		body = &upToMost{body, most}
+		if body, err = s.within(r.Context(), hash, what == "file", body); err != nil {
+			return err
+		}
 		err = s.Store.KeepPicture(r.Context(), hash, kind, body, s.Now())
 	case "small":
-		body = &upToMost{body, maxSmall}
+		body = &upToMost{body, maxSmall, errTooLarge}
 		err = s.Store.KeepSmall(r.Context(), hash, body)
 	default:
 		return errUnclear
@@ -252,20 +253,6 @@ func (s *Server) keepPart(r *http.Request, what, hash string, part io.Reader) er
 		return errHash
 	}
 	return err
-}
-
-// upToMost ends with errTooLarge what is longer than it may be.
-type upToMost struct {
-	from io.Reader
-	left int64
-}
-
-func (u *upToMost) Read(p []byte) (int, error) {
-	n, err := u.from.Read(p)
-	if u.left -= int64(n); u.left < 0 {
-		return 0, errTooLarge
-	}
-	return n, err
 }
 
 func (c *sentCard) check() error {
@@ -283,11 +270,11 @@ func (c *sentCard) check() error {
 			c.Text = strings.TrimPrefix(u.Hostname(), "www.")
 		}
 	case "image":
-		ok = c.Picture != "" && c.File == ""
+		ok = c.Picture != "" && c.File == "" && (c.Original == "" || isSize(c.Size))
 	case "file":
 		ok = c.File != "" && isSize(c.Size)
 	}
-	if !ok {
+	if !ok || c.Original != "" && c.Type != "image" {
 		return errUnclear
 	}
 	return nil
@@ -331,6 +318,12 @@ func (s *Server) addSent(r *http.Request, in *sent) error {
 				return missing(err)
 			}
 			f["file"], f["size"] = c.File, c.Size
+		}
+		if c.Original != "" {
+			if _, err := s.Store.PictureKind(ctx, c.Original); err != nil {
+				return missing(err)
+			}
+			f["original"], f["size"] = c.Original, c.Size
 		}
 		if c.Picture != "" {
 			if _, err := s.Store.PictureKind(ctx, c.Picture); err != nil {

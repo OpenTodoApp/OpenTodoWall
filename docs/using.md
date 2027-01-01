@@ -11,9 +11,11 @@ inside it are copied too.
 
 ## Put things on it
 
-- **Pictures:** drop them, paste them, or press **Upload**. PNG, JPEG, WebP, GIF and AVIF, up to 40 MB each.
-- **Files:** the same way, up to 200 MB each. Films and recordings play over the wall, a PDF opens beside it, and anything
-  else is saved with its name.
+- **Pictures:** drop them, paste them, or press **Upload**. PNG, JPEG, WebP, GIF and AVIF. Heavy ones are
+  made light before they are sent, and stay sharp on a large screen. One that moves may have 10 MB. To keep
+  the originals too, or to change how much your server takes, open **Settings → Pictures and files**.
+- **Files:** the same way, up to 50 MB each. Films and recordings play over the wall, a PDF opens beside it, and anything else is
+  saved with its name.
 - **Links:** paste one. Wall visits the page only if you press **Show its picture**: your server asks it once for its name and
   its picture, and keeps them. Select several links to do them all.
 - **Notes:** double-click where you want to write, or press <kbd>N</kbd>. `# ` makes a heading, `- ` a bullet and `[ ] ` a box

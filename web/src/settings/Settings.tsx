@@ -9,6 +9,7 @@ import { Agents } from './Agents'
 import { Appearance } from './Appearance'
 import { OtherApp } from './Apps'
 import { Keyboard } from './Keyboard'
+import { Room } from './Room'
 
 /** The address of the settings; a section is one further. */
 export const SETTINGS = '/settings'
@@ -17,6 +18,7 @@ export const ICONS = {
   account: 'person',
   appearance: 'palette',
   keyboard: 'keyboard',
+  room: 'image',
   opentodo: 'task',
   read: 'book',
   agents: 'plug',
@@ -26,7 +28,7 @@ export type SectionId = keyof typeof ICONS
 
 /** The groups of the list. Nothing can be connected to the demo. About is set apart, at the end. */
 export const groups = (demo: boolean): [title: string, sections: SectionId[]][] => [
-  [t.you, ['account', 'appearance', 'keyboard']],
+  [t.you, demo ? ['account', 'appearance', 'keyboard'] : ['account', 'appearance', 'keyboard', 'room']],
   ...(demo ? [] : [[t.connections, ['opentodo', 'read', 'agents']] as [string, SectionId[]]]),
 ]
 
@@ -62,6 +64,8 @@ export function Settings({
   links: Links
   onLinks: (links: Links) => void
   onSaid: (text: string) => void
+  /** The server may take what it had no room for. */
+  onRoomier: () => void
   unsent: () => Promise<boolean>
   onOut: () => Promise<void>
   onGo: (to: string) => void
@@ -156,6 +160,7 @@ export function Settings({
               {id === 'account' && <Account {...rest} />}
               {id === 'appearance' && <Appearance />}
               {id === 'keyboard' && <Keyboard />}
+              {id === 'room' && <Room {...rest} />}
               {(id === 'opentodo' || id === 'read') && <OtherApp app={id} {...rest} />}
               {id === 'agents' && <Agents onSaid={rest.onSaid} />}
               {id === 'about' && <About version={version} />}

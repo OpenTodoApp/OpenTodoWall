@@ -1,12 +1,18 @@
 import { standOut } from '../board/colour'
-import { poster, sizeOf } from './files'
+import { MB, poster, sizeOf } from './files'
+import type { Limits } from '../api'
 import type { DB, Waiting } from './db'
 import type { Card } from './model'
 import { sha256 } from './sha256'
 
-/** What the server takes (internal/server/walls.go); anything else the browser can show is turned into one of them. */
+/** What the server takes (internal/server/walls.go); anything else the browser can show is turned into one of them, and
+ * what is heavy is made light. */
 export const ACCEPT = 'image/png,image/jpeg,image/webp,image/gif,image/avif'
 const SMALL = 640
+/** The longest side of a picture that is kept: sharp on a large screen, a tenth of what a camera makes. */
+const DETAIL = 2560
+/** A picture no larger than that and no heavier than this stays as it is, to the byte. */
+const LIGHT = 2 * MB
 const TINY = 96
 const CACHE = 'wall-pictures'
 
@@ -15,7 +21,15 @@ export interface Added {
   w: number
   h: number
   colors: string[]
+  /** The file as it was, when it was made light and the owner keeps those, with its bytes and kind. */
+  original?: string
+  size?: string
 }
+
+/** What a server takes that did not say. */
+const LIMITS: Limits = { originals: false, picture: 10 * MB, file: 50 * MB, space: 0 }
+/** A picture that cannot be made light enough: one that moves. */
+export class TooHeavy extends Error {}
 
 type Level = 'tiny' | 'small'
 
@@ -25,6 +39,8 @@ export class Pictures {
   onLoad: () => void = () => {}
   /** The small walls of the first page, which wait for pictures too. */
   readonly waiting = new Set<() => void>()
+  /** How much the server takes. */
+  limits = LIMITS
   private urls = new Map<string, { file: string; small: string }>()
   private blobs = new Map<string, { file: Blob; small?: Blob }>()
   private bitmaps: Record<Level, Map<string, ImageBitmap>> = { tiny: new Map(), small: new Map() }
@@ -55,22 +71,28 @@ export class Pictures {
     return `${this.base}/pictures/${hash}${small ? '?small' : ''}`
   }
 
-  /** Takes a file in: its size, its colours and a small version, kept here until the server has them. */
-  async add(file: Blob): Promise<Added> {
+  /** Takes a file in: its size, its colours, a light version and a small one, kept here until the server has them. `own` is
+   * a picture the person adds, whose original is worth keeping where the owner keeps them. */
+  async add(file: Blob, own = false): Promise<Added> {
     const url = URL.createObjectURL(file)
     try {
       const img = new Image()
       img.src = url
       await img.decode()
       const [w, h] = [img.naturalWidth || 640, img.naturalHeight || 480]
-      const kept = ACCEPT.split(',').includes(file.type) ? file : await draw(img, w, h)
+      const kept = await light(file, img, w, h, this.limits.picture)
       const hash = await sha256(kept)
-      const k = Math.min(1, SMALL / Math.max(w, h))
-      const small = await draw(img, Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k)))
+      const small = await draw(img, w, h, SMALL)
       const waiting = { hash, file: kept, small }
       await this.db.addPicture(waiting)
       this.keep(waiting)
-      return { picture: hash, w, h, colors: standOut(pixels(img)) }
+      const added: Added = { picture: hash, w, h, colors: standOut(pixels(img)) }
+      if (!own || kept === file || !this.limits.originals || file.size > this.limits.file) return added
+      const original = { hash: await sha256(file), file }
+      await this.db.addPicture(original)
+      this.keep(original)
+      const named = file instanceof File ? file : new File([file], `a.${file.type.split('/')[1]}`)
+      return { ...added, original: original.hash, size: sizeOf(named) }
     } finally {
       URL.revokeObjectURL(url)
     }
@@ -187,11 +209,38 @@ export class Pictures {
   }
 }
 
-async function draw(img: CanvasImageSource, w: number, h: number): Promise<Blob> {
+/** Whether a picture moves. To draw it would stop it. */
+async function moves(file: Blob): Promise<boolean> {
+  if (file.type === 'image/gif') return true
+  const head = new TextDecoder('latin1').decode(await file.slice(0, 4096).arrayBuffer())
+  if (file.type === 'image/webp') return head.slice(12, 16) === 'VP8X' && !!(head.charCodeAt(20) & 2)
+  return file.type === 'image/png' && head.split('IDAT')[0]!.includes('acTL')
+}
+
+/** The picture that is kept of a file: the file itself when it is light, else one drawn from it. */
+async function light(file: Blob, img: HTMLImageElement, w: number, h: number, most: number): Promise<Blob> {
+  const taken = ACCEPT.split(',').includes(file.type)
+  const fits = Math.max(w, h) <= DETAIL
+  if (taken && fits && file.size <= Math.min(LIGHT, most)) return file
+  if (taken && (await moves(file))) {
+    if (file.size > most) throw new TooHeavy()
+    return file
+  }
+  let drawn = await draw(img, w, h, DETAIL)
+  // What is see-through is a heavy PNG in Safari.
+  for (let side = DETAIL * 0.7; drawn.size > most && side > SMALL; side *= 0.7) drawn = await draw(img, w, h, side)
+  return taken && fits && file.size <= Math.min(drawn.size, most) ? file : drawn
+}
+
+/** Draws a picture with its longest side at most this long. */
+async function draw(img: CanvasImageSource, w: number, h: number, most: number): Promise<Blob> {
+  const k = Math.min(1, most / Math.max(w, h))
   const canvas = document.createElement('canvas')
-  canvas.width = w
-  canvas.height = h
-  canvas.getContext('2d')!.drawImage(img, 0, 0, w, h)
+  canvas.width = Math.max(1, Math.round(w * k))
+  canvas.height = Math.max(1, Math.round(h * k))
+  const g = canvas.getContext('2d')!
+  g.imageSmoothingQuality = 'high' // a large photo made small in one step is jagged otherwise
+  g.drawImage(img, 0, 0, canvas.width, canvas.height)
   const as = (type: string) => new Promise<Blob | null>((ok) => canvas.toBlob(ok, type, 0.82))
   // Safari makes no WebP and answers with a PNG: many times larger, but it keeps what is see-through.
   const blob = await as('image/webp')

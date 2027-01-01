@@ -160,14 +160,13 @@ func TestDemoIsNotForOne(t *testing.T) {
 	}
 }
 
-func TestDemoTakesSmallerPictures(t *testing.T) {
+func TestDemoTakesSmallPictures(t *testing.T) {
 	r := newDemo(t)
 	r.try()
 	big := append(slices.Clone(png), make([]byte, demoPicture)...)
 	sum := sha256.Sum256(big)
 	r.want(r.call("PUT", "/api/v1/pictures/"+hex.EncodeToString(sum[:]), string(big)), 413, "too_large")
-	own := signedInRig(t)
-	own.want(own.call("PUT", "/api/v1/pictures/"+hex.EncodeToString(sum[:]), string(big)), 204, "")
+	r.want(r.call("PUT", "/api/v1/room", `{"originals":true,"file":104857600,"space":0,"picture":0}`), 403, "demo")
 }
 
 func TestWhoAsks(t *testing.T) {

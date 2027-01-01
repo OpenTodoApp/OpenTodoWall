@@ -162,6 +162,10 @@ function keeper(source: Source, pictures: Pictures) {
       return name
     },
     async picture(c: Card) {
+      if (c.original)
+        return keep(`pictures/${c.original.slice(0, 16)}.${about(c).kind || 'jpg'}`, () =>
+          pictures.fileBlob(c.original),
+        )
       const blob = await pictures.blob(c.picture, true)
       const kind = blob.type.split('/')[1]?.replace('jpeg', 'jpg') ?? 'png'
       return keep(`pictures/${c.picture.slice(0, 16)}.${kind}`, () => Promise.resolve(blob))
