@@ -551,7 +551,10 @@ try {
     await page.mouse.down()
     await page.mouse.move(to.x - 20, to.y, { steps: 6 })
     await page.mouse.move(to.x, to.y)
-    check('a wall shows that it takes the card', (await page.locator('.card.takes').count()) === 1)
+    // With the next frame
+    const takes = page.locator('.card.takes')
+    await takes.waitFor().catch(() => {})
+    check('a wall shows that it takes the card', (await takes.count()) === 1)
     await shot(page, 'takes')
     await page.mouse.up()
     await page.waitForTimeout(400)
