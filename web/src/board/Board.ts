@@ -6,10 +6,11 @@ import type { Store } from '../data/store'
 import { below, copy, move, type Clip } from './clip'
 import { COLUMN, columnOf, EDGE, inOrder, isColumn, settled, stacked, TITLE as NAME, WIDTH } from './columns'
 import { t } from '../i18n'
+import { badgeOf } from '../ui/badge'
 import { aligned, type Align } from './arrange'
 import { MARKER, passes, STROKES, thinned, type Stroke } from './ink'
 import { Cropper } from './crop'
-import { fill, show } from './cards'
+import { doorWords, fill, show } from './cards'
 import { gridOf } from './grid'
 import {
   captionHeight,
@@ -185,6 +186,7 @@ export class Board {
   ) {
     this.live = {
       title: (id) => store.state.walls.get(id)?.title ?? '',
+      badge: (id) => badgeOf(store.state.walls.get(id)),
       cards: (id) => store.cardsOf(id),
       lines: (id) => store.linesOf(id),
     }
@@ -633,7 +635,7 @@ export class Board {
     g.scale(scale, scale)
     paintInside({ ...this.brush(g), scale }, n.card.to, { x: 0, y: 0, w: r.w, h: r.h }, 1)
     const title = n.el.querySelector('.door')
-    if (title && this.writing !== n.card.id) title.textContent = this.source.title(n.card.to)
+    if (title && this.writing !== n.card.id) title.replaceChildren(...doorWords(this.source, n.card.to))
   }
 
   /** Once the camera rests: pictures and walls inside cards as sharp as they are now large. */

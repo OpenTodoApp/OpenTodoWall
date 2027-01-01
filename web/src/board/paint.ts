@@ -1,5 +1,6 @@
 import type { Card, Line } from '../data/model'
 import type { Pictures } from '../data/pictures'
+import { paintBadge, type Badge } from '../ui/badge'
 import { isDark } from './colour'
 import { about, aboutLine } from '../data/files'
 import {
@@ -59,6 +60,7 @@ export function coloursOf(el: Element): Colours {
 /** What there is to paint: the walls as they are, or as they were. */
 export interface Source {
   title(wall: string): string
+  badge(wall: string): Badge
   cards(wall: string): Card[]
   lines(wall: string): Line[]
 }
@@ -412,7 +414,8 @@ function paintDoor(brush: Brush, c: Card, r: Rect, depth: number) {
   g.clip()
   g.fillStyle = colours.surface
   g.fillRect(r.x, r.y, r.w, HEAD)
-  paintWords(brush, source.title(c.to), r.x + 14, r.y + HEAD / 2, 15, colours.text, 620)
+  paintWords(brush, source.title(c.to), r.x + 42, r.y + HEAD / 2, 15, colours.text, 620)
+  paintBadge(g, source.badge(c.to), r.x + 12, r.y + (HEAD - 22) / 2, 22)
   g.fillStyle = colours.line
   g.fillRect(r.x, r.y + HEAD, r.w, 1)
   if (depth < 2) paintInside(brush, c.to, r, depth + 1)

@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { isOn, keyName, type Command } from './Find'
 import { t } from './i18n'
-import { Icon } from './ui/ui'
+import { Button, Icon } from './ui/ui'
 
 /** What can be done with what is under the pointer, in groups. The commands that can't be done now are left out. */
 export function Menu({
@@ -115,3 +115,16 @@ export function Menu({
     </div>
   )
 }
+
+/** What else there is to add, over the tools of a phone. */
+export const Sheet = ({ items, onRun }: { items: () => Command[]; onRun: (run: () => void) => void }) => (
+  <div className="float sheet" role="group" aria-label={t.more}>
+    {items()
+      .filter(isOn)
+      .map(([, name, icon, run]) => (
+        <Button key={name} icon={icon} onClick={() => onRun(run)}>
+          {name}
+        </Button>
+      ))}
+  </div>
+)

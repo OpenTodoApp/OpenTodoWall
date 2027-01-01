@@ -5,6 +5,11 @@ until 1.0, a new 0.x may need a step, and it is written here.
 
 ## Unreleased
 
+- **A new look,** in every screen: each tool has its name under it, all the walls show large covers, and who signs in finds a
+  wall of paintings. On a phone **More** has what was missing: tables, headlines, columns and sections.
+- **A symbol and a colour for each wall:** press the symbol beside its name. Pinning, duplicating and deleting are there too, and
+  not at the side any more.
+- **Presenting** shows the wall in the middle from the start, also when the list of the walls was open.
 - **Columns:** sections that keep their cards one under the other. Drag a card in and the others make room; a note that
   grows moves those under it, and you can draw over them. Columns from Milanote stay columns.
 - **Bold, italic, struck-through words and links** in notes, with <kbd>⌘B</kbd>, <kbd>⌘I</kbd>, <kbd>⌘⇧X</kbd> and

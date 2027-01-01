@@ -5,7 +5,8 @@ import type { Store } from './data/store'
 import { t } from './i18n'
 import { initials } from './people'
 import { SETTINGS } from './settings/Settings'
-import { Button, hasMark, Icon, Mark, type MarkedApp } from './ui/ui'
+import { badgeOf } from './ui/badge'
+import { Badge, Button, hasMark, Icon, Mark, type MarkedApp } from './ui/ui'
 
 const NAMES: Record<MarkedApp, string> = {
   opentodo: 'OpenTodo',
@@ -34,7 +35,6 @@ export function Side({
   home,
   onHome,
   onNew,
-  onCopy,
   me,
   settings,
   onSettings,
@@ -51,7 +51,6 @@ export function Side({
   home: boolean
   onHome: () => void
   onNew: () => void
-  onCopy: (id: string) => void
   me: Person
   /** The settings are shown, and what shows them: all, or one section. */
   settings: boolean
@@ -74,7 +73,7 @@ export function Side({
           aria-current={w.id === wall && !home && !settings ? 'page' : undefined}
           onClick={() => onWall(w.id)}
         >
-          <Icon name="wall" />
+          <Badge of={badgeOf(w)} />
           <span>{w.title || t.untitled}</span>
         </button>
         {inIt.length > 0 && (
@@ -131,18 +130,6 @@ export function Side({
                 <Icon name="trash" />
                 <span>{t.deleted}</span>
                 <small>{deleted.length}</small>
-              </button>
-            )}
-            {wall && !home && !settings && !store.door(wall) && store.cardsOf(wall).length > 0 && (
-              <button type="button" className="row" onClick={() => onCopy(wall)}>
-                <Icon name="copy" />
-                <span>{t.copyWall}</span>
-              </button>
-            )}
-            {!home && !settings && !store.door(wall) && store.tops().length > 1 && (
-              <button type="button" className="row" onClick={() => store.edit((d) => d.wall(wall, { gone: true }))}>
-                <Icon name="close" />
-                <span>{t.deleteWall}</span>
               </button>
             )}
             {others.length > 0 && (

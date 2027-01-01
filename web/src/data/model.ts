@@ -8,6 +8,9 @@ export interface Wall {
   title: string
   /** Kept before the others. */
   pinned: boolean
+  /** Its symbol and its colour, by the names in ui/badge.ts; '' for those it has by itself. */
+  icon: string
+  color: string
   gone: boolean
 }
 
@@ -99,7 +102,7 @@ export interface Change {
   step: string
 }
 
-const newWall = (id: string): Wall => ({ id, title: '', pinned: false, gone: false })
+const newWall = (id: string): Wall => ({ id, title: '', pinned: false, icon: '', color: '', gone: false })
 const newLine = (id: string): Line => ({
   id,
   wall: '',

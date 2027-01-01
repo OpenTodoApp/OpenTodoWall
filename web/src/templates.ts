@@ -1,6 +1,7 @@
 import { bounds, rectOf } from './board/geometry'
 import { laidOut, planned, type Piece, type PlannedWall } from './bring/plan'
 import { t } from './i18n'
+import type { Badge } from './ui/badge'
 
 /** How a kind of wall begins. The words are in i18n.ts: `lines` in the order the pieces use them. */
 export type Shape = 'mood' | 'brief' | 'story' | 'ideas' | 'plan' | 'choice'
@@ -102,10 +103,24 @@ const SHAPES: Record<Shape, (l: string[]) => Omit<PlannedWall, 'title'>> = {
   choice: ([title, ...rest]) => ({ pieces: [big(title!, 0, 0, 1000), ...columns(rest, 150)], lines: [] }),
 }
 
+const LOOKS: Record<Shape, Badge> = {
+  mood: { sign: 'palette', colour: 'pink' },
+  brief: { sign: 'book', colour: 'blue' },
+  story: { sign: 'film', colour: 'purple' },
+  ideas: { sign: 'bulb', colour: 'yellow' },
+  plan: { sign: 'flag', colour: 'green' },
+  choice: { sign: 'task', colour: 'teal' },
+}
+
 export const templates = () =>
   (Object.keys(SHAPES) as Shape[]).map((shape) => {
     const { name, lines } = t.templates[shape]
-    return { shape, wall: { title: name, ...SHAPES[shape](lines) } satisfies PlannedWall }
+    const look = LOOKS[shape]
+    return {
+      shape,
+      look,
+      wall: { title: name, icon: look.sign, color: look.colour, ...SHAPES[shape](lines) } satisfies PlannedWall,
+    }
   })
 
 /** What a template looks like, as boxes in a square of their own. */

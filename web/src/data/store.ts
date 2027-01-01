@@ -254,7 +254,8 @@ export class Store {
 
   /** A copy of a wall with all that is on it, the walls in it too; what was said about it stays with the first. */
   copyWall(d: Draft, wall: string, title = this.state.walls.get(wall)?.title ?? '', seen: string[] = []): string {
-    const copy = d.add('wall', { title })
+    const { icon = '', color = '' } = this.state.walls.get(wall) ?? {}
+    const copy = d.add('wall', { title, ...(icon && { icon }), ...(color && { color }) })
     const now = new Map<string, string>()
     for (const c of this.cardsOf(wall)) {
       if (c.type === 'wall' && (seen.includes(c.to) || c.to === wall)) continue

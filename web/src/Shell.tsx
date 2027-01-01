@@ -1,5 +1,5 @@
 import { flushSync } from 'react-dom'
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { Look } from './Look'
 import { AddTo } from './AddTo'
 import { api, type Links, type OtherApp } from './api'
@@ -23,7 +23,7 @@ import { about, MOST } from './data/files'
 import { asCanvas, asPages, asPdf, asPicture, fileName, save } from './export'
 import type { Store } from './data/store'
 import { Find, isOn, type Command } from './Find'
-import { Menu } from './Menu'
+import { Menu, Sheet } from './Menu'
 import { Home } from './Home'
 import { find, type Found } from './find'
 import { t } from './i18n'
@@ -43,7 +43,9 @@ import { inTheme } from './theme'
 import { Time } from './Time'
 import { ICONS, groups, SETTINGS, Settings, type SectionId } from './settings/Settings'
 import { Welcome } from './Welcome'
-import { Button, Icon } from './ui/ui'
+import { WallMenu } from './WallMenu'
+import { badgeOf } from './ui/badge'
+import { Badge, Button, Icon } from './ui/ui'
 
 /** The largest picture the demo takes (internal/server/demo.go). */
 const DEMO_PICTURE = 10 << 20
@@ -101,7 +103,7 @@ export function Shell({
   const settings = over.startsWith(SETTINGS)
   const [me, setMe] = useState(session.me)
   const [side, setSide] = useState(!phone && !guest)
-  const [open, setOpen] = useState<'find' | 'time' | 'export' | 'present' | 'send' | null>(null)
+  const [open, setOpen] = useState<'find' | 'time' | 'export' | 'present' | 'send' | 'wall' | 'more' | null>(null)
   const [state, setState] = useState(sync.state)
   /** The picture seen large. */
   const [looking, setLooking] = useState<string | null>(null)
@@ -650,6 +652,8 @@ export function Shell({
 
   const onWall = !over && here && open !== 'time'
   const writes = onWall && mayEdit
+  /** A wall of its own, and not inside another one. */
+  const isTop = !guest && !!here && !store.door(wall)
   const closeMenu = () => {
     setPointed(null)
     stage.current?.focus()
@@ -709,7 +713,8 @@ export function Shell({
     [onWall, t.exportCanvas, 'save', () => void takeOut('canvas')],
     [!guest && !home && open !== 'time', t.allWalls, 'walls', () => showHome(true), 'w'],
     [!guest, t.newWall, 'plus', addWall],
-    [onWall && !guest && !store.door(wall), t.copyWall, 'copy', () => copyWall(wall)],
+    [onWall && isTop, t.copyWall, 'copy', () => copyWall(wall)],
+    [onWall && isTop && store.tops().length > 1, t.deleteWall, 'trash', () => removeWall(wall)],
     [!guest, t.settings, 'settings', () => lay(SETTINGS)],
     ...[...groups(session.demo).flatMap(([, ids]) => ids), 'about' as SectionId].map((id): Command => [
       !guest,
@@ -753,6 +758,9 @@ export function Shell({
       named(t.tidy, t.selectAll, t.wholeWall, t.undo),
     ]
   }
+
+  /** What a phone has no place for among its tools. */
+  const rest = () => named(t.headline, t.table, t.wall, t.column, t.zone, t.tidy)
 
   // Keys
   useEffect(() => {
@@ -861,6 +869,7 @@ export function Shell({
       ? selection(chosen, board.inOrder, store.linesOf(wall), (id) => store.state.walls.get(id)?.title || t.untitled)
       : ''
   const mayChange = mayEdit && !(chosen.length && chosen.every((c) => c.locked))
+  const itself = store.state.walls.get(wall)
   const trail = here ? store.trail(wall) : []
   const time = open === 'time'
   const line = board?.lineNow
@@ -879,7 +888,6 @@ export function Shell({
           home={home}
           onHome={() => (phone && setSide(false), showHome(true))}
           onNew={addWall}
-          onCopy={copyWall}
           others={others}
           me={me}
           settings={settings}
@@ -954,22 +962,52 @@ export function Shell({
             <div className="float">
               <Button icon="menu" label={t.menu} aria-expanded={side} onClick={() => setSide(!side)} />
             </div>
-            <nav className="float trail" aria-label={t.walls}>
-              {trail.slice(0, -1).map((id) => (
-                <span key={id}>
-                  <button type="button" onClick={() => void goTo(id)}>
-                    {store.state.walls.get(id)?.title || t.untitled}
+            <div className="here">
+              <nav className="float trail" aria-label={t.walls}>
+                {trail.slice(0, -1).map((id) => (
+                  <span key={id}>
+                    <button type="button" onClick={() => void goTo(id)}>
+                      {store.state.walls.get(id)?.title || t.untitled}
+                    </button>
+                    /
+                  </span>
+                ))}
+                {mayEdit ? (
+                  <button
+                    type="button"
+                    className="sign"
+                    aria-label={t.ofWall}
+                    aria-expanded={open === 'wall'}
+                    data-tip={t.ofWall}
+                    onClick={() => setOpen(open === 'wall' ? null : 'wall')}
+                  >
+                    <Badge of={badgeOf(itself)} />
                   </button>
-                  /
-                </span>
-              ))}
-              <Title
-                key={wall}
-                fixed={!mayEdit}
-                title={title}
-                onName={(name) => store.edit((d) => d.wall(wall, { title: name }))}
-              />
-            </nav>
+                ) : (
+                  <Badge of={badgeOf(itself)} />
+                )}
+                <Title
+                  key={wall}
+                  fixed={!mayEdit}
+                  title={title}
+                  onName={(name) => store.edit((d) => d.wall(wall, { title: name }))}
+                />
+              </nav>
+              {open === 'wall' && itself && mayEdit && (
+                <WallMenu store={store} wall={itself} guest={!!guest} onClose={closeFind}>
+                  {isTop && (
+                    <Button icon="copy" onClick={() => (closeFind(), copyWall(wall))}>
+                      {t.duplicate}
+                    </Button>
+                  )}
+                  {isTop && store.tops().length > 1 && (
+                    <Button icon="trash" onClick={() => (closeFind(), removeWall(wall))}>
+                      {t.delete}
+                    </Button>
+                  )}
+                </WallMenu>
+              )}
+            </div>
             <span className={`sync sync-${state.replace(' ', '-')}`} role="status" data-tip={t.sync[state]}>
               {store.broken ? (
                 t.notKept
@@ -1321,9 +1359,6 @@ export function Shell({
             <Button icon="note" shortcut="N" onClick={() => write('note')}>
               {t.note}
             </Button>
-            <Button icon="image" onClick={() => chooser?.click()}>
-              {t.image}
-            </Button>
             <Button icon="list" shortcut="L" onClick={() => write('todo')}>
               {t.todo}
             </Button>
@@ -1332,35 +1367,76 @@ export function Shell({
                 {t.task}
               </Button>
             )}
-            {!page && (
+            {!phone && !page && (
+              <Button icon="heading" shortcut="H" onClick={() => write('big')}>
+                {t.headline}
+              </Button>
+            )}
+            {!phone && <hr />}
+            <Button icon="image" onClick={choose}>
+              {t.image}
+            </Button>
+            {!phone && !page && (
+              <Button icon="table" shortcut="B" onClick={() => board?.addTable()}>
+                {t.table}
+              </Button>
+            )}
+            {(phone || !page) && (
+              <Button icon="pen" shortcut="D" onClick={() => (asBoard(), board?.setPen(true))}>
+                {t.draw}
+              </Button>
+            )}
+            {!phone && !page && (
               <>
+                <hr />
                 <Button icon="wall" onClick={() => board?.addWall(t.newWall)}>
                   {t.wall}
                 </Button>
                 <Button icon="column" onClick={() => board?.addColumn(t.column)}>
                   {t.column}
                 </Button>
-                <Button icon="zone" label={t.zone} onClick={() => board?.addZone(t.zoneTitle)} />
-                {!phone && <Button icon="table" shortcut="B" label={t.table} onClick={() => board?.addTable()} />}
-                {!phone && <Button icon="heading" shortcut="H" label={t.headline} onClick={() => write('big')} />}
-                <Button
-                  icon="pen"
-                  shortcut="D"
-                  label={t.draw}
-                  aria-pressed={board?.pen}
-                  onClick={() => board?.setPen(!board.pen)}
-                />
+                <Button icon="zone" onClick={() => board?.addZone(t.zoneTitle)}>
+                  {t.zone}
+                </Button>
                 <hr />
-                <Button icon="tidy" shortcut="T" label={t.tidy} onClick={() => tidy('reading')} />
+                <Button icon="tidy" shortcut="T" onClick={() => tidy('reading')}>
+                  {t.tidy}
+                </Button>
               </>
             )}
-            <Button icon="undo" label={t.undo} disabled={!store.canUndo} onClick={() => board?.undo()} />
-            {!phone && (
-              <Button icon="redo" label={t.redo} disabled={!store.canRedo} onClick={() => board?.undo(true)} />
+            {phone && (
+              <Button
+                icon="plus"
+                aria-expanded={open === 'more'}
+                onClick={() => setOpen(open === 'more' ? null : 'more')}
+              >
+                {t.more}
+              </Button>
+            )}
+            {(phone || page) && (
+              <Button icon="undo" disabled={!store.canUndo} onClick={() => board?.undo()}>
+                {t.undo}
+              </Button>
             )}
           </div>
         )}
-        {!page && !over && !phone && !time && !presenting && board && <Zoom board={board} />}
+        {open === 'more' && phone && writes && (
+          <>
+            <div className="veil clear" onClick={closeFind} />
+            <Sheet items={rest} onRun={(run) => (closeFind(), run())} />
+          </>
+        )}
+        {!page && !over && !phone && !time && !presenting && board && (
+          <Zoom board={board}>
+            {mayEdit && (
+              <>
+                <Button icon="undo" label={t.undo} disabled={!store.canUndo} onClick={() => board.undo()} />
+                <Button icon="redo" label={t.redo} disabled={!store.canRedo} onClick={() => board.undo(true)} />
+                <hr />
+              </>
+            )}
+          </Zoom>
+        )}
 
         {open === 'find' && (
           <Find
@@ -1590,7 +1666,7 @@ function Title({ title, fixed, onName }: { title: string; fixed: boolean; onName
 }
 
 /** Its number changes with every frame of a zoom, so it is drawn apart. */
-function Zoom({ board }: { board: Board }) {
+function Zoom({ board, children }: { board: Board; children?: ReactNode }) {
   const [zoom, setZoom] = useState(board.cam.z)
   useEffect(() => {
     board.onZoom = setZoom
@@ -1600,10 +1676,11 @@ function Zoom({ board }: { board: Board }) {
   }, [board])
   return (
     <div className="float zoom">
+      {children}
       <Button icon="minus" label={t.zoomOut} onClick={() => board.zoomBy(1 / 1.3)} />
       <button
         type="button"
-        className="button"
+        className="button much"
         aria-label={`${Math.round(zoom * 100)}% ${t.wholeWall}`}
         data-tip={t.wholeWall}
         onClick={() => void board.fit()}

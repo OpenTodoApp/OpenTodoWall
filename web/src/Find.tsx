@@ -5,7 +5,8 @@ import type { Store } from './data/store'
 import { colourNamed, DOTS, matching, type Found } from './find'
 import { t } from './i18n'
 import type { IconName } from './ui/icons'
-import { Button, Icon } from './ui/ui'
+import { badgeOf, type Badge as Of } from './ui/badge'
+import { Badge, Button, Icon } from './ui/ui'
 
 /** One thing the app can do, and whether it can now. `key` does it without the menu. */
 export type Command = [when: unknown | (() => boolean), name: string, icon: IconName, run: () => void, key?: string]
@@ -18,6 +19,7 @@ const MOST = 40
 interface Row {
   id: string
   icon: IconName
+  badge?: Of
   picture?: string
   name: string
   side?: string
@@ -89,6 +91,7 @@ export function Find({
         .map(({ wall: w }) => ({
           id: w.id,
           icon: 'wall',
+          badge: badgeOf(w),
           name: w.title || t.untitled,
           side: store.state.walls.get(store.door(w.id)?.wall ?? '')?.title,
           run: () => onGo(w.id),
@@ -173,7 +176,13 @@ export function Find({
             onPointerMove={() => i !== on && setAt(i)}
             onClick={r.run}
           >
-            {r.picture ? <img src={pictures.url(r.picture, true)} alt="" loading="lazy" /> : <Icon name={r.icon} />}
+            {r.picture ? (
+              <img src={pictures.url(r.picture, true)} alt="" loading="lazy" />
+            ) : r.badge ? (
+              <Badge of={r.badge} />
+            ) : (
+              <Icon name={r.icon} />
+            )}
             <span>{r.name}</span>
             {r.side && <small>{r.side}</small>}
             {r.key && <kbd>{keyName(r.key)}</kbd>}

@@ -6,7 +6,8 @@ ends, and it saves by itself.
 ## Begin
 
 An empty wall offers a moodboard, a brief, a storyboard, a brainstorm, a project plan and a decision. Press one and write over
-it. To use a wall of your own as a template, press **Duplicate this wall** at the side: the walls inside it are copied too.
+it. To use a wall of your own as a template, press its symbol beside the name and then **Duplicate**: the walls
+inside it are copied too.
 
 ## Put things on it
 
@@ -86,8 +87,11 @@ everything back where it was.
 
 ## All your walls
 
-**All walls** at the side, or <kbd>W</kbd>, shows each as it is now, the last one worked on first. The dots beside a name pin a
-wall at the top, duplicate it or delete it.
+Press the symbol beside the name of a wall to choose another one and its colour: you will find it at a glance at the side, on its
+card and among the others. Pinning, duplicating and deleting are there too.
+
+**All walls** at the side, or <kbd>W</kbd>, shows each as it is now, the last one worked on first. The dots beside a name open
+the same menu.
 
 ## Search, and do anything
 

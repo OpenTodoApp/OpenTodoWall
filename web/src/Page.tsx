@@ -16,7 +16,8 @@ import type { Store } from './data/store'
 import { partsOf } from './parts'
 import { t } from './i18n'
 import { isDark } from './board/colour'
-import { Icon } from './ui/ui'
+import { badgeOf } from './ui/badge'
+import { Badge, Icon } from './ui/ui'
 
 /** From so many cards on, those out of sight are not laid out until they come near. The heights they are given meanwhile are
  * a guess, and the page moves a little when the real ones come. */
@@ -125,7 +126,7 @@ export function Page({
         return (
           <button key={c.id} type="button" className="card card-wall" onClick={() => onWall(c.to)}>
             <span className="door">
-              <Icon name="wall" />
+              <Badge of={badgeOf(store.state.walls.get(c.to))} />
               {store.state.walls.get(c.to)?.title || t.untitled}
             </span>
             {inIt.length > 0 && (

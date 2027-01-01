@@ -15,6 +15,9 @@ export interface Piece extends Partial<Omit<Card, 'id' | 'wall'>> {
 
 export interface PlannedWall {
   title: string
+  /** Its symbol and its colour, when it has them. */
+  icon?: string
+  color?: string
   pieces: Piece[]
   lines: ({ a: string; b: string; text: string } & Partial<Pick<Line, 'color' | 'style' | 'ends'>>)[]
 }
@@ -91,9 +94,9 @@ function write(d: Draft, wall: string, all: Made[], lines: PlannedWall['lines'])
 }
 
 /** Puts what is planned on a wall that is there and empty, with its name unless the person gave it one. */
-export function fill(store: Store, wall: string, { title, pieces, lines }: PlannedWall, rename: boolean) {
+export function fill(store: Store, wall: string, { title, icon, color, pieces, lines }: PlannedWall, rename: boolean) {
   store.edit((d) => {
-    if (rename) d.wall(wall, { title })
+    if (rename) d.wall(wall, { title, ...(icon && { icon }), ...(color && { color }) })
     write(d, wall, pieces.map(planned), lines)
   })
 }

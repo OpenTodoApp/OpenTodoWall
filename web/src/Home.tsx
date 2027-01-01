@@ -1,11 +1,13 @@
 import { onTheme } from './theme'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { coloursOf, contentOf, paintAll } from './board/paint'
 import type { Source } from './board/paint'
 import type { Pictures } from './data/pictures'
 import type { Store } from './data/store'
 import { ago, t } from './i18n'
-import { Button, Icon } from './ui/ui'
+import { badgeOf, BADGES } from './ui/badge'
+import { Badge, Button, Icon } from './ui/ui'
+import { WallMenu } from './WallMenu'
 
 /** All the walls, each as it is now: the pinned ones first, then the last ones worked on. */
 export function Home({
@@ -35,23 +37,7 @@ export function Home({
   const [menu, setMenu] = useState('')
   const all = store.recent()
 
-  useEffect(() => {
-    if (!menu) return
-    const close = (e: Event) => {
-      if (
-        e instanceof KeyboardEvent ? e.key === 'Escape' : !(e.target as Element).closest('.tile .menu, .tile .more')
-      ) {
-        e.stopPropagation()
-        setMenu('')
-      }
-    }
-    addEventListener('pointerdown', close, true)
-    addEventListener('keydown', close, true)
-    return () => {
-      removeEventListener('pointerdown', close, true)
-      removeEventListener('keydown', close, true)
-    }
-  }, [menu])
+  const close = useCallback(() => setMenu(''), [])
 
   return (
     <section className="home">
@@ -66,7 +52,7 @@ export function Home({
       <ul>
         {all.map(({ wall, at }) => {
           const title = wall.title || t.untitled
-          const does = (f: () => void) => () => (setMenu(''), f())
+          const badge = badgeOf(wall)
           return (
             <li key={wall.id} className="tile">
               <button
@@ -75,38 +61,35 @@ export function Home({
                 aria-current={wall.id === from ? 'page' : undefined}
                 onClick={(e) => onWall(wall.id, e.currentTarget.querySelector('canvas'))}
               >
-                <Small wall={wall.id} at={at} source={source} pictures={pictures} />
-                <b>
+                <span className="cover" style={{ '--tint': BADGES[badge.colour][1] } as React.CSSProperties}>
+                  <Small wall={wall.id} at={at} source={source} pictures={pictures} />
+                  {!store.cardsOf(wall.id).length && <Badge of={badge} />}
+                </span>
+                <Badge of={badge} />
+                <b>{title}</b>
+                <small>
                   {wall.pinned && <Icon name="star" />}
-                  {title}
-                </b>
-                <small>{ago(at)}</small>
+                  {ago(at)}
+                </small>
               </button>
               <Button
                 icon="more"
-                className="button more"
+                className="button etc"
                 label={t.moreOf(title)}
                 aria-expanded={menu === wall.id}
                 onClick={() => setMenu(menu === wall.id ? '' : wall.id)}
               />
               {menu === wall.id && (
-                <div className="float menu">
-                  <Button
-                    autoFocus
-                    icon="star"
-                    onClick={does(() => store.edit((d) => d.wall(wall.id, { pinned: !wall.pinned })))}
-                  >
-                    {wall.pinned ? t.unpin : t.pin}
-                  </Button>
-                  <Button icon="copy" onClick={does(() => onCopy(wall.id))}>
+                <WallMenu store={store} wall={wall} onClose={close}>
+                  <Button icon="copy" onClick={() => (close(), onCopy(wall.id))}>
                     {t.duplicate}
                   </Button>
                   {all.length > 1 && (
-                    <Button icon="trash" onClick={does(() => onDelete(wall.id))}>
+                    <Button icon="trash" onClick={() => (close(), onDelete(wall.id))}>
                       {t.delete}
                     </Button>
                   )}
-                </div>
+                </WallMenu>
               )}
             </li>
           )
@@ -134,10 +117,12 @@ function Small({ wall, at, source, pictures }: { wall: string; at: number; sourc
       const cards = source.cards(wall)
       if (!cards.length) return
       const all = contentOf(cards)
-      const pad = 14
-      const m = Math.min((w - 2 * pad) / all.w, (h - 2 * pad) / all.h, 0.6)
+      // From edge to edge, as the cover of a book: of a wall much taller or wider than that, as much as can still be told.
+      const whole = Math.min(w / all.w, h / all.h)
+      const m = Math.min(Math.max(w / all.w, h / all.h), whole * 1.7, 0.7)
+      const [W, H] = [all.w * m, all.h * m]
       g.scale(ratio, ratio)
-      g.translate((w - all.w * m) / 2 - all.x * m, (h - all.h * m) / 2 - all.y * m)
+      g.translate((w - W) / 2 - all.x * m, (H > h ? 0 : (h - H) / 2) - all.y * m)
       g.scale(m, m)
       paintAll({ g, scale: m * ratio, colours: coloursOf(el), source, pictures }, wall)
     }

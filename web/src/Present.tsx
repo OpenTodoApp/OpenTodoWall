@@ -53,10 +53,10 @@ export function Present({
       if (card && !card.gone) void board.fitTo(rectOf(card), 2.5)
       else void board.fit()
     }
-    show()
-    // Full screen comes a moment later, and with it more room.
-    addEventListener('resize', show)
-    return () => removeEventListener('resize', show)
+    // Without what was beside it the wall has more room, and in full screen still more: each comes a moment later.
+    const room = new ResizeObserver(show)
+    room.observe(document.querySelector('.stage')!)
+    return () => room.disconnect()
   }, [board, store, stops, n])
 
   useEffect(() => {
