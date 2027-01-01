@@ -133,6 +133,12 @@ public final class Sync {
     }
 
     private func pushChanges() async throws {
+        // No room on the device: what was done goes straight to the server.
+        while store.broken, !store.unkept.isEmpty {
+            let batch = Array(store.unkept.prefix(Sync.batch))
+            try await api.send(batch)
+            store.keeps(batch)
+        }
         var most = Sync.batch
         while true {
             var batch = try await store.kept.outbox(most)
@@ -144,12 +150,12 @@ public final class Sync {
             do {
                 try await api.send(batch.map(\.change))
                 try await store.kept.sent(batch.map(\.n))
-                most = Sync.batch
+                most = min(Sync.batch, most * 2)
             } catch let e as Refusal {
                 if e.code == "clock" { try await restamp() }
                 else if !e.isFinal { throw e }
-                // One change the server cannot read must not hold back the others: they go one by one, without it.
-                else if batch.count > 1 { most = 1 }
+                // One change the server does not take must not hold back the others: it is looked for by halves.
+                else if batch.count > 1 { most = (batch.count + 1) / 2 }
                 else { try await store.kept.sent(batch.map(\.n)) }
             }
         }

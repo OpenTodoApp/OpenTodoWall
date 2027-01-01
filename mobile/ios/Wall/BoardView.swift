@@ -18,7 +18,9 @@ struct Camera: Equatable {
 /// A drawing of the wall, larger than the screen, is made on another thread as often as it can be; in between, the one there is
 /// moves and stretches with the fingers, so that no wall is too large to be smooth. What is being moved lies above it in layers
 /// of its own.
-final class BoardView: UIView, UIGestureRecognizerDelegate, UITextViewDelegate, UIDropInteractionDelegate {
+final class BoardView: UIView, UIGestureRecognizerDelegate, UITextViewDelegate, UIDropInteractionDelegate,
+    UIPencilInteractionDelegate
+{
     private let desk: Desk
     private var store: Store { desk.store }
     private(set) var cam = Camera(x: 0, y: 0, z: 1)
@@ -52,10 +54,20 @@ final class BoardView: UIView, UIGestureRecognizerDelegate, UITextViewDelegate, 
         case line(from: Card, to: Point, over: Card?)
         case lasso(from: Point, keep: Set<String>)
         case pen([Point])
+        case rub(Set<String>)
     }
     private var drag: Drag?
     /// Where cards are shown while they move, instead of where they are.
     private var shown: [String: Box] = [:]
+    /// Where the cards of a column are on their way to, to make room for the one that is held or written, and are now.
+    private var aims: [String: Box] = [:]
+    private var around: [String: Box] = [:]
+    /// The places in a column for what is held over it.
+    private var slots: [Box] = []
+    /// What is held, as it would be if it were let go.
+    private var lands: [Card] = []
+    /// A pencil was seen: from then on, a finger moves the wall while one draws.
+    private var hasPencil = false
     private var target: Card?
     private var finger = CGPoint.zero
     private var snapped = (x: false, y: false)
@@ -64,7 +76,7 @@ final class BoardView: UIView, UIGestureRecognizerDelegate, UITextViewDelegate, 
     private enum Motion {
         case glide(velocity: CGPoint)
         case flight(from: Camera, to: Camera, start: CFTimeInterval, lasts: Double, then: () -> Void)
-        case cards([(String, Box, Box)], start: CFTimeInterval)
+        case cards([(String, Box, Box)], start: CFTimeInterval, lasts: Double)
     }
     private var motion: Motion?
     private var lastEmptyTap = (at: 0.0, p: CGPoint.zero)
@@ -116,6 +128,9 @@ final class BoardView: UIView, UIGestureRecognizerDelegate, UITextViewDelegate, 
             addGestureRecognizer(r)
         }
         addInteraction(UIDropInteraction(delegate: self))
+        let twice = UIPencilInteraction()
+        twice.delegate = self
+        addInteraction(twice)
         registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (v: BoardView, _) in v.recolour() }
         NotificationCenter.default.addObserver(self, selector: #selector(keys), name: UIResponder.keyboardWillChangeFrameNotification, object: nil)
         // The system may close the app while it is away, with the words in an open field.
@@ -159,7 +174,7 @@ final class BoardView: UIView, UIGestureRecognizerDelegate, UITextViewDelegate, 
     // MARK: What is there
 
     private var cards: [Card] { store.cardsOf(desk.wall) }
-    private func box(_ c: Card) -> Box { shown[c.id] ?? c.box }
+    private func box(_ c: Card) -> Box { shown[c.id] ?? around[c.id] ?? c.box }
     private var content: Box { WallCore.bounds(cards.map(\.box)) }
 
     private func sceneNow() -> Sight {
@@ -231,6 +246,11 @@ final class BoardView: UIView, UIGestureRecognizerDelegate, UITextViewDelegate, 
         var wall: String
         /// The cards drawn elsewhere for now: moved, or written.
         var hidden: Set<String>
+        /// Those that make room, and the room.
+        var around: [String: Box]
+        var slots: [Box]
+        /// The drawings that the rubber touched.
+        var rubbed: Set<String>
         var found: Set<String>?
         var line: String?
         var colours: Colours
@@ -248,9 +268,11 @@ final class BoardView: UIView, UIGestureRecognizerDelegate, UITextViewDelegate, 
         if isMoving, slow { ratio = min(ratio, 1.4) }
         var hidden = Set(shown.keys)
         if let c = fieldCard { hidden.insert(c.id) }
+        var rubbed = Set<String>()
+        if case .rub(let ids) = drag { rubbed = ids }
         let job = Job(
             cam: cam, size: CGSize(width: w, height: h), margin: margin, ratio: ratio, scene: sceneNow(), wall: desk.wall, hidden: hidden,
-            found: desk.found, line: desk.line, colours: colours, pictures: desk.session.pictures)
+            around: around, slots: slots, rubbed: rubbed, found: desk.found, line: desk.line, colours: colours, pictures: desk.session.pictures)
         let era = era
         queue.async { [weak self] in
             let start = CACurrentMediaTime()
@@ -278,7 +300,8 @@ final class BoardView: UIView, UIGestureRecognizerDelegate, UITextViewDelegate, 
     }
 
     private nonisolated static func draw(_ j: Job) -> CGImage? {
-        guard let g = Painter.canvas(Int(j.size.width * j.ratio), Int(j.size.height * j.ratio)), let sheet = j.scene.sheets[j.wall] else { return nil }
+        guard let g = Painter.canvas(Int(j.size.width * j.ratio), Int(j.size.height * j.ratio)), var sheet = j.scene.sheets[j.wall] else { return nil }
+        if !j.around.isEmpty { sheet.boxes = zip(sheet.cards, sheet.boxes).map { j.around[$0.id] ?? $1 } }
         g.setFillColor(j.colours.wall)
         g.fill(CGRect(x: 0, y: 0, width: g.width, height: g.height))
         g.scaleBy(x: j.ratio, y: j.ratio)
@@ -294,6 +317,11 @@ final class BoardView: UIView, UIGestureRecognizerDelegate, UITextViewDelegate, 
             dim(isFound(c.id))
             p.zone(c, r)
         }
+        for r in j.slots {
+            g.addPath(p.rounded(r, 10))
+            g.setFillColor(j.colours.accent.copy(alpha: 0.14)!)
+            g.fillPath()
+        }
         if !sheet.lines.isEmpty {
             let boxes = Dictionary(zip(sheet.cards.map(\.id), sheet.boxes)) { a, _ in a }
             for l in sheet.lines where !j.hidden.contains(l.a) && !j.hidden.contains(l.b) {
@@ -303,7 +331,7 @@ final class BoardView: UIView, UIGestureRecognizerDelegate, UITextViewDelegate, 
             }
         }
         for (c, r) in zip(sheet.cards, sheet.boxes) where c.type != .zone && !j.hidden.contains(c.id) && r.meets(seen) {
-            dim(isFound(c.id))
+            dim(isFound(c.id) && !j.rubbed.contains(c.id))
             p.card(c, r)
             if let n = j.scene.said[c.id] { p.said(n, r) }
         }
@@ -384,7 +412,8 @@ final class BoardView: UIView, UIGestureRecognizerDelegate, UITextViewDelegate, 
         rings.path = path
         var isOne = chosen.count == 1 && fieldCard == nil && desk.found == nil
         if case .move = drag { isOne = false }
-        sizer.isHidden = !isOne || !(chosen.first?.type.isKnown ?? false)
+        // In a column a card is as wide as the column.
+        sizer.isHidden = !isOne || chosen.first.map { !$0.type.isKnown || $0.locked || $0.type != .zone && columnOf(cards, $0) != nil } ?? true
         liner.isHidden = !isOne || chosen.first?.type == .zone
         if isOne, let c = chosen.first {
             let r = cam.screen(box(c))
@@ -465,7 +494,7 @@ final class BoardView: UIView, UIGestureRecognizerDelegate, UITextViewDelegate, 
     private func go(_ wall: String, keep: Bool = false) {
         drop()
         (drag, motion, lastEmptyTap.at) = (nil, nil, 0)
-        shown = [:]
+        letGo()
         era += 1
         if !keep { painted = nil; quietly { base.contents = nil } }
         desk.went(wall)
@@ -528,22 +557,62 @@ final class BoardView: UIView, UIGestureRecognizerDelegate, UITextViewDelegate, 
     }
 
     /// Shows a change of places as a movement.
-    func glide(_ change: () -> Void) {
-        guard !UIAccessibility.isReduceMotionEnabled else { return change() }
-        let was = Dictionary(cards.map { ($0.id, $0.box) }) { a, _ in a }
+    func glide(_ lasts: Double = 0.48, _ change: () -> Void) {
+        let was = Dictionary(cards.map { ($0.id, box($0)) }) { a, _ in a }
         change()
-        let seen = window_.grown(200 / cam.z)
-        let moves = cards.compactMap { c -> (Card, Box, Box)? in
-            guard let from = was[c.id], from != c.box, from.meets(seen) || c.box.meets(seen) else { return nil }
+        letGo()
+        let seen = window_.grown(200 / cam.z), all = cards
+        let moved = Set(all.filter { was[$0.id] != nil && was[$0.id] != $0.box }.map(\.id))
+        // What is in a section that moves is drawn above it, also when it stays.
+        let within = Set(all.filter { $0.type == .zone && moved.contains($0.id) }.flatMap { inside($0, all).map(\.id) })
+        let moves = all.compactMap { c -> (Card, Box, Box)? in
+            guard let from = was[c.id], moved.contains(c.id) || within.contains(c.id), from.meets(seen) || c.box.meets(seen) else { return nil }
             return (c, from, c.box)
         }
         // Layers for more than this take longer to draw than the movement lasts.
-        guard !moves.isEmpty, moves.count <= 220 else { return changed() }
+        guard !moves.isEmpty, moves.count <= 220, !UIAccessibility.isReduceMotionEnabled else {
+            land()
+            return changed()
+        }
         lift(moves.map(\.0), up: false)
         for (c, from, _) in moves { shown[c.id] = from }
         quietly { stretch(moves.map { ($0.0.id, $0.1, $0.2) }, 0) }
-        move(.cards(moves.map { ($0.0.id, $0.1, $0.2) }, start: CACurrentMediaTime()))
+        move(.cards(moves.map { ($0.0.id, $0.1, $0.2) }, start: CACurrentMediaTime(), lasts: lasts))
         ask()
+    }
+
+    /// What was held or made room is where the wall says.
+    private func letGo() { (shown, aims, around, slots, lands) = ([:], [:], [:], [], []) }
+
+    /// Shows what the columns would be if these cards were as given: the others go there, and a place waits for these.
+    private func makeRoom(_ now: [Card], atOnce: Bool = false) {
+        slots = []
+        let all = cards
+        guard all.contains(where: \.isColumn) else { return }
+        let held = Set(now.map(\.id)), isWhole = now.contains { $0.type == .zone }
+        var next: [String: Box] = [:]
+        for c in settled(all, now) {
+            if !held.contains(c.id) { next[c.id] = c.box } else if atOnce { around[c.id] = c.box } else if !isWhole, field == nil { slots.append(c.box) }
+        }
+        // Those that made room before, and need not any more, go back.
+        for c in all where aims[c.id] != nil && next[c.id] == nil && !held.contains(c.id) { next[c.id] = c.box }
+        aims = next.filter { id, to in around[id] != nil || store.card(id)?.box != to }
+        if atOnce { around.merge(aims) { _, b in b } }
+        run()
+        ask()
+    }
+
+    /// One frame of the way there.
+    private func approach(_ dt: Double) {
+        let k = UIAccessibility.isReduceMotionEnabled ? 1 : 1 - exp(-min(0.034, dt) / 0.055)
+        func mix(_ a: Double, _ b: Double) -> Double { abs(b - a) < 0.4 ? b : a + (b - a) * k }
+        var isMoving = false
+        for (id, to) in aims {
+            guard let from = around[id] ?? store.card(id)?.box, from != to else { continue }
+            around[id] = Box(x: mix(from.x, to.x), y: mix(from.y, to.y), w: mix(from.w, to.w), h: mix(from.h, to.h))
+            isMoving = true
+        }
+        if isMoving { ask() }
     }
 
     private func stretch(_ moves: [(String, Box, Box)], _ e: Double) {
@@ -560,8 +629,12 @@ final class BoardView: UIView, UIGestureRecognizerDelegate, UITextViewDelegate, 
     }
 
     private func move(_ m: Motion) {
-        if case .cards = motion { drop(); shown = [:] }
+        if case .cards = motion { drop(); letGo() }
         motion = m
+        run()
+    }
+    /// Has `step` called at every frame, until nothing moves.
+    private func run() {
         if link == nil {
             let l = CADisplayLink(target: Relay(self), selector: #selector(Relay.step))
             l.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
@@ -587,7 +660,7 @@ final class BoardView: UIView, UIGestureRecognizerDelegate, UITextViewDelegate, 
     }
 
     private func halt() {
-        if case .cards = motion { drop(); shown = [:]; ask() }
+        if case .cards = motion { drop(); letGo(); ask() }
         motion = nil
     }
 
@@ -616,22 +689,23 @@ final class BoardView: UIView, UIGestureRecognizerDelegate, UITextViewDelegate, 
             // As the scale goes, so the middle goes: what is flown to stays on its way straight.
             let k = abs(to.z / from.z - 1) < 0.01 ? e : (1 / z - 1 / from.z) / (1 / to.z - 1 / from.z)
             look(Camera(x: w / 2 - (a.x + (b.x - a.x) * k) * z, y: h / 2 - (a.y + (b.y - a.y) * k) * z, z: z))
-        case .cards(let moves, let start):
-            let p = clamp((now - start) / 0.48, 0, 1)
+        case .cards(let moves, let start, let lasts):
+            let p = clamp((now - start) / lasts, 0, 1)
             quietly { stretch(moves, 1 - pow(1 - p, 4)) }
             if p == 1 {
                 motion = nil
                 land()
             }
         case nil:
-            if drag == nil { link.isPaused = true; return ask() }
+            approach(dt)
+            if drag == nil, !aims.contains(where: { around[$0.key] != $0.value }) { link.isPaused = true; return ask() }
             edge(dt)
         }
     }
 
     /// What was lifted is part of the wall again: its layers go once the wall is drawn with it.
     private func land() {
-        shown = [:]
+        letGo()
         dirty = true
         let layers = lifted.sublayers ?? []
         paint()
@@ -661,7 +735,11 @@ final class BoardView: UIView, UIGestureRecognizerDelegate, UITextViewDelegate, 
     private func cardAt(_ p: Point) -> Card? {
         cards.last { c in
             let r = box(c)
-            return r.holds(p) && (c.type != .zone || p.y < r.y + Metrics.zoneTitle || desk.selected.contains(c.id))
+            guard r.holds(p) else { return false }
+            if desk.selected.contains(c.id) { return true }
+            // What a drawing goes around can be pressed.
+            if c.type == .ink { return c.passes(p, reach: 14 / cam.z) }
+            return c.type != .zone || p.y < r.y + Metrics.zoneTitle
         }
     }
 
@@ -689,7 +767,11 @@ final class BoardView: UIView, UIGestureRecognizerDelegate, UITextViewDelegate, 
             store.tick(c, line)
             return Haptic.tick()
         }
-        if desk.selected == [c.id] { return desk.enter(c) }
+        if desk.selected == [c.id] {
+            let r = box(c)
+            if let url = c.link(at: Point(x: w.x - r.x, y: w.y - r.y)).flatMap(URL.init) { return UIApplication.shared.open(url) }
+            return desk.enter(c)
+        }
         Haptic.select()
         desk.select([c.id])
     }
@@ -731,7 +813,7 @@ final class BoardView: UIView, UIGestureRecognizerDelegate, UITextViewDelegate, 
             if field != nil { finish() }
             drag = begin(from, touches: g.numberOfTouches)
             finger = p
-            if case .camera = drag {} else { move(nil) }
+            if case .camera = drag {} else { run() }
         case .changed:
             finger = p
             if case .camera = drag ?? .camera {
@@ -759,27 +841,26 @@ final class BoardView: UIView, UIGestureRecognizerDelegate, UITextViewDelegate, 
         }
     }
 
-    private func move(_ none: Motion?) {
-        motion = nil
-        if link == nil { move(.glide(velocity: .zero)) }
-        link?.isPaused = false
-    }
-
     private func begin(_ p: CGPoint, touches: Int) -> Drag {
         let w = cam.wall(p)
         if touches > 1 { return .camera }
-        if desk.pen { return .pen([w]) }
+        if desk.pen { return hasPencil ? .camera : desk.ink.rubs ? .rub(rubbed(w)) : .pen([w]) }
         if let c = desk.chosen.first {
             if isOn(sizer, p) { return .size(c, from: w) }
             if isOn(liner, p) { return .line(from: c, to: w, over: nil) }
         }
         // A finger moves the wall, and the cards it has chosen.
-        if let c = cardAt(w), desk.selected.contains(c.id) { return take(w) }
+        if let c = cardAt(w), desk.selected.contains(c.id), !c.locked { return take(w) }
         return .camera
     }
 
+    /// The drawings at a point, for the rubber.
+    private func rubbed(_ p: Point, _ ids: Set<String> = []) -> Set<String> {
+        ids.union(cards.filter { $0.type == .ink && !$0.locked && $0.box.grown(12).holds(p) && $0.passes(p, reach: 11 / cam.z) }.map(\.id))
+    }
+
     private func take(_ w: Point) -> Drag {
-        let mine = store.carried(desk.chosen, on: desk.wall).filter(\.type.isKnown)
+        let mine = store.carried(desk.free, on: desk.wall).filter(\.type.isKnown)
         let ids = Set(mine.map(\.id)), seen = window_
         for c in mine { shown[c.id] = c.box }
         lift(mine, up: true)
@@ -797,13 +878,14 @@ final class BoardView: UIView, UIGestureRecognizerDelegate, UITextViewDelegate, 
             if let c = cardAt(w) {
                 if !desk.selected.contains(c.id) { desk.select([c.id]) }
                 Haptic.lift()
+                if c.locked { return }
                 drag = take(w)
             } else {
                 Haptic.lift()
                 drag = .lasso(from: w, keep: [])
                 desk.select([])
             }
-            move(nil)
+            run()
         case .changed:
             finger = p
             carry()
@@ -821,8 +903,10 @@ final class BoardView: UIView, UIGestureRecognizerDelegate, UITextViewDelegate, 
         case .began:
             halt()
             finish()
-            let t = g.translation(in: self)
-            drag = .pen([cam.wall(CGPoint(x: finger.x - t.x, y: finger.y - t.y))])
+            hasPencil = true
+            desk.pen = true
+            let t = g.translation(in: self), w = cam.wall(CGPoint(x: finger.x - t.x, y: finger.y - t.y))
+            drag = desk.ink.rubs ? .rub(rubbed(w)) : .pen([w])
         case .changed: carry()
         case .ended: release()
         default: cancel()
@@ -847,10 +931,19 @@ final class BoardView: UIView, UIGestureRecognizerDelegate, UITextViewDelegate, 
         quietly {
             switch drag {
             case .move(let from, let moving, let others): hold(moving, others, w.x - from.x, w.y - from.y, w)
+            case .size(let c, let from) where c.type == .zone:
+                let r = Store.resized(c, w.x - from.x, w.y - from.y)
+                around[c.id] = r
+                var n = c
+                (n.w, n.h) = (r.w.rounded(), r.h)
+                if c.isColumn { makeRoom([n], atOnce: true) }
+                mark()
+                ask()
             case .size(let c, let from):
                 shown[c.id] = Store.resized(c, w.x - from.x, w.y - from.y)
                 var n = c
-                (n.w, n.h) = (WallCore.clamp(shown[c.id]!.w, 1, 1e6).rounded(), c.h == 0 ? 0 : shown[c.id]!.h)
+                (n.w, n.h) = (shown[c.id]!.w.rounded(), c.h == 0 ? 0 : shown[c.id]!.h)
+                if c.hasPicture, c.h != 0 { n.h = c.h * n.w / c.w }
                 lift([n], up: false)
                 settleLifted()
                 mark()
@@ -870,16 +963,21 @@ final class BoardView: UIView, UIGestureRecognizerDelegate, UITextViewDelegate, 
                 let r = Box(x: min(from.x, w.x), y: min(from.y, w.y), w: abs(from.x - w.x), h: abs(from.y - w.y))
                 let path = CGPath(rect: cam.screen(r), transform: nil)
                 (draft.path, fillDraft.path, draft.lineWidth) = (path, path, 1.4)
-                let now = Set(cards.filter { $0.type == .zone ? r.holds($0.box) : r.meets($0.box) }.map(\.id)).union(keep)
+                let now = Set(cards.filter { !$0.locked && ($0.type == .zone ? r.holds($0.box) : r.meets($0.box)) }.map(\.id)).union(keep)
                 if now != desk.selected { Haptic.select(); desk.select(now) }
             case .pen(var points):
                 if let last = points.last, last.distance(to: w) > 1 / cam.z { points.append(w) }
                 drag = .pen(points)
-                draft.strokeColor = colours.text
-                draft.lineWidth = 4 * cam.z
+                draft.strokeColor = colours.ink(desk.ink.color, desk.ink.stroke)
+                draft.lineWidth = Ink.width(desk.ink.stroke) * cam.z
                 let path = CGMutablePath()
                 path.addPath(SVGPath.read(smooth(points.map { Point(x: cam.screen($0).x, y: cam.screen($0).y) })))
                 draft.path = path
+            case .rub(let ids):
+                let now = rubbed(w, ids)
+                if now.count > ids.count { Haptic.tick() }
+                drag = .rub(now)
+                ask()
             default: break
             }
         }
@@ -892,7 +990,8 @@ final class BoardView: UIView, UIGestureRecognizerDelegate, UITextViewDelegate, 
         let ids = Set(moving.map(\.id))
         let door = cards.last { $0.type == .wall && !ids.contains($0.id) && $0.box.holds(w) }
         if door?.id != target?.id { if door != nil { Haptic.lift() }; target = door }
-        if door == nil, cam.z > 0.2 {
+        let into = door == nil && !moving.contains { $0.type == .zone } ? columnAt(cards, w) : nil
+        if door == nil, into == nil, cam.z > 0.2 {
             let s = snap(WallCore.bounds(moving.map(\.box)).moved(dx, dy), others, reach: 7 / cam.z)
             (dx, dy, guides) = (dx + s.dx, dy + s.dy, s.guides)
             let now = (x: guides.contains { $0.upright }, y: guides.contains { !$0.upright })
@@ -900,6 +999,10 @@ final class BoardView: UIView, UIGestureRecognizerDelegate, UITextViewDelegate, 
             snapped = now
         }
         for c in moving { shown[c.id] = c.box.moved(dx, dy) }
+        lands = store.held(moving, dx, dy, at: w, on: desk.wall)
+        let had = !slots.isEmpty
+        makeRoom(door == nil ? lands : [])
+        if had != !slots.isEmpty { Haptic.select() }
         let path = CGMutablePath()
         for g in guides {
             path.move(to: cam.screen(g.upright ? Point(x: g.at, y: g.from) : Point(x: g.from, y: g.at)))
@@ -925,14 +1028,14 @@ final class BoardView: UIView, UIGestureRecognizerDelegate, UITextViewDelegate, 
 
     private func cancel() {
         clean()
-        shown = [:]
+        letGo()
         drop()
         marked()
         ask()
     }
 
     private func release() {
-        let (was, moved, door) = (drag, shown, target)
+        let (was, moved, door, lands) = (drag, shown.merging(around) { a, _ in a }, target, lands)
         clean()
         switch was {
         case .move(_, let cards, _):
@@ -941,7 +1044,7 @@ final class BoardView: UIView, UIGestureRecognizerDelegate, UITextViewDelegate, 
                 desk.select([])
                 Haptic.done()
             } else if cards.contains(where: { moved[$0.id] != $0.box }) {
-                store.drop(moved, on: desk.wall)
+                return glide(0.22) { store.drop(lands, on: desk.wall) }
             }
             land()
         case .size(let c, _):
@@ -959,7 +1062,9 @@ final class BoardView: UIView, UIGestureRecognizerDelegate, UITextViewDelegate, 
                 }
                 desk.begin(id, fresh: true)
             }
-        case .pen(let points): store.draw(points, on: desk.wall)
+        case .pen(let points):
+            if let id = store.draw(thinned(points, apart: 1.5 / cam.z), color: desk.ink.color, stroke: desk.ink.stroke, on: desk.wall) { desk.drew(id) }
+        case .rub(let ids) where !ids.isEmpty: store.remove(ids.compactMap(store.card))
         default: break
         }
         marked()
@@ -974,8 +1079,8 @@ final class BoardView: UIView, UIGestureRecognizerDelegate, UITextViewDelegate, 
         halt()
         let f = UITextView()
         f.delegate = self
-        f.text = c.text
-        f.backgroundColor = c.size == "big" ? .clear : Theme.papers[c.color] ?? Theme.surface
+        f.text = store.words(of: c)
+        f.backgroundColor = c.size == "big" ? .clear : c.hasPicture ? Theme.surface : Theme.papers[c.color] ?? Theme.surface
         f.textColor = Theme.text
         f.tintColor = Theme.accentText
         f.textContainer.lineFragmentPadding = 0
@@ -983,7 +1088,7 @@ final class BoardView: UIView, UIGestureRecognizerDelegate, UITextViewDelegate, 
         f.layer.cornerRadius = 10
         f.layer.cornerCurve = .continuous
         f.accessibilityLabel = String(localized: "Words of the card")
-        if c.type == .task { f.returnKeyType = .done }
+        if c.type == .task || c.hasPicture { f.returnKeyType = .done }
         if c.type == .note { f.inputAccessoryView = Keys(f) { [weak self] in self?.finish() } }
         (field, fieldCard) = (f, c)
         addSubview(f)
@@ -991,7 +1096,9 @@ final class BoardView: UIView, UIGestureRecognizerDelegate, UITextViewDelegate, 
         before = cam.z < 0.6 ? cam : nil
         let z = c.size == "big" ? clamp((bounds.width - 40) / c.w, 0.3, 1) : clamp(cam.z, 1, max(1, min(1.25, (bounds.width - 24) / c.w)))
         restyle()
-        fly(Camera(x: max(12, (bounds.width - c.w * z) / 2) - c.x * z, y: room.top + 12 - c.y * z, z: z), 0.3)
+        // Of a picture, one sees the end, where its words go.
+        let top = c.hasPicture ? max(c.y, c.y + c.h - 180 / z) : c.y
+        fly(Camera(x: max(12, (bounds.width - c.w * z) / 2) - c.x * z, y: room.top + 12 - top * z, z: z), 0.3)
         f.becomeFirstResponder()
         f.selectedRange = NSRange(location: (f.text as NSString).length, length: 0)
         marked()
@@ -1000,14 +1107,15 @@ final class BoardView: UIView, UIGestureRecognizerDelegate, UITextViewDelegate, 
 
     private func placeField() {
         guard let f = field, let c = fieldCard else { return }
-        let r = cam.screen(c.box)
-        let pad = Metrics.pad
+        var r = cam.screen(c.box)
+        if c.hasPicture { r.origin.y += c.h * cam.z }
+        let pad = c.hasPicture ? Metrics.caption : Metrics.pad
         f.textContainerInset = UIEdgeInsets(top: pad.y * cam.z, left: pad.x * cam.z, bottom: pad.y * cam.z, right: pad.x * cam.z)
         let h = f.sizeThatFits(CGSize(width: r.width, height: .greatestFiniteMagnitude)).height
         // Longer than what is free above the keyboard, it scrolls.
         let free = max(120, bounds.height - keyboard - r.minY - 12)
         f.isScrollEnabled = h > free
-        f.frame = CGRect(x: r.minX, y: r.minY, width: r.width, height: min(max(h, 44 * cam.z), free))
+        f.frame = CGRect(x: r.minX, y: r.minY, width: r.width, height: min(max(h, (c.hasPicture ? 37 : 44) * cam.z), free))
     }
 
     /// Writes headings large and lists with room, as the card shows them, while the person writes.
@@ -1018,7 +1126,7 @@ final class BoardView: UIView, UIGestureRecognizerDelegate, UITextViewDelegate, 
         text.enumerateSubstrings(in: NSRange(location: 0, length: text.length), options: [.byParagraphs, .substringNotRequired]) { _, _, whole, _ in
             let line = text.substring(with: whole)
             let (style, _) = c.type == .note ? styleOf(line) : (c.type == .link ? .heading : .text, line)
-            let look = Looks.of(style, big: c.size == "big")
+            let look = Looks.of(style, size: c.hasPicture ? "caption" : c.size)
             let p = NSMutableParagraphStyle()
             p.minimumLineHeight = look.height * self.cam.z
             p.headIndent = 0
@@ -1028,16 +1136,21 @@ final class BoardView: UIView, UIGestureRecognizerDelegate, UITextViewDelegate, 
             ], range: whole)
         }
         s.endEditing()
-        if text.length == 0 { f.font = Typeface.uiFont(Looks.of(c.type == .link ? .heading : .text), scale: cam.z) }
+        if text.length == 0 { f.font = Typeface.uiFont(Looks.of(c.type == .link ? .heading : .text, size: c.hasPicture ? "caption" : ""), scale: cam.z) }
     }
 
     func textViewDidChange(_ f: UITextView) {
         restyle()
         placeField()
+        // In a column, the cards under it make room.
+        if var c = fieldCard, columnOf(cards, c) != nil {
+            if c.hasPicture { c.caption = f.text } else { c.text = f.text }
+            makeRoom([c])
+        }
     }
     func textView(_ f: UITextView, shouldChangeTextIn range: NSRange, replacementText text: String) -> Bool {
         guard text == "\n" else { return true }
-        if fieldCard?.type == .task { finish(); return false }
+        if fieldCard?.type == .task || fieldCard?.hasPicture == true { finish(); return false }
         guard fieldCard?.type == .note, range.length == 0 else { return true }
         let next = nextLine(f.text, range.location)
         if next.at == range.location + 1 { return true }
@@ -1052,6 +1165,7 @@ final class BoardView: UIView, UIGestureRecognizerDelegate, UITextViewDelegate, 
     func finish() {
         guard let text = field?.text else { return }
         finishField()
+        letGo()
         desk.wrote(text)
         if let before { fly(before, 0.3) }
         before = nil
@@ -1070,6 +1184,16 @@ final class BoardView: UIView, UIGestureRecognizerDelegate, UITextViewDelegate, 
         guard let end = (n.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect), window != nil else { return }
         keyboard = max(0, bounds.height - convert(end, from: nil).minY)
         placeField()
+    }
+
+    /// A pencil pressed twice, or squeezed, is the rubber, and the pen again.
+    func pencilInteractionDidTap(_ i: UIPencilInteraction) { rubber() }
+    @available(iOS 17.5, *)
+    func pencilInteraction(_ i: UIPencilInteraction, didReceiveSqueeze s: UIPencilInteraction.Squeeze) { if s.phase == .ended { rubber() } }
+    private func rubber() {
+        guard desk.pen else { return }
+        desk.ink.rubs.toggle()
+        Haptic.select()
     }
 
     // MARK: Dropped from another app
@@ -1115,19 +1239,33 @@ private final class Keys: UIInputView {
     init(_ field: UITextView, done: @escaping () -> Void) {
         (self.field, self.done) = (field, done)
         super.init(frame: CGRect(x: 0, y: 0, width: 320, height: 48), inputViewStyle: .keyboard)
-        let row = UIStackView(arrangedSubviews: [
-            key("checklist", String(localized: "To-do")) { [weak self] in self?.mark("[ ] ") },
-            key("list.bullet", String(localized: "List")) { [weak self] in self?.mark("- ") },
-            key("textformat.size", String(localized: "Heading")) { [weak self] in self?.mark("# ") },
-            UIView(),
-            key("checkmark", String(localized: "Done")) { [weak self] in self?.done() },
+        let marks = UIStackView(arrangedSubviews: [
+            key("checklist", String(localized: "To-do")) { [weak self] in self?.change { $0.begun("[ ] ") } },
+            key("list.bullet", String(localized: "List")) { [weak self] in self?.change { $0.begun("- ") } },
+            key("textformat.size", String(localized: "Heading")) { [weak self] in self?.change { $0.begun("# ") } },
+            key("bold", String(localized: "Bold")) { [weak self] in self?.change { $0.marked(Mark.bold) } },
+            key("italic", String(localized: "Italic")) { [weak self] in self?.change { $0.marked(Mark.italic) } },
+            key("strikethrough", String(localized: "Strikethrough")) { [weak self] in self?.change { $0.marked(Mark.strike) } },
+            key("link", String(localized: "Link")) { [weak self] in self?.link() },
         ])
-        row.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(row)
+        let scroll = UIScrollView()
+        scroll.showsHorizontalScrollIndicator = false
+        scroll.addSubview(marks)
+        let end = key("checkmark", String(localized: "Done")) { [weak self] in self?.done() }
+        for v in [marks, scroll, end] { v.translatesAutoresizingMaskIntoConstraints = false }
+        addSubview(scroll)
+        addSubview(end)
         NSLayoutConstraint.activate([
-            row.leadingAnchor.constraint(equalTo: safeAreaLayoutGuide.leadingAnchor, constant: 8),
-            row.trailingAnchor.constraint(equalTo: safeAreaLayoutGuide.trailingAnchor, constant: -8),
-            row.topAnchor.constraint(equalTo: topAnchor), row.bottomAnchor.constraint(equalTo: bottomAnchor),
+            end.trailingAnchor.constraint(equalTo: safeAreaLayoutGuide.trailingAnchor, constant: -8),
+            end.topAnchor.constraint(equalTo: topAnchor), end.bottomAnchor.constraint(equalTo: bottomAnchor),
+            scroll.leadingAnchor.constraint(equalTo: safeAreaLayoutGuide.leadingAnchor, constant: 8),
+            scroll.trailingAnchor.constraint(equalTo: end.leadingAnchor),
+            scroll.topAnchor.constraint(equalTo: topAnchor), scroll.bottomAnchor.constraint(equalTo: bottomAnchor),
+            marks.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor),
+            marks.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor),
+            marks.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor),
+            marks.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor),
+            marks.heightAnchor.constraint(equalTo: scroll.frameLayoutGuide.heightAnchor),
         ])
     }
     required init?(coder: NSCoder) { fatalError() }
@@ -1136,20 +1274,23 @@ private final class Keys: UIInputView {
         let b = UIButton(type: .system, primaryAction: UIAction(image: UIImage(systemName: symbol)) { _ in act() })
         b.accessibilityLabel = name
         b.tintColor = Theme.text
-        b.widthAnchor.constraint(equalToConstant: 52).isActive = true
+        b.widthAnchor.constraint(equalToConstant: 48).isActive = true
         return b
     }
 
-    /// Gives the line with the cursor a mark, or takes it away when it has it.
-    private func mark(_ mark: String) {
-        guard let f = field else { return }
-        let text = f.text as NSString, at = f.selectedRange.location
-        let start = text.lineRange(for: NSRange(location: at, length: 0)).location
-        let old = markOf(text.substring(from: start)).map { ($0 as NSString).length } ?? 0
-        let same = text.substring(with: NSRange(location: start, length: old)) == mark
-        let new = same ? "" : mark
-        f.text = text.replacingCharacters(in: NSRange(location: start, length: old), with: new)
-        f.selectedRange = NSRange(location: max(start, at - old + (new as NSString).length), length: 0)
+    /// A link of the words selected, to the address that was copied if there is one.
+    private func link() {
+        guard UIPasteboard.general.hasURLs, let f = field, f.selectedRange.length > 0 else { return change { $0.linked() } }
+        let url = UIPasteboard.general.url?.absoluteString ?? ""
+        change { $0.linked(url.hasPrefix("http") ? url : "") }
+    }
+
+    /// Changes the words in the field so that the system's own undo takes it back.
+    private func change(_ how: (Selected) -> Selected) {
+        guard let f = field, let all = f.textRange(from: f.beginningOfDocument, to: f.endOfDocument) else { return }
+        let next = how(Selected(f.text, f.selectedRange.location, NSMaxRange(f.selectedRange)))
+        if next.text != f.text { f.replace(all, withText: next.text) }
+        f.selectedRange = NSRange(location: next.from, length: next.to - next.from)
         f.delegate?.textViewDidChange?(f)
         Haptic.select()
     }

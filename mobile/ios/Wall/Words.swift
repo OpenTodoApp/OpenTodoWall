@@ -24,7 +24,7 @@ enum Words {
 
     /// A card, for somebody who listens.
     static func spoken(_ c: Card, _ store: Store) -> String {
-        let words = c.type == .wall ? title(store.title(c.to)) : c.type == .link ? "\(c.text) \(c.headline ?? "")" : c.text
+        let words = c.type == .wall ? title(store.title(c.to)) : c.type == .link ? "\(c.text) \(c.headline ?? "")" : bare([c.text, c.caption].filter { !$0.isEmpty }.joined(separator: ", "))
         let done = c.type == .task && c.done ? String(localized: "Done") : ""
         return [name(c.type), done, String(words.replacingOccurrences(of: "\t", with: ", ").prefix(400))].filter { !$0.isEmpty }.joined(separator: ", ")
     }

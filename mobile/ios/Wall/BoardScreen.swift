@@ -73,7 +73,8 @@ struct BoardScreen: View {
         .sheet(item: $desk.talking) { c in TalkView(session: session, wall: desk.wall, card: c) }
         .sheet(isPresented: $said) { TalkView(session: session, wall: desk.wall, card: nil) { desk.board?.visit(desk.wall, card: $0) } }
         .sheet(isPresented: $moving) { Chooser(store: store, not: desk.chosen) { desk.move(to: $0) } }
-        .fullScreenCover(item: $desk.open) { c in Viewer(session: session, card: c) }
+        .fullScreenCover(item: $desk.open) { c in Viewer(session: session, card: c, others: store.cardsOf(desk.wall)) }
+        .fullScreenCover(item: $desk.cropping) { c in Cropper(pictures: session.pictures, card: c) { desk.crop(c, to: $0) } }
         .modifier(Asks(title: naming.title, name: Binding(get: { naming.name }, set: { if $0 == nil { desk.naming = nil } }), button: "Save", isAddress: desk.naming == .newLink, done: named))
         .confirmationDialog("Delete this wall?", isPresented: $deletingWall, titleVisibility: .visible) {
             Button("Delete", role: .destructive) {
@@ -96,6 +97,7 @@ struct BoardScreen: View {
         case .line(let id): return ("Words on the line", store.linesOf(desk.wall).first { $0.id == id }?.text)
         case .newWall: return ("New wall", "")
         case .newZone: return ("New section", "")
+        case .newColumn: return ("New column", "")
         case .newLink: return ("Address of the page", UIPasteboard.general.hasURLs ? UIPasteboard.general.url?.absoluteString ?? "" : "")
         case nil: return ("Name", nil)
         }
@@ -109,6 +111,7 @@ struct BoardScreen: View {
         case .line(let id): store.edit { $0.line(id, ["text": .string(name)]) }
         case .newWall: show(store.placeWall(name, on: desk.wall, near: near))
         case .newZone: show(store.placeZone(name, around: desk.chosen, on: desk.wall, near: near))
+        case .newColumn: desk.newColumn(name)
         case .newLink:
             let address = name.contains("://") ? name : "https://\(name)"
             if !name.isEmpty, URL(string: address) != nil { desk.put([["type": .string("link"), "url": .string(address)]]) }
@@ -225,10 +228,7 @@ struct BoardScreen: View {
     @ViewBuilder private var bottom: some View {
         Group {
             if desk.pen {
-                HStack(spacing: 0) {
-                    Text("Draw with a finger").font(.subheadline).foregroundStyle(Color.muted).padding(.leading, 20)
-                    Button("Done") { desk.pen = false }.font(.body.weight(.semibold)).foregroundStyle(Color.accentText).padding(.horizontal, 20).frame(height: 52)
-                }
+                pens
             } else if let line = desk.line {
                 HStack(spacing: 0) {
                     key("character.cursor.ibeam", "Words on the line") { desk.naming = .line(line) }
@@ -243,6 +243,30 @@ struct BoardScreen: View {
         .buttonStyle(Pressed())
         .modifier(Glass())
         .transition(.opacity.combined(with: .offset(y: 8)))
+    }
+
+    /// The colours, the lines and the rubber.
+    private var pens: some View {
+        HStack(spacing: 0) {
+            ForEach(Ink.colours, id: \.self) { color in
+                let isOn = desk.ink.color == color && !desk.ink.rubs
+                Button { (desk.ink.color, desk.ink.rubs) = (color, false) } label: {
+                    Circle().fill(Color(Theme.inks[color] ?? Theme.text)).frame(width: 24, height: 24)
+                        .padding(4).overlay { if isOn { Circle().strokeBorder(Color.ink, lineWidth: 2) } }
+                        .frame(maxWidth: 40, minHeight: 52).contentShape(.rect)
+                }
+                .accessibilityLabel(Names.ink(color)).accessibilityAddTraits(isOn ? .isSelected : [])
+            }
+            Menu {
+                Picker("Line", selection: $desk.ink.stroke) {
+                    ForEach(Ink.strokes, id: \.self) { Text(Names.stroke($0)).tag($0) }
+                }
+            } label: { icon(desk.ink.stroke == "marker" ? "highlighter" : "pencil.tip", on: !desk.ink.rubs) }
+            .accessibilityLabel("Line")
+            key("eraser", "Eraser", on: desk.ink.rubs) { desk.ink.rubs.toggle() }.accessibilityAddTraits(desk.ink.rubs ? .isSelected : [])
+            Button("Done") { desk.pen = false }.font(.body.weight(.semibold)).foregroundStyle(Color.accentText).padding(.horizontal, 12).frame(height: 52)
+        }
+        .padding(.horizontal, 8)
     }
 
     private var tools: some View {
@@ -262,6 +286,7 @@ struct BoardScreen: View {
                 Button("Task", systemImage: "circle") { desk.write(.task) }
                 Divider()
                 Button("Section", systemImage: "rectangle.dashed") { desk.naming = .newZone }
+                Button("Column", systemImage: "rectangle.grid.1x2") { desk.naming = .newColumn }
                 Button("Wall", systemImage: "square.on.square") { desk.naming = .newWall }
             } label: { icon("plus") }
             .accessibilityLabel("Add").accessibilityIdentifier("add")
@@ -270,14 +295,14 @@ struct BoardScreen: View {
     }
 
     private var chosen: some View {
-        let cards = desk.chosen, one = cards.count == 1 ? cards.first : nil
+        let cards = desk.chosen, one = cards.count == 1 ? cards.first : nil, isLocked = cards.allSatisfy(\.locked)
         return HStack(spacing: 0) {
             if let one {
                 switch one.type {
                 case .wall: key("arrow.up.right.square", "Open") { desk.enter(one) }
                 case .image, .file: key("eye", "Open") { desk.enter(one) }
                 case .link: if let url = URL(string: one.url) { key("safari", "Open its page") { UIApplication.shared.open(url) } }
-                case .note, .task, .table, .zone: key("pencil", "Edit") { desk.enter(one) }
+                case .note, .task, .table, .zone: key("pencil", "Edit") { desk.enter(one) }.disabled(one.locked).opacity(one.locked ? 0.35 : 1)
                 default: EmptyView()
                 }
                 if one.type != .zone { key("bubble", "Comment") { desk.talking = one } }
@@ -285,26 +310,44 @@ struct BoardScreen: View {
                 Text("\(cards.count)").font(.body.weight(.semibold)).monospacedDigit().padding(.leading, 18).padding(.trailing, 6)
                 key("square.grid.2x2", "Tidy up") { desk.tidy() }
             }
-            if cards.contains(where: { $0.type == .note && $0.size != "big" }) {
-                Menu {
-                    ForEach([("", "White"), ("yellow", "Yellow"), ("blue", "Blue"), ("green", "Green"), ("pink", "Pink")] as [(String, LocalizedStringKey)], id: \.0) { c, name in
-                        Button { desk.paper(c) } label: {
-                            Label { Text(name) } icon: { Image(uiImage: Self.dot(c)) }
-                        }
-                    }
-                } label: { icon("paintpalette") }
-                .accessibilityLabel("Colour")
+            if cards.contains(where: { $0.type == .note && $0.size != "big" && !$0.locked }) {
+                colours([("", "White"), ("yellow", "Yellow"), ("blue", "Blue"), ("green", "Green"), ("pink", "Pink")], Theme.papers, .note, Theme.surface)
+            } else if cards.contains(where: { $0.type == .ink && !$0.locked }) {
+                colours(Ink.colours.map { ($0, Names.ink($0)) }, Theme.inks, .ink, Theme.text)
             }
             key("plus.square.on.square", "Duplicate") { desk.duplicate() }
             Menu {
+                Section {
+                    if cards.count > 1 {
+                        Menu("Arrange", systemImage: "align.horizontal.left") {
+                            ForEach(Align.allCases, id: \.self) { how in
+                                Button(Names.align(how).name, systemImage: Names.align(how).symbol) { desk.align(how) }
+                            }
+                        }
+                    }
+                    Button("To the front", systemImage: "square.3.layers.3d.top.filled") { desk.layer(front: true) }
+                    Button("To the back", systemImage: "square.3.layers.3d.bottom.filled") { desk.layer(front: false) }
+                    Button(isLocked ? "Unlock" : "Lock", systemImage: isLocked ? "lock.open" : "lock") { desk.lock() }
+                }
                 Button("To another wall", systemImage: "arrow.right.square") { moving = true }
-                Button("Section around it", systemImage: "rectangle.dashed") { desk.naming = .newZone }
+                if one?.type != .zone {
+                    Button("Section around it", systemImage: "rectangle.dashed") { desk.naming = .newZone }
+                    Button("Column of it", systemImage: "rectangle.grid.1x2") { desk.naming = .newColumn }
+                }
                 if let one {
                     if one.type == .wall { Button("Rename", systemImage: "pencil") { desk.naming = .card(one.id) } }
+                    if one.type == .zone, !one.locked {
+                        Button(one.isColumn ? "Make it a section" : "Make it a column", systemImage: one.isColumn ? "rectangle.dashed" : "rectangle.grid.1x2") { desk.turn() }
+                    }
+                    if one.hasPicture, !one.locked { Button("Caption", systemImage: "text.below.photo") { desk.begin(one.id, fresh: false) } }
+                    if one.type == .image, !one.locked { Button("Crop", systemImage: "crop") { desk.cropping = one } }
+                    ForEach(one.links.prefix(5), id: \.self) { link in
+                        if let url = URL(string: link) { Button(url.host() ?? link, systemImage: "safari") { UIApplication.shared.open(url) } }
+                    }
                     if one.type == .link { Button("Edit", systemImage: "pencil") { desk.enter(one) } }
                     if one.type == .image, !one.colors.isEmpty { Button("Take its colours", systemImage: "eyedropper") { desk.palette() } }
                     if one.type == .note, !tasksIn(one.text).tasks.isEmpty { Button("Make tasks", systemImage: "checklist") { desk.makeTasks() } }
-                    if !one.text.isEmpty { Button("Copy the words", systemImage: "doc.on.doc") { UIPasteboard.general.string = one.text } }
+                    if !one.text.isEmpty { Button("Copy the words", systemImage: "doc.on.doc") { UIPasteboard.general.string = bare(one.text) } }
                 }
             } label: { icon("ellipsis") }
             .accessibilityLabel("More")
@@ -313,14 +356,57 @@ struct BoardScreen: View {
         .padding(.horizontal, 6)
     }
 
-    private static func dot(_ paper: String) -> UIImage {
+    private func colours(_ all: [(String, LocalizedStringKey)], _ paints: [String: UIColor], _ type: CardType, _ plain: UIColor) -> some View {
+        Menu {
+            ForEach(all, id: \.0) { c, name in
+                Button { desk.colour(type, c) } label: { Label { Text(name) } icon: { Image(uiImage: Self.dot(paints[c] ?? plain)) } }
+            }
+        } label: { icon("paintpalette") }
+        .accessibilityLabel("Colour")
+    }
+
+    private static func dot(_ color: UIColor) -> UIImage {
         UIGraphicsImageRenderer(size: CGSize(width: 22, height: 22)).image { c in
-            (Theme.papers[paper] ?? Theme.surface).setFill()
+            color.setFill()
             let r = CGRect(x: 1, y: 1, width: 20, height: 20)
             c.cgContext.fillEllipse(in: r)
             Theme.muted.setStroke()
             c.cgContext.strokeEllipse(in: r)
         }.withRenderingMode(.alwaysOriginal)
+    }
+}
+
+/// What the inks, the lines and the ways to arrange are called.
+private enum Names {
+    static func ink(_ color: String) -> LocalizedStringKey {
+        switch color {
+        case "red": "Red"
+        case "orange": "Orange"
+        case "green": "Green"
+        case "blue": "Blue"
+        case "purple": "Purple"
+        default: "Ink"
+        }
+    }
+    static func stroke(_ stroke: String) -> LocalizedStringKey {
+        switch stroke {
+        case "fine": "Fine"
+        case "broad": "Broad"
+        case "marker": "Highlighter"
+        default: "Medium"
+        }
+    }
+    static func align(_ how: Align) -> (name: LocalizedStringKey, symbol: String) {
+        switch how {
+        case .left: ("Align left", "align.horizontal.left")
+        case .centre: ("Align centres", "align.horizontal.center")
+        case .right: ("Align right", "align.horizontal.right")
+        case .top: ("Align top", "align.vertical.top")
+        case .middle: ("Align middles", "align.vertical.center")
+        case .bottom: ("Align bottom", "align.vertical.bottom")
+        case .across: ("Same room across", "distribute.horizontal.center")
+        case .down: ("Same room down", "distribute.vertical.center")
+        }
     }
 }
 
@@ -378,7 +464,7 @@ struct Chooser: View {
             if !skip.contains(wall) { all.append(.init(id: wall, title: title, path: path)) }
             for c in store.cardsOf(wall) where c.type == .wall { put(c.to, path + [title]) }
         }
-        for w in store.tops() { put(w.id, []) }
+        for w in store.recent() { put(w.wall.id, []) }
         return all
     }
 }

@@ -40,10 +40,13 @@ public final class Store {
     @ObservationIgnored public let state = Merged()
     /// Goes up with every change; what shows the walls watches it.
     public private(set) var version = 0
-    /// Set when the device could not keep a change: its storage is full.
+    /// Set while the device cannot keep a change: its storage is full.
     public private(set) var broken = false
     public private(set) var canUndo = false
     public private(set) var canRedo = false
+    /// What was done here and the device does not keep yet: for a moment, or for as long as it cannot.
+    @ObservationIgnored private(set) var unkept: [Change] = []
+    @ObservationIgnored private var retry: Task<Void, Never>?
     /// Told after this device wrote something.
     @ObservationIgnored var onWrite: () -> Void = {}
     @ObservationIgnored public let kept: Kept
@@ -179,16 +182,36 @@ public final class Store {
         }
         for c in changes { state.apply(c) }
         tell()
+        unkept += changes
+        keep()
+    }
+
+    private func keep() {
+        retry?.cancel()
         let before = saving
         saving = Task {
             await before.value
+            let now = unkept
+            if now.isEmpty { return }
             do {
-                try await kept.keep(changes, mine: true)
-                onWrite()
+                try await kept.keep(now, mine: true)
+                keeps(now)
             } catch {
                 broken = true
+                retry = Task {
+                    try? await Task.sleep(nanoseconds: 10_000_000_000)
+                    if !Task.isCancelled { self.keep() }
+                }
             }
+            onWrite()
         }
+    }
+
+    /// These changes are safe: on the device, or with the server when the device has no room (Sync).
+    func keeps(_ changes: [Change]) {
+        let ids = Set(changes.map(\.id))
+        unkept.removeAll { ids.contains($0.id) }
+        if unkept.isEmpty, broken { broken = false }
     }
 
     /// Ends once everything done so far is kept on the device.

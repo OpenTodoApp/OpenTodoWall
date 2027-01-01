@@ -3,19 +3,21 @@ import SwiftUI
 import UniformTypeIdentifiers
 import WallCore
 
-/// A picture, a film or a file, close up, with the system's own viewer.
+/// A picture, a film or a file, close up, with the system's own viewer. From one picture one goes to the others of the wall.
 struct Viewer: View {
     let session: Session
     let card: Card
+    /// What is on its wall.
+    var others: [Card] = []
     @Environment(\.dismiss) private var dismiss
-    @State private var url: URL?
+    @State private var first: URL?
     @State private var problem: String?
 
     var body: some View {
         ZStack {
             Color.surface.ignoresSafeArea()
-            if let url {
-                Look(url: url) { dismiss() }.ignoresSafeArea()
+            if let first {
+                Look(cards: cards, at: cards.firstIndex { $0.id == card.id } ?? 0, first: first, bring: bring) { dismiss() }.ignoresSafeArea()
             } else {
                 VStack(spacing: 20) {
                     if let problem { Text(problem).multilineTextAlignment(.center) } else { ProgressView() }
@@ -25,15 +27,22 @@ struct Viewer: View {
             }
         }
         .task {
-            do { url = try await bring() } catch {
+            do { first = try await bring(card) } catch {
                 problem = (error as? Refusal)?.code == "offline" || !(error is Refusal)
                     ? String(localized: "It is not on this phone yet, and the server cannot be reached.") : Words.refusal(error)
             }
         }
     }
 
+    /// The pictures of the wall as one reads it.
+    private var cards: [Card] {
+        guard card.type == .image else { return [card] }
+        let all = partsOf(others).flatMap { $0.blocks.joined() }.filter { $0.type == .image && !$0.picture.isEmpty }
+        return all.contains { $0.id == card.id } ? all : [card]
+    }
+
     /// The file under a name that says what it is.
-    private func bring() async throws -> URL {
+    private func bring(_ card: Card) async throws -> URL {
         let isPicture = card.type == .image
         let whole = try await session.files.whole(isPicture ? card.picture : card.file, isPicture: isPicture)
         var name = card.text.replacingOccurrences(of: "/", with: "-")
@@ -50,24 +59,61 @@ struct Viewer: View {
         return to
     }
 
+    private final class Item: NSObject, QLPreviewItem {
+        var previewItemURL: URL?
+        let previewItemTitle: String?
+        init(_ url: URL?, _ title: String?) { (previewItemURL, previewItemTitle) = (url, title) }
+    }
+
     private struct Look: UIViewControllerRepresentable {
-        let url: URL
+        let cards: [Card]
+        let at: Int
+        let first: URL
+        let bring: (Card) async throws -> URL
         let close: () -> Void
 
         func makeUIViewController(context: Context) -> UINavigationController {
-            let c = QLPreviewController()
-            c.dataSource = context.coordinator
+            let c = QLPreviewController(), all = context.coordinator
+            c.dataSource = all
             c.navigationItem.leftBarButtonItem = UIBarButtonItem(systemItem: .close, primaryAction: UIAction { _ in close() })
+            c.currentPreviewItemIndex = at
+            all.follow(c)
             return UINavigationController(rootViewController: c)
         }
         func updateUIViewController(_ c: UINavigationController, context: Context) {}
-        func makeCoordinator() -> Coordinator { Coordinator(url) }
+        func makeCoordinator() -> Coordinator { Coordinator(self) }
 
-        final class Coordinator: NSObject, QLPreviewControllerDataSource {
-            let url: URL
-            init(_ url: URL) { self.url = url }
-            func numberOfPreviewItems(in c: QLPreviewController) -> Int { 1 }
-            func previewController(_ c: QLPreviewController, previewItemAt i: Int) -> QLPreviewItem { url as NSURL }
+        @MainActor final class Coordinator: NSObject, QLPreviewControllerDataSource {
+            private let look: Look
+            private let items: [Item]
+            private var watch: NSKeyValueObservation?
+            private var asked = Set<Int>()
+
+            init(_ look: Look) {
+                self.look = look
+                items = look.cards.enumerated().map { i, c in Item(i == look.at ? look.first : nil, c.caption.isEmpty ? nil : bare(c.caption)) }
+                asked = [look.at]
+            }
+
+            /// The pictures beside the one that is seen are brought before one goes there.
+            func follow(_ c: QLPreviewController) {
+                watch = c.observe(\.currentPreviewItemIndex, options: [.initial, .new]) { [weak self] c, _ in
+                    MainActor.assumeIsolated { self?.near(c) }
+                }
+            }
+            private func near(_ c: QLPreviewController) {
+                let at = c.currentPreviewItemIndex
+                for i in [at, at + 1, at - 1] where items.indices.contains(i) && asked.insert(i).inserted {
+                    Task {
+                        guard let url = try? await look.bring(look.cards[i]) else { return _ = asked.remove(i) }
+                        items[i].previewItemURL = url
+                        if c.currentPreviewItemIndex == i { c.refreshCurrentPreviewItem() }
+                    }
+                }
+            }
+
+            func numberOfPreviewItems(in c: QLPreviewController) -> Int { items.count }
+            func previewController(_ c: QLPreviewController, previewItemAt i: Int) -> QLPreviewItem { items[i] }
         }
     }
 }

@@ -11,16 +11,30 @@ final class Desk {
     private(set) var wall: String
     private(set) var selected: Set<String> = []
     private(set) var line: String?
-    var pen = false { didSet { if pen { select([]) } } }
+    var pen = false {
+        didSet {
+            guard pen != oldValue else { return }
+            ink.rubs = false
+            // What was drawn is one thing to move.
+            select(pen ? [] : Set(lately.filter { store.card($0) != nil }))
+            lately = []
+        }
+    }
+    /// What one draws with; `rubs` takes drawings away.
+    struct Pen: Equatable { var color = "", stroke = "", rubs = false }
+    var ink = Pen()
+    @ObservationIgnored private var lately: [String] = []
     /// The card being written in place, and whether it was just made.
     private(set) var writing: (id: String, was: String, fresh: Bool)?
     /// What is asked for in a dialog: the name of a section, a wall or a line, or a link.
     var naming: Naming?
-    enum Naming: Equatable { case card(String), line(String), newWall, newZone, newLink }
+    enum Naming: Equatable { case card(String), line(String), newWall, newZone, newColumn, newLink }
     /// The table open to be written.
     var table: Card?
     /// The picture or file open.
     var open: Card?
+    /// The picture of which a part is chosen.
+    var cropping: Card?
     /// The card whose comments are read.
     var talking: Card?
     /// The cards found by a search; the others step back.
@@ -31,6 +45,14 @@ final class Desk {
     init(_ session: Session, wall: String) { (self.session, self.wall) = (session, wall) }
 
     var chosen: [Card] { selected.isEmpty ? [] : store.cardsOf(wall).filter { selected.contains($0.id) } }
+
+    /// What of it may be moved and changed.
+    var free: [Card] { chosen.filter { !$0.locked } }
+    /// The column that what is added goes to: the one chosen, or that of the card chosen.
+    private var column: Card? { chosen.count == 1 ? columnOf(store.cardsOf(wall), chosen[0]) : nil }
+    private var last: Card? { chosen.first { $0.type != .zone } }
+
+    func drew(_ id: String) { lately.append(id) }
 
     func select(_ ids: Set<String>, line: String? = nil) {
         guard ids != selected || line != self.line else { return }
@@ -53,6 +75,9 @@ final class Desk {
         if let w = writing, !here.contains(w.id) { board?.finish() }
     }
 
+    /// Changes places as a movement, where there is a board to show it.
+    private func glide(_ lasts: Double = 0.48, _ change: () -> Void) { if let board { board.glide(lasts, change) } else { change() } }
+
     private var near: Point { board?.centre ?? Point(x: 0, y: 0) }
 
     enum New { case note, todo, heading, task }
@@ -61,18 +86,19 @@ final class Desk {
         if kind == .todo { card["text"] = .string("[ ] ") }
         if kind == .heading { (card["text"], card["size"], card["w"]) = (.string("# "), .string("big"), .number(640)) }
         let spot = p.map { Point(x: $0.x + 130, y: $0.y + 20) } ?? near
-        if let id = store.place([card], on: wall, near: spot, exactly: p != nil).first { begin(id, fresh: true) }
+        if let id = store.place([card], on: wall, near: spot, exactly: p != nil, in: p == nil ? column : nil, after: last).first { begin(id, fresh: true) }
     }
 
     func put(_ cards: [[String: Value]], at p: Point? = nil) {
-        let ids = store.place(cards, on: wall, near: p ?? near, exactly: p != nil)
+        var ids: [String] = []
+        glide(0.26) { ids = store.place(cards, on: wall, near: p ?? near, exactly: p != nil, in: p == nil ? column : nil, after: last) }
         select(Set(ids))
         board?.reveal(ids)
         Haptic.done()
     }
 
     func newTable() {
-        let ids = store.place([["type": .string("table"), "text": .string("\t\t\n\t\t\n\t\t"), "w": .number(480)]], on: wall, near: near)
+        let ids = store.place([["type": .string("table"), "text": .string("\t\t\n\t\t\n\t\t"), "w": .number(480)]], on: wall, near: near, in: column, after: last)
         select(Set(ids))
         table = ids.first.flatMap(store.card)
     }
@@ -82,6 +108,7 @@ final class Desk {
         switch c.type {
         case .wall: board?.visit(c.to)
         case .image, .file: open = c
+        case _ where c.locked: break
         case .zone: naming = .card(c.id)
         case .table: table = c
         case .note, .task, .link: begin(c.id, fresh: false)
@@ -90,7 +117,7 @@ final class Desk {
     }
 
     func begin(_ id: String, fresh: Bool) {
-        writing = (id, store.card(id)?.text ?? "", fresh)
+        writing = (id, store.card(id).map(store.words) ?? "", fresh)
         select([id])
         board?.write(id)
     }
@@ -99,13 +126,14 @@ final class Desk {
         guard let w = writing else { return }
         writing = nil
         // Opened and left as it was, it takes back nothing another device wrote meanwhile.
-        if let c = store.card(w.id), w.fresh || text != w.was { store.wrote(c, text, fresh: w.fresh) }
+        store.wrote(w.id, text, before: w.was, fresh: w.fresh)
         changed()
     }
 
     func remove() {
-        let cards = chosen
-        store.remove(cards, line: line)
+        let cards = free
+        guard !cards.isEmpty || line != nil else { return }
+        glide(0.26) { store.remove(cards, line: line) }
         select([])
         Haptic.tick()
     }
@@ -114,20 +142,30 @@ final class Desk {
         select(Set(ids))
         board?.reveal(ids)
     }
-    func paper(_ color: String) { store.edit { d in for c in chosen where c.type == .note { d.card(c.id, ["color": .string(color)]) } } }
+    func colour(_ type: CardType, _ color: String) { store.colour(chosen, type, color) }
+    func align(_ how: Align) { glide(0.3) { store.align(free, how, on: wall) }; Haptic.tick() }
+    func layer(front: Bool) { store.layer(free, front: front, on: wall); Haptic.tick() }
+    func lock() { store.lock(chosen); Haptic.tick() }
+    func turn() { if let c = free.first { glide { store.turn(c) } } }
+    func newColumn(_ title: String) {
+        var id = ""
+        glide { id = store.placeColumn(title, of: free, on: wall, near: near) }
+        select([id])
+        board?.reveal([id])
+    }
+    func crop(_ c: Card, to part: Box) { glide(0.3) { store.crop(c, to: part) } }
     func tidy(_ order: Order = .reading) {
         let some = chosen
-        board?.glide { store.tidy(wall, chosen: some, order) }
+        glide { store.tidy(wall, chosen: some, order) }
         if some.isEmpty { board?.fit() }
         Haptic.done()
     }
-    func undo() { board?.finish(); board?.glide { store.undo() }; Haptic.tick() }
-    func redo() { board?.finish(); board?.glide { store.redo() }; Haptic.tick() }
+    func undo() { board?.finish(); glide { store.undo() }; Haptic.tick() }
+    func redo() { board?.finish(); glide { store.redo() }; Haptic.tick() }
     func makeTasks() { if let c = chosen.first { select(Set(store.makeTasks(c))) } }
     func palette() { if let c = chosen.first, let id = store.palette(c) { select([id]); board?.reveal([id]) } }
     func move(to other: String) {
-        let cards = chosen
-        store.take(cards, from: wall, to: other)
+        glide(0.26) { store.take(free, from: wall, to: other) }
         select([])
         Haptic.done()
     }

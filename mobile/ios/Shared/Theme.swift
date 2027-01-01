@@ -14,6 +14,11 @@ enum Theme {
         "yellow": pair(0xfffcf0b6, 0xff4a3f1b), "blue": pair(0xffd3e5fa, 0xff213956),
         "green": pair(0xffd2efdb, 0xff204633), "pink": pair(0xfffddde0, 0xff59333a),
     ]
+    /// The colours of a pen; that of the words is "".
+    static let inks = [
+        "red": pair(0xffd33b36, 0xfff66d67), "orange": pair(0xffe38305, 0xfff7a73b), "green": pair(0xff249057, 0xff44ca89),
+        "blue": pair(0xff2570cc, 0xff64a9f3), "purple": pair(0xff8254c4, 0xffb692f2),
+    ]
     /// The greens of the family's marks.
     static let brand = UIColor(argb: 0xff12b886)
 

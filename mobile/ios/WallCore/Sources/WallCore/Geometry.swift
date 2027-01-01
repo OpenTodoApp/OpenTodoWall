@@ -246,3 +246,27 @@ public func freeSpot(_ w: Double, _ h: Double, near: Point, among cards: [Card])
     }
     return start
 }
+
+extension Card {
+    /// The address of the words at a point, from the top left of the card.
+    public func link(at p: Point) -> String? {
+        let (lines, size, x, y) = hasPicture
+            ? (captionLines, "caption", Metrics.caption.x, height - captionHeight + Metrics.caption.y)
+            : type == .note ? (linesOf(text, w - 2 * Metrics.pad.x, size: size), size, Metrics.pad.x, wordsTop) : ([], "", 0, 0)
+        guard let l = lines.first(where: { p.y >= y + $0.y && p.y < y + $0.y + $0.height }) else { return nil }
+        let look = Looks.of(l.style, size: size)
+        var at = x + look.indent
+        for run in l.runs {
+            let w = Measure.of(run.text, run.bold ? look.bold : look)
+            if p.x >= at, p.x < at + w { return run.url }
+            at += w
+        }
+        return nil
+    }
+
+    /// The addresses in its words.
+    public var links: [String] {
+        let all = written(hasPicture ? caption : type == .note ? text : "").flatMap { runsOf($0).compactMap(\.url) }
+        return all.enumerated().filter { all.firstIndex(of: $0.element) == $0.offset }.map(\.element)
+    }
+}

@@ -81,7 +81,7 @@ struct HomeView: View {
     }
 
     @ViewBuilder private var grid: some View {
-        let walls = store.tops()
+        let walls = store.recent()
         if walls.isEmpty {
             ContentUnavailableView {
                 Label("No walls yet", systemImage: "square.on.square.dashed")
@@ -91,10 +91,13 @@ struct HomeView: View {
             .padding(.top, 60)
         }
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 158, maximum: 320), spacing: 16)], spacing: 20) {
-            ForEach(walls) { w in
-                NavigationLink(value: Place(wall: w.id, card: nil)) { tile(w) }
+            ForEach(walls, id: \.wall.id) { w, at in
+                NavigationLink(value: Place(wall: w.id, card: nil)) { tile(w, at) }
                     .buttonStyle(Pressed())
                     .contextMenu {
+                        Button(w.pinned ? "Unpin" : "Pin", systemImage: w.pinned ? "pin.slash" : "pin") {
+                            withAnimation { store.edit { $0.wall(w.id, ["pinned": .bool(!w.pinned)]) } }
+                        }
                         Button("Rename", systemImage: "pencil") { renaming = w }
                         Button("Duplicate", systemImage: "plus.square.on.square") {
                             store.edit { d in
@@ -107,7 +110,7 @@ struct HomeView: View {
         }
     }
 
-    private func tile(_ w: Wall) -> some View {
+    private func tile(_ w: Wall, _ at: Int64) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             WallPicture(session: session, wall: w.id, isShown: path.isEmpty)
                 .aspectRatio(1.18, contentMode: .fit)
@@ -115,8 +118,11 @@ struct HomeView: View {
                 .overlay { RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.hairline) }
                 .modifier(ZoomSource(id: w.id, space: space))
             VStack(alignment: .leading, spacing: 2) {
-                Text(Words.title(w.title)).font(.subheadline.weight(.semibold)).lineLimit(1)
-                Text(Words.ago(Double(store.touched(w.id)))).font(.caption).foregroundStyle(Color.muted).lineLimit(1)
+                HStack(spacing: 4) {
+                    if w.pinned { Image(systemName: "pin.fill").font(.caption2).foregroundStyle(Color.muted).accessibilityLabel("Pinned") }
+                    Text(Words.title(w.title)).font(.subheadline.weight(.semibold)).lineLimit(1)
+                }
+                Text(Words.ago(Double(at))).font(.caption).foregroundStyle(Color.muted).lineLimit(1)
             }
             .padding(.horizontal, 4)
         }

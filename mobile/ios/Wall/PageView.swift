@@ -35,9 +35,9 @@ struct PageView: View {
             ForEach(Array(stride(from: 0, to: cards.count, by: 2)), id: \.self) { i in
                 let pair = Array(cards[i..<min(i + 2, cards.count)])
                 // As high as one another, so that both are seen whole.
-                let shares = pair.map { $0.w / max(1, $0.height) }, all = shares.reduce(0, +)
+                let shares = pair.map { $0.w / max(1, $0.h > 0 ? $0.h : $0.height) }, all = shares.reduce(0, +)
                 let h = min((width - Double(pair.count - 1) * 8) / all, 420)
-                HStack(spacing: 8) { ForEach(Array(pair.enumerated()), id: \.element.id) { n, c in one(c, h * shares[n]) } }
+                HStack(alignment: .top, spacing: 8) { ForEach(Array(pair.enumerated()), id: \.element.id) { n, c in one(c, h * shares[n]) } }
             }
         } else if let c = cards.first {
             one(c, c.type == .image || c.type == .ink || c.type == .palette ? min(width, max(c.w, 200)) : width)
@@ -54,7 +54,7 @@ struct PageView: View {
             .contextMenu {
                 Button("Show on the wall", systemImage: "square.on.square") { show(c) }
                 Button("Comment", systemImage: "bubble") { desk.talking = c }
-                if !c.text.isEmpty { Button("Copy the words", systemImage: "doc.on.doc") { UIPasteboard.general.string = c.text } }
+                if !c.text.isEmpty { Button("Copy the words", systemImage: "doc.on.doc") { UIPasteboard.general.string = bare(c.text) } }
             }
             .accessibilityElement()
             .accessibilityLabel(Words.spoken(c, store))
@@ -63,6 +63,7 @@ struct PageView: View {
     }
 
     private func tapped(_ c: Card, _ wide: Card, _ at: CGPoint) {
+        if let url = wide.link(at: Point(x: at.x, y: at.y)).flatMap(URL.init) { return UIApplication.shared.open(url) }
         switch c.type {
         case .wall: desk.went(c.to)
         case .image, .file: desk.open = c

@@ -62,7 +62,7 @@ struct CaptureView: View {
     @FocusState private var writes: Bool
 
     private var store: Store { session.store }
-    private var to: String? { chosen ?? wall ?? Destination.now.flatMap { d in d.last.flatMap { store.isOpen($0) ? $0 : nil } } ?? store.tops().first?.id }
+    private var to: String? { chosen ?? wall ?? Destination.now.flatMap { d in d.last.flatMap { store.isOpen($0) ? $0 : nil } } ?? store.recent().first?.wall.id }
 
     var body: some View {
         NavigationStack {

@@ -246,7 +246,7 @@ final class Session {
             all.append(.init(id: wall, title: title, path: path))
             for c in store.cardsOf(wall) where c.type == .wall { put(c.to, path + [title]) }
         }
-        for w in store.tops() { put(w.id, []) }
+        for w in store.recent() { put(w.wall.id, []) }
         let most = isDemo ? Most.inDemo : Most.file
         Destination.now = Destination(
             origin: api.origin, walls: all, last: Destination.now?.last, mostFile: most, mostPicture: min(most, Most.picture))

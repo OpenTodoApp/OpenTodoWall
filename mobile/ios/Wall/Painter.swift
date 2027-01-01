@@ -10,17 +10,21 @@ enum Typeface {
         return (CTFontManagerCreateFontDescriptorsFromURL(url as CFURL) as! [CTFontDescriptor])[0]
     }()
     private static let lock = NSLock()
-    nonisolated(unsafe) private static var known: [Look: CTFont] = [:]
+    private struct Face: Hashable { var look: Look, leans: Bool }
+    nonisolated(unsafe) private static var known: [Face: CTFont] = [:]
 
-    static func font(_ look: Look) -> CTFont {
+    static func font(_ look: Look, leans: Bool = false) -> CTFont {
         lock.lock()
         defer { lock.unlock() }
-        if let f = known[look] { return f }
+        let face = Face(look: look, leans: leans)
+        if let f = known[face] { return f }
         // 'opsz' and 'wght', the two axes of Inter.
         let axes: [NSNumber: NSNumber] = [1_869_640_570: NSNumber(value: clamp(look.size, 14, 32)), 2_003_265_652: NSNumber(value: look.weight)]
         let d = CTFontDescriptorCreateCopyWithAttributes(base, [kCTFontVariationAttribute: axes] as CFDictionary)
-        let f = CTFontCreateWithFontDescriptor(d, look.size, nil)
-        known[look] = f
+        // The typeface has no italics: its letters lean, and are as wide.
+        var lean = CGAffineTransform(a: 1, b: 0, c: 0.2, d: 1, tx: 0, ty: 0)
+        let f = CTFontCreateWithFontDescriptor(d, look.size, leans ? &lean : nil)
+        known[face] = f
         return f
     }
 
@@ -78,15 +82,21 @@ struct Sight: @unchecked Sendable {
 
 struct Colours: @unchecked Sendable {
     let wall, dot, surface, zone, text, muted, line, accent, danger: CGColor
-    let papers: [String: CGColor]
+    let papers, inks: [String: CGColor]
     let isDark: Bool
 
     init(_ traits: UITraitCollection) {
         func c(_ v: UIColor) -> CGColor { v.resolvedColor(with: traits).cgColor }
         (wall, dot, surface, zone) = (c(Theme.wall), c(Theme.dot), c(Theme.surface), c(Theme.zone))
         (text, muted, line, accent, danger) = (c(Theme.text), c(Theme.muted), c(Theme.line), c(Theme.accentText), c(Theme.danger))
-        papers = Theme.papers.mapValues(c)
+        (papers, inks) = (Theme.papers.mapValues(c), Theme.inks.mapValues(c))
         isDark = traits.userInterfaceStyle == .dark
+    }
+
+    /// What a pen leaves.
+    func ink(_ color: String, _ stroke: String) -> CGColor {
+        let c = inks[color] ?? text
+        return stroke == "marker" ? c.copy(alpha: Ink.marker)! : c
     }
 }
 
@@ -104,8 +114,7 @@ struct Painter {
     private struct Word: Hashable {
         var text: String
         var look: Look
-        var dark: Bool
-        var links: Bool
+        var leans: Bool
     }
     private static let words: NSCache<NSObject, CTLine> = {
         let c = NSCache<NSObject, CTLine>()
@@ -118,23 +127,15 @@ struct Painter {
         override var hash: Int { word.hashValue }
         override func isEqual(_ o: Any?) -> Bool { (o as? Key)?.word == word }
     }
-    private static let address = try! NSRegularExpression(pattern: "https?://[^\\s<>\"]+")
 
-    private func line(_ text: String, _ look: Look, links: Bool = false) -> CTLine {
-        let key = Key(Word(text: text, look: look, dark: colours.isDark, links: links))
+    private func line(_ text: String, _ look: Look, leans: Bool = false) -> CTLine {
+        let key = Key(Word(text: text, look: look, leans: leans))
         if let l = Painter.words.object(forKey: key) { return l }
-        let a = NSMutableAttributedString(string: text, attributes: [
-            .init(kCTFontAttributeName as String): Typeface.font(look),
-            .init(kCTForegroundColorFromContextAttributeName as String): true, .init(kCTKernAttributeName as String): look.spacing,
-        ])
-        if look.spacing == 0 { a.removeAttribute(.init(kCTKernAttributeName as String), range: NSRange(location: 0, length: a.length)) }
-        if links, text.contains("://") {
-            for m in Painter.address.matches(in: text, range: NSRange(location: 0, length: a.length)) {
-                a.removeAttribute(.init(kCTForegroundColorFromContextAttributeName as String), range: m.range)
-                a.addAttribute(.init(kCTForegroundColorAttributeName as String), value: colours.accent, range: m.range)
-            }
-        }
-        let l = CTLineCreateWithAttributedString(a)
+        var how: [NSAttributedString.Key: Any] = [
+            .init(kCTFontAttributeName as String): Typeface.font(look, leans: leans), .init(kCTForegroundColorFromContextAttributeName as String): true,
+        ]
+        if look.spacing != 0 { how[.init(kCTKernAttributeName as String)] = look.spacing }
+        let l = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: how))
         Painter.words.setObject(l, forKey: key)
         return l
     }
@@ -142,8 +143,8 @@ struct Painter {
     enum Side { case left, middle, right }
     /// Writes a line with its middle at y. Returns how wide it is.
     @discardableResult
-    private func write(_ text: String, _ x: Double, _ y: Double, _ look: Look, _ color: CGColor, side: Side = .left, links: Bool = false) -> Double {
-        let l = line(text, look, links: links)
+    private func write(_ text: String, _ x: Double, _ y: Double, _ look: Look, _ color: CGColor, side: Side = .left, leans: Bool = false) -> Double {
+        let l = line(text, look, leans: leans)
         let w = CTLineGetTypographicBounds(l, nil, nil, nil)
         g.setFillColor(color)
         g.textMatrix = CGAffineTransform(scaleX: 1, y: -1)
@@ -261,13 +262,24 @@ struct Painter {
         text(c, r)
     }
 
-    private func picture(_ c: Card, _ r: Box) {
-        guard let image = pictures.image(c.picture, wide: r.w * scale) else { return }
+    private func picture(_ c: Card, _ all: Box) {
+        var r = all
+        r.h -= c.captionHeight
+        if !c.caption.isEmpty {
+            g.addPath(rounded(all, 10))
+            g.setFillColor(colours.surface)
+            g.fillPath()
+            runs(c.captionLines, "caption", all.x + Metrics.caption.x, r.bottom + Metrics.caption.y, c.w - 2 * Metrics.caption.x)
+        }
+        let part = c.part
+        guard let image = pictures.image(c.picture, wide: r.w * scale / part.w) else { return }
         let (w, h) = (Double(image.width), Double(image.height))
-        // It covers the card, and what is too much is cut off.
-        let k = max(r.w / w, r.h / h)
-        let to = Box(x: r.x + (r.w - w * k) / 2, y: r.y + (r.h - h * k) / 2, w: w * k, h: h * k)
-        clipped(r, scale > 0.15 ? 10 : 0) {
+        // The part that shows covers the card, and what is too much is cut off.
+        let k = max(r.w / (w * part.w), r.h / (h * part.h))
+        let m = Point(x: r.middle.x - (part.x + part.w / 2) * w * k, y: r.middle.y - (part.y + part.h / 2) * h * k)
+        let to = Box(x: m.x, y: m.y, w: w * k, h: h * k)
+        clipped(all, scale > 0.15 ? 10 : 0) {
+            g.clip(to: CGRect(r))
             g.interpolationQuality = .medium
             g.translateBy(x: to.x, y: to.bottom)
             g.scaleBy(x: 1, y: -1)
@@ -317,8 +329,8 @@ struct Painter {
         g.translateBy(x: r.x, y: r.y)
         if box.count == 2, box[0] > 0, box[1] > 0 { g.scaleBy(x: r.w / box[0], y: r.h / box[1]) }
         g.addPath(SVGPath.of(c.path))
-        g.setStrokeColor(colours.text)
-        g.setLineWidth(4)
+        g.setStrokeColor(colours.ink(c.color, c.stroke))
+        g.setLineWidth(Ink.width(c.stroke))
         g.setLineCap(.round)
         g.setLineJoin(.round)
         g.strokePath()
@@ -341,7 +353,7 @@ struct Painter {
                     } else if column.number, n > 0 {
                         write(text, x + room, y, look, colours.text, side: .right)
                     } else {
-                        write(text, x, y, look, colours.text, links: true)
+                        write(text, x, y, look, colours.text)
                     }
                 }
             }
@@ -354,23 +366,32 @@ struct Painter {
     }
 
     private func text(_ c: Card, _ r: Box) {
-        let top = r.y + c.wordsTop, left = r.x + Metrics.pad.x
-        let big = c.size == "big"
-        for l in linesOf(c.words(day: Day.short), c.w - 2 * Metrics.pad.x, size: c.size) {
-            let look = Looks.of(l.style, big: big)
+        let lines = linesOf(c.words(day: Day.short), c.w - 2 * Metrics.pad.x, size: c.size)
+        runs(lines, c.size, r.x + Metrics.pad.x, r.y + c.wordsTop, c.w - 2 * Metrics.pad.x)
+    }
+
+    private func runs(_ lines: [TextLine], _ size: String, _ left: Double, _ top: Double, _ width: Double) {
+        for l in lines {
+            let look = Looks.of(l.style, size: size)
             let x = left + look.indent, y = top + l.y + l.height / 2
             if look.size * scale < 4 {
-                if !l.text.isEmpty { bar(x, y, min(c.w - 2 * Metrics.pad.x - look.indent, Double(l.text.utf16.count) * look.size * 0.5), look.size * 0.44) }
+                if !l.text.isEmpty { bar(x, y, min(width - look.indent, Double(l.text.utf16.count) * look.size * 0.5), look.size * 0.44) }
                 continue
             }
-            let isPale = l.style == .done || l.style == .small || (big && l.style == .text)
+            let isPale = l.style == .done || l.style == .small || (size == "big" || size == "caption") && l.style == .text
+            let color = isPale ? colours.muted : colours.text
             if l.first, l.style == .item {
                 g.setFillColor(colours.text)
                 g.fillEllipse(in: CGRect(x: left + 3.6, y: y - 2.4, width: 4.8, height: 4.8))
             }
             if l.first, l.style == .todo || l.style == .done { tick(left + 9, y, done: l.style == .done) }
-            let w = write(l.text, x, y, look, isPale ? colours.muted : colours.text, links: true)
-            if l.style == .done { fill(Box(x: x, y: y, w: w, h: 1.2), colours.muted) }
+            var at = x
+            for run in l.runs {
+                let color = run.url == nil ? color : colours.accent
+                let w = write(run.text, at, y, run.bold ? look.bold : look, color, leans: run.italic)
+                if run.strike || l.style == .done { fill(Box(x: at, y: y, w: w, h: 1.2), color) }
+                at += w
+            }
         }
     }
 
