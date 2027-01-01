@@ -30,6 +30,7 @@ until 1.0, a new 0.x may need a step, and it is written here.
 - **Nothing you write gets lost:** closing the page in the middle of a note keeps it. When two people write in one note at
   the same time, both stay. On a device without room left, changes go straight to the server.
 - **A slow or silent server** no longer keeps Wall from opening: after a moment it opens with what is on the device.
+- **Undoing a duplicate** takes the copy away; before, a card duplicated stayed.
 - **After going back to a backup** the server gets back from your devices what the copy did not have.
 - **Very large walls:** a wall of 10,000 cards is there in about 2 seconds the first time a device opens it, and moving a
   card on it is smooth. Before, it took from 14 to 24 seconds.
