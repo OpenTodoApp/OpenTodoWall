@@ -29,7 +29,7 @@ export function Button({
       className={`button${main ? ' main' : ''}`}
       aria-label={label}
       aria-keyshortcuts={shortcut}
-      title={[label, shortcut].filter(Boolean).join(' · ') || undefined}
+      data-tip={label}
       {...rest}
     >
       {icon && <Icon name={icon} />}

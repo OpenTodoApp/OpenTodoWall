@@ -1,5 +1,6 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { Tips } from './ui/Tips'
 import { App } from './App'
 import { t } from './i18n'
 import './index.css'
@@ -11,6 +12,7 @@ if (CSS.supports('-webkit-touch-callout', 'none'))
   document.querySelector<HTMLMetaElement>('meta[name=viewport]')!.content += ', maximum-scale=1'
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
+    <Tips />
     <App />
   </StrictMode>,
 )
