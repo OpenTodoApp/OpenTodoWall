@@ -52,6 +52,8 @@ public struct Wall: Thing, Equatable, Identifiable, Sendable {
     /// Its symbol and its colour, by the names in Badge; "" for those it has by itself.
     public var icon = ""
     public var color = ""
+    /// To begin others from: it is not among the walls one works on.
+    public var template = false
     public var gone = false
     public internal(set) var more: [String: Value] = [:]
 
@@ -62,6 +64,7 @@ public struct Wall: Thing, Equatable, Identifiable, Sendable {
         case "pinned": return .bool(pinned)
         case "icon": return .string(icon)
         case "color": return .string(color)
+        case "template": return .bool(template)
         case "gone": return .bool(gone)
         default: return more[field]
         }
@@ -72,6 +75,7 @@ public struct Wall: Thing, Equatable, Identifiable, Sendable {
         case "pinned": set(&pinned, value.bool)
         case "icon": set(&icon, value.string)
         case "color": set(&color, value.string)
+        case "template": set(&template, value.bool)
         case "gone": set(&gone, value.bool)
         default: more[field] = value
         }
@@ -90,6 +94,8 @@ public struct Card: Thing, Equatable, Identifiable, Sendable {
     public var z = 0.0
     /// Stays where it is, and as it is.
     public var locked = false
+    /// Beside its wall, with no place on it yet.
+    public var aside = false
     public var gone = false
     public var text = ""
     /// The paper of a note: "", yellow, blue, green or pink. The colour of a drawing: Ink.colours.
@@ -124,7 +130,7 @@ public struct Card: Thing, Equatable, Identifiable, Sendable {
     public init(id: String = "") { self.id = id }
 
     static let names = [
-        "wall", "type", "x", "y", "w", "h", "z", "locked", "gone", "text", "color", "picture", "colors", "crop", "caption", "url", "to",
+        "wall", "type", "x", "y", "w", "h", "z", "locked", "aside", "gone", "text", "color", "picture", "colors", "crop", "caption", "url", "to",
         "path", "stroke", "file", "size", "task", "done", "due",
     ]
 
@@ -138,6 +144,7 @@ public struct Card: Thing, Equatable, Identifiable, Sendable {
         case "h": return .number(h)
         case "z": return .number(z)
         case "locked": return .bool(locked)
+        case "aside": return .bool(aside)
         case "gone": return .bool(gone)
         case "text": return .string(text)
         case "color": return .string(color)
@@ -168,6 +175,7 @@ public struct Card: Thing, Equatable, Identifiable, Sendable {
         case "h": set(&h, value.number)
         case "z": set(&z, value.number)
         case "locked": set(&locked, value.bool)
+        case "aside": set(&aside, value.bool)
         case "gone": set(&gone, value.bool)
         case "text": set(&text, value.string)
         case "color": set(&color, value.string)
@@ -195,10 +203,10 @@ public struct Card: Thing, Equatable, Identifiable, Sendable {
         return all
     }
 
-    /// What a card like this one is made with: what it says, without what a card has anyway. It is not locked.
+    /// What a card like this one is made with: what it says, without what a card has anyway. It is not locked, and not aside.
     var like: [String: Value] {
         let plain = Card(id: "").fields, always: Set = ["type", "x", "y", "w", "h", "z", "gone"]
-        return fields.filter { name, v in name != "locked" && (always.contains(name) || v != plain[name]) }
+        return fields.filter { name, v in name != "locked" && name != "aside" && (always.contains(name) || v != plain[name]) }
     }
 }
 
@@ -358,24 +366,31 @@ public final class Merged {
 /// The cards and lines of each wall that are not gone, the cards from the bottom to the top.
 public struct OnWalls {
     public var cards: [String: [Card]] = [:]
+    /// What waits beside each wall, the last put there first.
+    public var aside: [String: [Card]] = [:]
     public var lines: [String: [Line]] = [:]
     public var comments: [String: [Comment]] = [:]
 
     public init() {}
     public init(_ state: Merged) {
-        for c in state.cards.values where !c.gone { cards[c.wall, default: []].append(c) }
+        for c in state.cards.values where !c.gone {
+            if c.aside { aside[c.wall, default: []].append(c) } else { cards[c.wall, default: []].append(c) }
+        }
+        func since(_ c: Card) -> String { state.at(c.id, "aside") ?? "" }
+        for wall in aside.keys { aside[wall]!.sort { (since($0), $0.id) > (since($1), $1.id) } }
         for wall in cards.keys {
             cards[wall]!.sort { a, b in
                 if (a.type == .zone) != (b.type == .zone) { return a.type == .zone }
                 return a.z != b.z ? a.z < b.z : a.id < b.id
             }
         }
-        for l in state.lines.values where !l.gone && state.cards[l.a]?.gone != true && state.cards[l.b]?.gone != true {
+        func isOff(_ id: String) -> Bool { state.cards[id].map { $0.gone || $0.aside } ?? false }
+        for l in state.lines.values where !l.gone && !isOff(l.a) && !isOff(l.b) {
             lines[l.wall, default: []].append(l)
         }
         for wall in lines.keys { lines[wall]!.sort { $0.id < $1.id } }
         for c in state.comments.values where !c.gone && !c.text.isEmpty {
-            if let card = state.cards[c.card], !card.gone { comments[card.wall, default: []].append(c) }
+            if let card = state.cards[c.card], !isOff(c.card) { comments[card.wall, default: []].append(c) }
         }
         for wall in comments.keys { comments[wall]!.sort { ($0.when, $0.id) < ($1.when, $1.id) } }
     }

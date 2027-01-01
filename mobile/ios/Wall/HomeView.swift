@@ -43,7 +43,12 @@ struct HomeView: View {
             }
             .searchable(text: $query, prompt: "A word, or a colour")
             .refreshable { await session.sync.run() }
-            .safeAreaInset(edge: .bottom) { if !isSearching { catcher } }
+            .safeAreaInset(edge: .bottom) {
+                VStack(spacing: 8) {
+                    Told(session: session)
+                    if !isSearching { catcher }
+                }
+            }
             .navigationDestination(for: Place.self) { place in
                 BoardScreen(session: session, place: place) { path = [] }
                     .navigationBarBackButtonHidden()
@@ -93,24 +98,36 @@ struct HomeView: View {
             .padding(.top, 60)
         }
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 158, maximum: 320), spacing: 16)], spacing: 20) {
-            ForEach(walls, id: \.wall.id) { w, at in
-                NavigationLink(value: Place(wall: w.id, card: nil)) { tile(w, at) }
-                    .buttonStyle(Pressed())
-                    .contextMenu {
-                        Button(w.pinned ? "Unpin" : "Pin", systemImage: w.pinned ? "pin.slash" : "pin") {
-                            withAnimation { store.edit { $0.wall(w.id, ["pinned": .bool(!w.pinned)]) } }
-                        }
-                        Button("Rename", systemImage: "pencil") { renaming = w }
-                        Button("Colour and symbol", systemImage: "paintpalette") { looking = w }
-                        Button("Duplicate", systemImage: "plus.square.on.square") {
-                            store.edit { d in
-                                _ = store.copyWall(&d, w.id, title: w.title.isEmpty ? "" : String(localized: "\(w.title), copy"))
-                            }
-                        }
-                        Button("Delete", systemImage: "trash", role: .destructive) { deleting = w }
-                    }
+            ForEach(walls, id: \.wall.id) { w, at in entry(w, at) }
+        }
+        let own = store.templates()
+        if !own.isEmpty {
+            Text("Your templates").font(.title3.bold()).padding(.top, 16).accessibilityAddTraits(.isHeader)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 158, maximum: 320), spacing: 16)], spacing: 20) {
+                ForEach(own) { w in entry(w, store.workedOn(w.id)) }
             }
         }
+    }
+
+    private func entry(_ w: Wall, _ at: Int64) -> some View {
+        NavigationLink(value: Place(wall: w.id, card: nil)) { tile(w, at) }
+            .buttonStyle(Pressed())
+            .contextMenu {
+                if w.template {
+                    Button("New wall from this", systemImage: "plus.square.on.square") { path = [Place(wall: session.copy(w.id), card: nil)] }
+                } else {
+                    Button(w.pinned ? "Unpin" : "Pin", systemImage: w.pinned ? "pin.slash" : "pin") {
+                        withAnimation { store.edit { $0.wall(w.id, ["pinned": .bool(!w.pinned)]) } }
+                    }
+                }
+                Button("Rename", systemImage: "pencil") { renaming = w }
+                Button("Colour and symbol", systemImage: "paintpalette") { looking = w }
+                if !w.template {
+                    Button("Duplicate", systemImage: "plus.square.on.square") { _ = session.copy(w.id) }
+                    Button("Save as a template", systemImage: "square.grid.3x1.folder.badge.plus") { withAnimation { session.saveTemplate(w.id) } }
+                }
+                Button("Delete", systemImage: "trash", role: .destructive) { deleting = w }
+            }
     }
 
     private func tile(_ w: Wall, _ at: Int64) -> some View {
@@ -271,7 +288,9 @@ struct CardPicture: View {
     var body: some View {
         let pictures = session.pictures, _ = pictures.come.times
         Canvas { c, size in
-            let r = card.box, z = max(size.width / r.w, size.height / min(r.h, r.w))
+            // A short card of words is a little taller here, so that its words are small enough to be read.
+            let b = card.box, r = card.picturePart == 0 ? Box(x: b.x, y: b.y, w: b.w, h: max(b.h, b.w * 0.6)) : b
+            let z = max(size.width / r.w, size.height / min(r.h, r.w))
             c.withCGContext { g in
                 g.scaleBy(x: z, y: z)
                 g.translateBy(x: -r.x, y: -r.y)

@@ -67,8 +67,14 @@ extension Card {
         if type == .table { return TableText.layOut(text, w).height }
         if !isWords { return (h == 0 ? 120 : h) + captionHeight }
         let lines = heightOf(linesOf(words(), w - 2 * Metrics.pad.x, size: size))
-        return lines + 2 * Metrics.pad.y + (headline == nil ? 0 : Metrics.linkTop - Metrics.pad.y)
+        return lines + 2 * Metrics.pad.y + (headline == nil ? 0 : Metrics.linkTop - Metrics.pad.y) + shown
     }
+
+    /// How high the picture of a link's page is: as wide as the card, in the shape pages make them for.
+    public var shown: Double { type == .link && !picture.isEmpty ? rounded(w * 0.525) : 0 }
+
+    /// How much of its top is a picture, that stays in sight while the words under it are written.
+    public var picturePart: Double { hasPicture ? h : shown }
 
     public var hasPicture: Bool { !picture.isEmpty && (type == .image || type == .file) }
     public var captionLines: [TextLine] { linesOf(caption, w - 2 * Metrics.caption.x, size: "caption") }
@@ -78,7 +84,7 @@ extension Card {
     public var box: Box { Box(x: x, y: y, w: w, h: height) }
 
     /// Where its words begin, from its top.
-    public var wordsTop: Double { headline == nil ? Metrics.pad.y : Metrics.linkTop }
+    public var wordsTop: Double { shown + (headline == nil ? Metrics.pad.y : Metrics.linkTop) }
 }
 
 public func bounds(_ boxes: [Box]) -> Box {

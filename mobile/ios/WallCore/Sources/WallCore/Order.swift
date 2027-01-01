@@ -148,7 +148,7 @@ extension Store {
         if words.isEmpty, wanted == nil { return [] }
         var open: [String: Bool] = [:]
         return state.cards.values.filter { !$0.gone }.sorted { ($0.wall, $0.y, $0.x, $0.id) < ($1.wall, $1.y, $1.x, $1.id) }.compactMap { card in
-            let ok = open[card.wall] ?? isOpen(card.wall)
+            let ok = open[card.wall] ?? (isOpen(card.wall) && !isOfTemplate(card.wall))
             open[card.wall] = ok
             guard ok else { return nil }
             let text = card.type == .wall ? title(card.to)

@@ -20,7 +20,8 @@ export function nameOf(url: string): string {
 }
 
 /** Whether nobody gave a link its name. */
-const isUnnamed = ({ text, url }: Card) => !text || text === url || [nameOf(url), hostOf(new URL(url))].includes(text)
+export const isUnnamed = ({ text, url }: Card) =>
+  !text || text === url || [nameOf(url), hostOf(new URL(url))].includes(text)
 
 export const canShow = (c: Card) => c.type === 'link' && /^https?:\/\//.test(c.url) && URL.canParse(c.url)
 

@@ -273,7 +273,7 @@ extension Store {
         edit { d in
             for (i, c) in go.enumerated() {
                 d.card(c.id, [
-                    "wall": .string(wall), "gone": .bool(false), "z": .number(z + Double(i)),
+                    "wall": .string(wall), "gone": .bool(false), "aside": .bool(false), "z": .number(z + Double(i)),
                     "x": .number(rounded(p.x + c.x - from.x)), "y": .number(rounded(p.y + c.y - from.y)),
                 ])
                 if c.type == .wall { d.wall(c.to, ["gone": .bool(false)]) }

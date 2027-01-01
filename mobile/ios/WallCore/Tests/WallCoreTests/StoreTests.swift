@@ -237,6 +237,61 @@ final class StoreTests: XCTestCase {
         XCTAssertEqual(s.cardsOf(there).count, 3)
     }
 
+    func testWhatWaitsBesideAWall() async throws {
+        let s = try await Store.open(try Kept(":memory:"))
+        var (wall, a, b, c) = ("", "", "", "")
+        s.edit { d in
+            wall = d.add(.wall, ["title": .string("Here")])
+            a = d.add(.card, ["wall": .string(wall), "type": .string("link"), "url": .string("https://example.com/a"), "text": .string("a"), "w": .number(300)])
+            b = d.add(.card, ["wall": .string(wall), "text": .string("under"), "y": .number(100)])
+            c = d.add(.card, ["wall": .string(wall), "type": .string("zone"), "x": .number(-20), "y": .number(-20), "w": .number(400), "h": .number(200)])
+            d.add(.line, ["wall": .string(wall), "a": .string(a), "b": .string(b)])
+        }
+        // A link shows its page, and what is under it makes room.
+        s.show([(a, ["text": .string("A page"), "picture": .string("p"), "colors": .strings(["#112233"])])])
+        let link = s.card(a)!
+        XCTAssertEqual(link.text, "A page")
+        XCTAssertEqual(s.card(b)!.y, rounded(link.box.bottom + 20))
+        XCTAssertGreaterThan(s.card(c)!.box.bottom, s.card(b)!.box.bottom)
+        s.hidePages([link])
+        XCTAssertEqual(s.card(a)!.shown, 0)
+        // Off the wall it takes its lines along; sections stay.
+        s.putAside(s.cardsOf(wall))
+        XCTAssertEqual(s.cardsOf(wall).map(\.id), [c])
+        XCTAssertEqual(Set(s.asideOf(wall).map(\.id)), [a, b])
+        XCTAssertEqual(s.linesOf(wall).count, 0)
+        s.addAside([["text": .string("later")]], to: wall)
+        XCTAssertEqual(s.asideOf(wall).first?.text, "later")
+        s.putDown(a, near: Point(x: 900, y: 900))
+        s.putDown(b, near: Point(x: 900, y: 900))
+        XCTAssertEqual(s.linesOf(wall).count, 1)
+        XCTAssertFalse(s.card(a)!.box.meets(s.card(b)!.box))
+        s.undo()
+        XCTAssertTrue(s.card(b)!.aside)
+    }
+
+    func testATemplateBeginsAWall() async throws {
+        let s = try await Store.open(try Kept(":memory:"))
+        var (wall, empty) = ("", "")
+        s.edit { d in
+            wall = d.add(.wall, ["title": .string("Trip"), "icon": .string("plane")])
+            d.add(.card, ["wall": .string(wall), "text": .string("Pack")])
+            d.add(.card, ["wall": .string(wall), "text": .string("not yet"), "aside": .bool(true)])
+            empty = d.add(.wall, ["title": .string("")])
+        }
+        s.saveTemplate(wall)
+        let t = s.templates()[0]
+        XCTAssertEqual(Set(s.tops().map(\.id)), [wall, empty])
+        XCTAssertGreaterThan(s.workedOn(t.id), 0)
+        s.begin(empty, from: t.id, named: true)
+        XCTAssertEqual(s.title(empty), "Trip")
+        XCTAssertEqual(s.state.walls[empty]?.icon, "plane")
+        XCTAssertEqual(s.cardsOf(empty).map(\.text), ["Pack"])
+        s.undo()
+        XCTAssertEqual(s.title(empty), "")
+        XCTAssertEqual(s.cardsOf(empty).count, 0)
+    }
+
     func testADrawingStaysWhereItWasDrawn() async throws {
         let s = try await Store.open(try Kept(":memory:"))
         var (wall, ink) = ("", "")

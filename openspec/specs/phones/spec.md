@@ -70,6 +70,20 @@ From the first screen, the person SHALL be able to keep words, photos, films, fi
 - **WHEN** a file is larger than the server takes
 - **THEN** the app says so, names it, and keeps the rest
 
+### Requirement: Beside the wall and from a template
+
+What waits beside a wall SHALL be in the menu of the wall, with how many cards wait; pressing one SHALL put it on the wall in the middle of what the person sees, and the menu of a card SHALL have a way to put it aside. A wall SHALL be saved as a template from its menu; the person's templates SHALL be under their walls and on an empty wall. A link SHALL show the picture of its page when the person asks, and only the server SHALL ask the page.
+
+#### Scenario: Put aside on the phone
+
+- **WHEN** the person puts a card aside on the phone
+- **THEN** it waits beside the same wall on the computer, with its lines and comments
+
+#### Scenario: Begin on an empty wall
+
+- **WHEN** the person presses their template on an empty wall
+- **THEN** its cards are there in one step, and the template stays as it was
+
 ### Requirement: What one says
 
 A recording SHALL be kept as a sound. Its words SHALL be written beside it only when the phone can do that by itself: no sound leaves the phone for it.

@@ -272,7 +272,14 @@ struct Painter {
         if !c.type.isKnown {
             return write(String(localized: "Update Wall to see this card"), r.x + Metrics.pad.x, r.y + 24, size: 13, colours.muted)
         }
-        if let head = c.headline { write(head, r.x + Metrics.pad.x, r.y + 20, size: 13, colours.muted) }
+        if c.shown > 0 {
+            let top = Box(x: r.x, y: r.y, w: r.w, h: c.shown)
+            clipped(r, scale > 0.15 ? 10 : 0) {
+                fill(top, c.colors.first.map { UIColor(hex: $0).cgColor } ?? colours.line)
+                if let image = pictures.image(c.picture, wide: r.w * scale) { cover(top, with: image) }
+            }
+        }
+        if let head = c.headline { write(head, r.x + Metrics.pad.x, r.y + c.shown + 20, size: 13, colours.muted) }
         text(c, r)
     }
 
@@ -318,6 +325,18 @@ struct Painter {
             g.fillPath()
             write(c.about.line, r.x + 16, r.bottom - 20, look, white)
         }
+    }
+
+    /// The middle of a picture, as large as it takes to fill a box.
+    private func cover(_ r: Box, with image: CGImage) {
+        let (w, h) = (Double(image.width), Double(image.height)), k = max(r.w / w, r.h / h)
+        g.saveGState()
+        g.clip(to: CGRect(r))
+        g.interpolationQuality = .medium
+        g.translateBy(x: r.middle.x - w * k / 2, y: r.middle.y + h * k / 2)
+        g.scaleBy(x: 1, y: -1)
+        g.draw(image, in: CGRect(x: 0, y: 0, width: w * k, height: h * k))
+        g.restoreGState()
     }
 
     private func palette(_ c: Card, _ r: Box) {

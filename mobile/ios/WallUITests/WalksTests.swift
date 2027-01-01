@@ -10,6 +10,8 @@ final class Walks: XCTestCase {
         continueAfterFailure = false
         app = XCUIApplication()
         app.launchArguments = ["-afresh", "-AppleLanguages", "(en)", "-AppleLocale", "en_GB"]
+        // Also after a walk that stopped in the other look.
+        turn(look)
     }
 
     private func shot(_ name: String) {
@@ -30,11 +32,11 @@ final class Walks: XCTestCase {
         turn(look)
     }
     /// Light or dark is turned by the Mac (scripts/ios.sh), which takes the file away when it is done: `XCUIDevice.appearance`
-    /// changes nothing here.
+    /// changes nothing here. A Mac that has just begun may take most of a minute.
     private func turn(_ to: String) {
         guard let path = ProcessInfo.processInfo.environment["WALL_TURN"] else { return }
         do { try to.write(toFile: path, atomically: true, encoding: .utf8) } catch { return XCTFail("cannot ask for \(to): \(error)") }
-        for _ in 0..<60 where FileManager.default.fileExists(atPath: path) { wait(0.25) }
+        for _ in 0..<480 where FileManager.default.fileExists(atPath: path) { wait(0.25) }
         XCTAssertFalse(FileManager.default.fileExists(atPath: path), "nobody turned it \(to)")
         wait(1)
     }
@@ -91,6 +93,17 @@ final class Walks: XCTestCase {
         see(app.buttons["Paste"]).tap()
         wait(1)
         shot("16-pasted")
+        app.buttons["More"].firstMatch.tap()
+        see(app.buttons["Put aside"]).tap()
+        wait(0.6)
+        shot("18-aside")
+        app.buttons["wall menu"].tap()
+        see(app.buttons["Unsorted (1)"]).tap()
+        wait(1)
+        both("18-unsorted")
+        app.cells.firstMatch.tap()
+        wait(1.2)
+        shot("18-back")
         app.buttons["delete"].tap()
         wait(0.5)
 
@@ -137,7 +150,19 @@ final class Walks: XCTestCase {
         both("17-look")
         app.navigationBars.buttons["Done"].firstMatch.tap()
         wait(0.8)
-        XCTAssertTrue(app.buttons["wall menu"].exists)
+        app.buttons["wall menu"].tap()
+        see(app.buttons["Save as a template"]).tap()
+        wait(0.6)
+        shot("19-saved")
+        app.buttons["back"].tap()
+        _ = see(app.staticTexts["Your templates"])
+        wait(1.5)
+        both("19-templates")
+        app.buttons["new wall"].tap()
+        see(app.alerts.textFields.firstMatch).typeText("Another")
+        app.alerts.buttons["Create"].tap()
+        wait(2)
+        both("19-begin")
     }
 
     func testPageAndCapture() {

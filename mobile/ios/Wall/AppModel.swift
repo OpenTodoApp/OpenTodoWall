@@ -189,6 +189,9 @@ final class Session {
     /// The cards copied last, to be pasted on any wall, and the turn of the system's clipboard they are at. Cut, they went from where
     /// they were.
     @ObservationIgnored var clip: (ids: [String], cut: Bool, turn: Int)?
+    /// A word on what was done, for a moment.
+    private(set) var told = ""
+    @ObservationIgnored private var telling: Task<Void, Never>?
     /// The names of what was too large, or could not be read.
     var refused: [String] = []
 
@@ -196,6 +199,37 @@ final class Session {
         (self.store, self.api, self.files, self.person, self.isDemo) = (store, api, files, person, isDemo)
         sync = Sync(store: store, api: api, files: files, name: person.name)
         pictures = Pictures(files)
+    }
+
+    func tell(_ words: String, stays: Bool = false) {
+        told = words
+        telling?.cancel()
+        if words.isEmpty { return }
+        AccessibilityNotification.Announcement(words).post()
+        if stays { return }
+        telling = Task {
+            try? await Task.sleep(for: .seconds(3.5))
+            if !Task.isCancelled { told = "" }
+        }
+    }
+
+    /// Has the server ask the pages of links for their names and pictures. Nobody is asked before the person says so.
+    func showPages(_ links: [Card], _ change: (() -> Void) -> Void) async {
+        tell(String(localized: "Asking the page…"), stays: true)
+        let asked = links.map { c in Task { await about(c) } }
+        var got: [(id: String, fields: [String: Value])] = []
+        for (c, a) in zip(links, asked) { got.append((c.id, await a.value)) }
+        change { store.show(got) }
+        tell(got.contains { $0.fields.isEmpty } ? String(localized: "The page has nothing to show.") : "")
+    }
+    private func about(_ c: Card) async -> [String: Value] {
+        guard let page = try? await api.page(c.url) else { return [:] }
+        var fields: [String: Value] = !page.title.isEmpty && c.isUnnamed ? ["text": .string(page.title)] : [:]
+        guard !page.picture.isEmpty, let data = try? await api.picture(at: page.picture),
+            let p = await Task.detached(operation: { PictureFile(data) }).value, let card = try? await pictures.add(p)
+        else { return fields }
+        (fields["picture"], fields["colors"]) = (card["picture"], card["colors"])
+        return fields
     }
 
     func begin() {
@@ -238,6 +272,19 @@ final class Session {
     func end() {
         copying?.cancel()
         sync.stop()
+    }
+
+    /// A new wall like another; from a template, it has its name.
+    func copy(_ wall: String) -> String {
+        let w = store.state.walls[wall], title = w?.title ?? ""
+        var id = ""
+        store.edit { d in id = store.copyWall(&d, wall, title: w?.template == true || title.isEmpty ? title : String(localized: "\(title), copy")) }
+        return id
+    }
+    func saveTemplate(_ wall: String) {
+        store.saveTemplate(wall)
+        Haptic.done()
+        tell(String(localized: "Saved among your templates."))
     }
 
     /// Tells the share extension and the widgets which walls there are, and how they look.

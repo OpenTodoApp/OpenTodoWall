@@ -200,6 +200,27 @@ final class Desk {
     func undo() { board?.finish(); glide { store.undo() }; Haptic.tick() }
     func redo() { board?.finish(); glide { store.redo() }; Haptic.tick() }
     func makeTasks() { if let c = chosen.first { select(Set(store.makeTasks(c))) } }
+    /// Takes what is chosen off the wall, to wait beside it.
+    func putAside() {
+        glide(0.26) { store.putAside(free) }
+        select([])
+        Haptic.done()
+        session.tell(String(localized: "It waits in Unsorted, in the menu of this wall."))
+    }
+    /// Gives a card that waits its place, in the middle of what one looks at.
+    func putDown(_ id: String) {
+        glide(0.26) { store.putDown(id, near: near) }
+        select([id])
+        board?.reveal([id])
+        Haptic.done()
+    }
+    /// The links chosen show their pages' pictures, or only their names again.
+    var pages: [Card] { session.isDemo ? [] : free.filter(\.canShow) }
+    func showPages() {
+        let links = pages
+        if links.allSatisfy({ !$0.picture.isEmpty }) { return glide(0.26) { store.hidePages(links) } }
+        Task { await session.showPages(links.filter(\.picture.isEmpty)) { change in glide(0.26, change) } }
+    }
     func palette() { if let c = chosen.first, let id = store.palette(c) { select([id]); board?.reveal([id]) } }
     func move(to other: String) {
         glide(0.26) { store.take(free, from: wall, to: other) }

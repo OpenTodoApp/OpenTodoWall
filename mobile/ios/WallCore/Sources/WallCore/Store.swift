@@ -139,7 +139,7 @@ public final class Store {
         let cards = after.values.sorted { $0.id < $1.id }
         for wall in Set(cards.flatMap { [$0.wall, state.cards[$0.id]?.wall ?? $0.wall] }).sorted() {
             let here = cards.compactMap { c -> Card? in
-                if c.wall == wall { return c }
+                if c.wall == wall, !c.aside { return c }
                 guard state.cards[c.id]?.wall == wall else { return nil }
                 var left = c
                 left.gone = true
@@ -224,6 +224,12 @@ public final class Store {
         if let was, !was.icon.isEmpty { look["icon"] = .string(was.icon) }
         if let was, !was.color.isEmpty { look["color"] = .string(was.color) }
         let copy = d.add(.wall, look)
+        copyOnto(&d, wall, copy, seen: seen)
+        return copy
+    }
+
+    /// Puts what is on a wall on another one too.
+    public func copyOnto(_ d: inout Draft, _ wall: String, _ copy: String, seen: [String] = []) {
         var now: [String: String] = [:]
         for c in cardsOf(wall) {
             var fields = c.like
@@ -238,7 +244,6 @@ public final class Store {
             guard let a = now[l.a], let b = now[l.b] else { continue }
             d.add(.line, l.like.merging(["wall": .string(copy), "a": .string(a), "b": .string(b)]) { $1 })
         }
-        return copy
     }
 
     // MARK: What is on the walls
@@ -258,6 +263,8 @@ public final class Store {
     }
 
     public func cardsOf(_ wall: String) -> [Card] { look(); return onNow.cards[wall] ?? [] }
+    /// What waits beside a wall, the last put there first.
+    public func asideOf(_ wall: String) -> [Card] { look(); return onNow.aside[wall] ?? [] }
     public func linesOf(_ wall: String) -> [Line] { look(); return onNow.lines[wall] ?? [] }
     /// What was said about the cards of a wall that are there, the oldest first.
     public func commentsOf(_ wall: String) -> [Comment] { look(); return onNow.comments[wall] ?? [] }
@@ -280,12 +287,22 @@ public final class Store {
     /// Whether a wall can be opened: it is there, and so are the walls it is in.
     public func isOpen(_ wall: String) -> Bool { trail(wall).allSatisfy { state.walls[$0]?.gone == false } }
 
+    /// Whether a wall is a template, or is in one.
+    public func isOfTemplate(_ wall: String) -> Bool { trail(wall).first.flatMap { state.walls[$0] }?.template ?? false }
+
+    /// The templates the owner made, the oldest first.
+    public func templates() -> [Wall] {
+        _ = version
+        return state.walls.values.filter { !$0.gone && $0.template }.sorted { age($0) < age($1) }
+    }
+    private func age(_ w: Wall) -> (String, String) { (state.at(w.id, "gone") ?? "", w.id) }
+
     /// The walls in no other wall: the pinned ones, then the oldest first.
     public func tops() -> [Wall] {
         look()
-        return state.walls.values.filter { !$0.gone && doorsNow[$0.id] == nil }.sorted { a, b in
+        return state.walls.values.filter { !$0.gone && !$0.template && doorsNow[$0.id] == nil }.sorted { a, b in
             if a.pinned != b.pinned { return a.pinned }
-            return (state.at(a.id, "gone") ?? "", a.id) < (state.at(b.id, "gone") ?? "", b.id)
+            return age(a) < age(b)
         }
     }
 
@@ -304,10 +321,16 @@ public final class Store {
             }
             for (id, at) in worked { for up in trail(id) { worked[up] = max(worked[up] ?? 0, at) } }
         }
-        let all = inner ? state.walls.values.filter { isOpen($0.id) } : tops()
+        let all = inner ? state.walls.values.filter { isOpen($0.id) && !isOfTemplate($0.id) } : tops()
         return all.map { ($0, worked[$0.id] ?? 0) }.sorted { a, b in
             a.wall.pinned != b.wall.pinned ? a.wall.pinned : a.at != b.at ? a.at > b.at : a.wall.id < b.wall.id
         }
+    }
+
+    /// When a wall, or one in it, was last worked on.
+    public func workedOn(_ wall: String) -> Int64 {
+        _ = recent()
+        return worked[wall] ?? 0
     }
 
     /// The walls that were deleted, the last one first.

@@ -22,6 +22,7 @@ struct BoardScreen: View {
     @State private var finding = false
     @State private var query = ""
     @State private var said = false
+    @State private var tray = false
     @Environment(\.horizontalSizeClass) private var across
 
     init(session: Session, place: HomeView.Place, home: @escaping () -> Void) {
@@ -43,12 +44,16 @@ struct BoardScreen: View {
                         top: room.safeAreaInsets.top + 64, left: 16, bottom: room.safeAreaInsets.bottom + 76, right: 16))
                         .ignoresSafeArea()
                     if store.cardsOf(desk.wall).isEmpty, desk.writing == nil {
-                        Text("Add a note or a picture to begin.").foregroundStyle(Color.muted).allowsHitTesting(false)
+                        VStack(spacing: 20) {
+                            Text("Add a note or a picture to begin.").foregroundStyle(Color.muted).allowsHitTesting(false)
+                            own
+                        }
                     }
                 }
                 VStack(spacing: 0) {
                     if finding { finder } else { top }
                     Spacer()
+                    Told(session: session).padding(.bottom, 8)
                     if !isPage, desk.writing == nil, !finding { bottom }
                 }
                 .padding(.horizontal, 12)
@@ -59,7 +64,9 @@ struct BoardScreen: View {
         .onChange(of: store.version) { desk.board?.changed() }
         .onAppear {
             session.look(at: desk.wall)
-            if let card = place.card { DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { desk.board?.visit(desk.wall, card: card) } }
+            if let card = place.card, store.card(card)?.aside == true {
+                tray = true
+            } else if let card = place.card { DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { desk.board?.visit(desk.wall, card: card) } }
         }
         .onDisappear { session.look(at: "") }
         // Deleted on another device.
@@ -72,6 +79,7 @@ struct BoardScreen: View {
         .sheet(item: $desk.table) { c in TableEditor(card: c, store: store) }
         .sheet(item: $desk.talking) { c in TalkView(session: session, wall: desk.wall, card: c) }
         .sheet(isPresented: $said) { TalkView(session: session, wall: desk.wall, card: nil) { desk.board?.visit(desk.wall, card: $0) } }
+        .sheet(isPresented: $tray) { TraySheet(session: session, desk: desk) { isPage = false } }
         .sheet(isPresented: $moving) { Chooser(store: store, not: desk.chosen) { desk.move(to: $0) } }
         .fullScreenCover(item: $desk.open) { c in Viewer(session: session, card: c, others: store.cardsOf(desk.wall)) }
         .fullScreenCover(item: $desk.cropping) { c in Cropper(pictures: session.pictures, card: c) { desk.crop(c, to: $0) } }
@@ -173,12 +181,22 @@ struct BoardScreen: View {
                     }
                 }
                 Button("Comments", systemImage: "bubble") { said = true }
+                let waiting = store.asideOf(desk.wall).count
+                let unsorted = String(localized: "Unsorted")
+                Button(waiting == 0 ? unsorted : "\(unsorted) (\(waiting))", systemImage: "tray") { tray = true }
             }
             Section {
                 Button("Rename", systemImage: "pencil") { renaming = store.title(desk.wall) }
                 Button("Colour and symbol", systemImage: "paintpalette") { looking = true }
                 Button("Open in the browser", systemImage: "safari") {
                     if let url = URL(string: "\(session.api.origin)/w/\(desk.wall)") { UIApplication.shared.open(url) }
+                }
+                if store.door(desk.wall) == nil {
+                    if store.state.walls[desk.wall]?.template == true {
+                        Button("New wall from this", systemImage: "plus.square.on.square") { begin(desk.wall) }
+                    } else {
+                        Button("Save as a template", systemImage: "square.grid.3x1.folder.badge.plus") { session.saveTemplate(desk.wall) }
+                    }
                 }
                 if store.door(desk.wall) == nil { Button("Delete this wall", systemImage: "trash", role: .destructive) { deletingWall = true } }
             }
@@ -206,12 +224,47 @@ struct BoardScreen: View {
     @State private var renaming: String?
     @State private var looking = false
 
+    /// The person's own templates, on an empty wall.
+    @ViewBuilder private var own: some View {
+        let all = store.templates().filter { $0.id != store.trail(desk.wall).first }
+        if !all.isEmpty {
+            let row = HStack(spacing: 12) { ForEach(all) { ready($0) } }.padding(.horizontal, 24)
+            ViewThatFits(in: .horizontal) {
+                row
+                ScrollView(.horizontal) { row }.scrollIndicators(.hidden)
+            }
+        }
+    }
+    private func ready(_ t: WallCore.Wall) -> some View {
+        Button {
+            let title = store.title(desk.wall)
+            store.begin(desk.wall, from: t.id, named: title.isEmpty || title == String(localized: "New wall"))
+            desk.board?.fit()
+            Haptic.done()
+        } label: {
+            VStack(alignment: .leading, spacing: 8) {
+                WallPicture(session: session, wall: t.id).frame(width: 148, height: 112).clipShape(.rect(cornerRadius: 12, style: .continuous))
+                    .overlay { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.hairline) }
+                HStack(spacing: 8) {
+                    BadgeMark(badge: t.badge, size: 22)
+                    Text(Words.title(t.title)).font(.subheadline.weight(.semibold)).lineLimit(1)
+                }
+            }
+            .frame(width: 148).foregroundStyle(Color.ink).contentShape(.rect)
+        }
+        .buttonStyle(Pressed()).accessibilityLabel("Begin from \(Words.title(t.title))")
+    }
+    private func begin(_ template: String) {
+        let id = session.copy(template)
+        if let board = desk.board { board.visit(id) } else { desk.went(id) }
+    }
+
     private var finder: some View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass").foregroundStyle(Color.muted)
             TextField("A word, or a colour", text: $query).autocorrectionDisabled().submitLabel(.search)
                 .onChange(of: query) { _, now in
-                    desk.found = now.trimmingCharacters(in: .whitespaces).isEmpty ? nil : Set(store.find(now).map(\.card).filter { $0.wall == desk.wall }.map(\.id))
+                    desk.found = now.trimmingCharacters(in: .whitespaces).isEmpty ? nil : Set(store.find(now).map(\.card).filter { $0.wall == desk.wall && !$0.aside }.map(\.id))
                 }
             if let n = desk.found?.count { Text("\(n)").foregroundStyle(Color.muted).monospacedDigit() }
             Button("Close", systemImage: "xmark") { (finding, query, desk.found) = (false, "", nil) }.labelStyle(.iconOnly).frame(width: 44, height: 48)
@@ -364,6 +417,14 @@ struct BoardScreen: View {
                     Button(isLocked ? "Unlock" : "Lock", systemImage: isLocked ? "lock.open" : "lock") { desk.lock() }
                 }
                 Button("To another wall", systemImage: "arrow.right.square") { moving = true }
+                if desk.free.contains(where: { $0.type != .zone && $0.type != .wall }) {
+                    Button("Put aside", systemImage: "tray.and.arrow.down") { desk.putAside() }
+                }
+                let pages = desk.pages
+                if !pages.isEmpty {
+                    let shown = pages.allSatisfy { !$0.picture.isEmpty }
+                    Button(shown ? "Hide its picture" : "Show its picture", systemImage: "photo") { desk.showPages() }
+                }
                 if one?.type != .zone {
                     Button("Section around it", systemImage: "rectangle.dashed") { desk.naming = .newZone }
                     Button("Column of it", systemImage: "rectangle.grid.1x2") { desk.naming = .newColumn }

@@ -1,5 +1,4 @@
 /* English is in the code: its words are the keys. */
-
 "%@ is too large for your server." = "%@ è troppo grande per il tuo server.";
 "%@, copy" = "%@, copia";
 "%lld changes wait for the server" = "Modifiche che aspettano il server: %lld";
@@ -23,8 +22,10 @@
 "Align top" = "Allinea in alto";
 "Another server" = "Un altro server";
 "Arrange" = "Disponi";
+"Asking the page…" = "Chiedo alla pagina…";
 "Back" = "Indietro";
 "Bag" = "Borsa";
+"Begin from %@" = "Comincia da %@";
 "Blue" = "Blu";
 "Bold" = "Grassetto";
 "Book" = "Libro";
@@ -90,6 +91,7 @@
 "Heading" = "Titolo";
 "Headline" = "Titolo grande";
 "Heart" = "Cuore";
+"Hide its picture" = "Togli l’immagine";
 "Hide what is settled" = "Nascondi i risolti";
 "Highlighter" = "Evidenziatore";
 "Home" = "Casa";
@@ -99,9 +101,11 @@
 "Ink" = "Inchiostro";
 "It is not on this phone yet, and the server cannot be reached." = "Non è ancora su questo telefono, e il server non risponde.";
 "It stays among the deleted walls in Account." = "Resta tra i muri eliminati, in Account.";
+"It waits in Unsorted, in the menu of this wall." = "Aspetta in Da sistemare, nel menu di questo muro.";
 "Italic" = "Corsivo";
 "Keep %@" = "Tieni %@";
 "Keep a note, a photo or your voice." = "Tieni una nota, una foto o la tua voce.";
+"Keep here what has no place on the wall yet." = "Tieni qui quello che non ha ancora un posto sul muro.";
 "Keep something…" = "Tieni qualcosa…";
 "Keep words on a wall" = "Tieni delle parole su un muro";
 "Kept on %@." = "Messo su %@.";
@@ -124,12 +128,14 @@
 "Name" = "Nome";
 "New column" = "Nuova colonna";
 "New section" = "Nuova sezione";
+"New wall from this" = "Nuovo muro da questo";
 "New wall" = "Nuovo muro";
 "No arrows" = "Senza frecce";
 "No walls yet" = "Ancora nessun muro";
 "Nobody said anything yet." = "Nessuno ha ancora detto niente.";
 "Note" = "Nota";
 "Nothing on any wall." = "Niente su nessun muro.";
+"Nothing waits here" = "Qui non aspetta niente";
 "Offline. Changes are kept on this device." = "Senza rete. Le modifiche restano su questo dispositivo.";
 "OK" = "OK";
 "One arrow" = "Una freccia";
@@ -155,6 +161,8 @@
 "Place" = "Luogo";
 "Plane" = "Aereo";
 "Purple" = "Viola";
+"Put aside" = "Metti da parte";
+"Puts it on the wall" = "Lo mette sul muro";
 "Red" = "Rosso";
 "Redo" = "Ripeti";
 "Remove %@" = "Togli %@";
@@ -165,7 +173,9 @@
 "Row %lld, column %lld" = "Riga %lld, colonna %lld";
 "Same room across" = "Stesso spazio in orizzontale";
 "Same room down" = "Stesso spazio in verticale";
+"Save as a template" = "Salva come modello";
 "Save" = "Salva";
+"Saved among your templates." = "Salvato tra i tuoi modelli.";
 "Saved" = "Salvato";
 "Saving…" = "Salvo…";
 "Say something" = "Scrivi un commento";
@@ -180,6 +190,7 @@
 "Settle" = "Segna come risolto";
 "Settled (%lld)" = "Risolti (%lld)";
 "Several demos are open from your address already. Come back later." = "Dal tuo indirizzo sono già aperte più demo. Torna più tardi.";
+"Show its picture" = "Mostra l’immagine";
 "Show on the wall" = "Mostra sul muro";
 "Sign in" = "Accedi";
 "Sign out" = "Esci";
@@ -203,6 +214,7 @@
 "The email address or the password is wrong." = "L’indirizzo email o la password non sono giusti.";
 "The one of the .p12 file. Wall does not keep it." = "Quella del file .p12. Wall non la conserva.";
 "The other way" = "Nell'altro verso";
+"The page has nothing to show." = "La pagina non ha niente da mostrare.";
 "The part that stays" = "La parte che resta";
 "The recording could not begin." = "La registrazione non è partita.";
 "The server cannot be reached. Check the connection and try again." = "Il server non risponde. Controlla la connessione e riprova.";
@@ -228,6 +240,7 @@
 "Undo" = "Annulla";
 "Unlock" = "Sblocca";
 "Unpin" = "Non fissare più";
+"Unsorted" = "Da sistemare";
 "Untitled" = "Senza nome";
 "Update Wall to see this card" = "Aggiorna Wall per vedere questa card";
 "Use certificate" = "Usa il certificato";
@@ -252,3 +265,4 @@
 "Wrong password, or a file made in a way iPhone cannot read." = "Password sbagliata, o un file fatto in un modo che iPhone non legge.";
 "Yellow" = "Giallo";
 "Your name" = "Il tuo nome";
+"Your templates" = "I tuoi modelli";

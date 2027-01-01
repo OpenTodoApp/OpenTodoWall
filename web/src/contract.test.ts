@@ -8,6 +8,7 @@ import { cropOf, cropped } from './board/crop'
 import { passes, thinned } from './board/ink'
 import { bare, begin, BOLD, ITALIC, link, literal, mark, runsOf, STRIKE, type Run } from './board/inline'
 import { asMarkdown, layOut, naturalWidth, pastedTable, rowsOf, textOf } from './board/table'
+import { roomFor } from './board/room'
 import { linesOf, nextLine, tasksIn, toggleLine } from './board/text'
 import { tidy } from './board/tidy'
 import { aboutLine } from './data/files'
@@ -17,6 +18,7 @@ import { merge } from './data/merge'
 import { newCard, State, type Card, type Change } from './data/model'
 import { byWall, Store } from './data/store'
 import { find } from './find'
+import { isUnnamed, nameOf } from './links'
 import { partsOf } from './parts'
 import { badgeOf, BADGES, SIGNS } from './ui/badge'
 import { ICONS } from './ui/icons'
@@ -164,6 +166,7 @@ const cards = () =>
     card('j', { type: 'image', picture: 'p', h: 180, caption: 'The **first** proof, as it came from the printer' }),
     card('k', { type: 'file', text: 'Film', size: '95 mp4', file: 'f', picture: 'p', h: 180, caption: 'Said' }),
     card('l', { type: 'file', text: 'Plan', size: '95 pdf', file: 'f', caption: 'Without a picture' }),
+    card('m', { type: 'link', url: 'https://example.com/a', text: 'A page with its picture', picture: 'p', w: 313 }),
   ].map((c) => ({
     ...{ card: c, height: heightOfCard(c), head: headed(c), words: wordsOf(c) },
     about: c.type === 'file' ? aboutLine(c) : '',
@@ -258,6 +261,27 @@ const columns = () => {
     })),
   }
 }
+
+const room = () =>
+  [columned(), wall(true)].map((some) => {
+    const all = [...some, card('far', { x: 2000, y: 0, h: 50, type: 'image' })]
+    return {
+      cards: all,
+      grown: ['c0', 'c3', 'c7', 'c9', 'c13', 'far'].map((id, i) => {
+        const one = { ...all.find((c) => c.id === id)!, type: 'image', text: '', size: '', h: 400 + i * 90 } as Card
+        return { one, made: [...roomFor(all, [one])].map(([at, p]) => [at, p.y ?? null, p.h ?? null]) }
+      }),
+    }
+  })
+
+const links = () =>
+  [
+    ['https://www.example.com/', ''],
+    ['https://www.example.com/a/b-long_name.html?x=1', 'b long name'],
+    ['https://example.com/caff%C3%A8', 'example.com'],
+    ['https://example.com/100%', 'Mine'],
+    ['https://example.com/a', 'https://example.com/a'],
+  ].map(([url, text]) => ({ url, text, name: nameOf(url!), unnamed: isUnnamed(card('a', { url, text })) }))
 
 const arranging = () => {
   const all = wall(true)
@@ -390,6 +414,14 @@ const recent = () => {
     ...made('card', 'c2', { wall: 'w3', type: 'image', picture: 'p', caption: 'un *caffè*', gone: true }, 5),
     ...made('card', 'c3', { wall: 'w2', type: 'image', picture: 'p', caption: 'un *caffè*', gone: false }, 5),
     ...made('wall', 'w3', { pinned: true }, 99),
+    ...made('wall', 't1', { title: 'A template', template: true, gone: false }, 20),
+    ...made('wall', 't2', { title: 'Inside it', gone: false }, 20),
+    ...made('card', 'door2', { wall: 't1', type: 'wall', to: 't2', gone: false }, 20),
+    ...made('card', 'c4', { wall: 't2', text: 'caffè of a template', gone: false }, 20),
+    ...made('card', 'c5', { wall: 'w2', text: 'caffè aside', aside: true, gone: false }, 6),
+    ...made('card', 'c6', { wall: 'w2', text: 'later', aside: true, gone: false }, 7),
+    ...made('line', 'l1', { wall: 'w2', a: 'c3', b: 'c5', gone: false }, 7),
+    ...made('comment', 's1', { wall: 'w2', card: 'c5', text: 'Hm', gone: false }, 7),
   ]
   const store = new Store({ name: '' } as DB, new Clock('dev'))
   store.take(changes)
@@ -397,6 +429,10 @@ const recent = () => {
   return {
     ...{ changes, tops: store.tops().map((w) => w.id), outer: told(false), inner: told(true) },
     found: find(store, 'CAFFE').map((f) => [f.card.id, f.text]),
+    templates: store.templates().map((w) => w.id),
+    on: [store.cardsOf('w2'), store.asideOf('w2'), store.linesOf('w2'), store.commentsOf('w2')].map((l) =>
+      l.map((o) => o.id),
+    ),
   }
 }
 
@@ -416,7 +452,7 @@ it('is what the phone apps are held to', () => {
       ...{ words: words(), writing: writing(), tables: tables(), cards: cards(), geometry: geometry() },
       ...{ order: order(), colours: colours(), merging: merging() },
       ...{ marks: marks(), columns: columns(), arranging: arranging(), drawing: drawing(), crops: crops() },
-      ...{ together: together(), recent: recent(), badges: badges() },
+      ...{ together: together(), recent: recent(), badges: badges(), room: room(), links: links() },
       rect: box(rectOf(card('a', { x: 3, text: 'a' }))),
     },
     null,

@@ -247,7 +247,7 @@ final class BoardView: UIView, UIGestureRecognizerDelegate, UITextViewDelegate, 
         var wall: String
         /// The cards drawn elsewhere for now: moved, or written.
         var hidden: Set<String>
-        /// The picture of which the caption is written, and not drawn.
+        /// The card of which the picture is drawn and the words are not, as they are being written.
         var written: String?
         /// Those that make room, and the room.
         var around: [String: Box]
@@ -270,7 +270,7 @@ final class BoardView: UIView, UIGestureRecognizerDelegate, UITextViewDelegate, 
         var ratio = min(Double(traitCollection.displayScale), sqrt(9_000_000 / (w * h)))
         if isMoving, slow { ratio = min(ratio, 1.4) }
         var hidden = Set(shown.keys)
-        if let c = fieldCard, !c.hasPicture { hidden.insert(c.id) }
+        if let c = fieldCard, c.picturePart == 0 { hidden.insert(c.id) }
         var rubbed = Set<String>()
         if case .rub(let ids) = drag { rubbed = ids }
         let job = Job(
@@ -338,7 +338,7 @@ final class BoardView: UIView, UIGestureRecognizerDelegate, UITextViewDelegate, 
             if c.id == j.written {
                 var (c, r) = (c, r)
                 r.h -= c.captionHeight
-                c.caption = ""
+                (c.caption, c.text, c.url) = ("", c.hasPicture ? c.text : "", c.hasPicture ? c.url : "")
                 p.card(c, r)
             } else {
                 p.card(c, r)
@@ -1128,7 +1128,7 @@ final class BoardView: UIView, UIGestureRecognizerDelegate, UITextViewDelegate, 
         let z = c.size == "big" ? clamp((bounds.width - 40) / c.w, 0.3, 1) : clamp(cam.z, 1, max(1, min(1.25, (bounds.width - 24) / c.w)))
         restyle()
         // Of a picture, one sees the end, where its words go.
-        let top = c.hasPicture ? max(c.y, c.y + c.h - 180 / z) : c.y
+        let top = max(c.y, c.y + c.picturePart - 180 / z)
         fly(Camera(x: max(12, (bounds.width - c.w * z) / 2) - c.x * z, y: room.top + 12 - top * z, z: z), 0.3)
         f.becomeFirstResponder()
         f.selectedRange = NSRange(location: (f.text as NSString).length, length: 0)
@@ -1139,7 +1139,7 @@ final class BoardView: UIView, UIGestureRecognizerDelegate, UITextViewDelegate, 
     private func placeField() {
         guard let f = field, let c = fieldCard else { return }
         var r = cam.screen(c.box)
-        if c.hasPicture { r.origin.y += c.h * cam.z }
+        r.origin.y += c.picturePart * cam.z
         let pad = c.hasPicture ? Metrics.caption : Metrics.pad
         f.textContainerInset = UIEdgeInsets(top: pad.y * cam.z, left: pad.x * cam.z, bottom: pad.y * cam.z, right: pad.x * cam.z)
         let h = f.sizeThatFits(CGSize(width: r.width, height: .greatestFiniteMagnitude)).height

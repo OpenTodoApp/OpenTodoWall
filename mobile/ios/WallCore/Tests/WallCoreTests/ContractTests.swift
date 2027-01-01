@@ -143,6 +143,28 @@ final class ContractTests: XCTestCase {
             XCTAssertEqual(got.map { Double($0.at) }, want.map { number($0[1]) })
         }
         XCTAssertEqual(Set(store.find("CAFFE").map { [$0.card.id, $0.text] }), Set(r["found"] as! [[String]]))
+        XCTAssertEqual(store.templates().map(\.id), r["templates"] as? [String])
+        let on = [store.cardsOf("w2").map(\.id), store.asideOf("w2").map(\.id), store.linesOf("w2").map(\.id), store.commentsOf("w2").map(\.id)]
+        XCTAssertEqual(on, r["on"] as? [[String]])
+    }
+
+    func testRoom() {
+        for w in list(all["room"]) {
+            for g in list(w["grown"]) {
+                let one = card(g["one"]), got = roomFor(cards(w["cards"]), [one])
+                let want = Dictionary(uniqueKeysWithValues: (g["made"] as! [[Any]]).map { ($0[0] as! String, [$0[1] as? Double, $0[2] as? Double]) })
+                XCTAssertEqual(got.mapValues { [$0.y, $0.h] }, want, one.id)
+            }
+        }
+    }
+
+    func testLinks() {
+        for l in list(all["links"]) {
+            var c = Card()
+            (c.type, c.url, c.text) = (.link, l["url"] as! String, l["text"] as! String)
+            XCTAssertEqual(Card.name(of: c.url), l["name"] as? String)
+            XCTAssertEqual(c.isUnnamed, l["unnamed"] as? Bool, c.url)
+        }
     }
 
     func testBadges() {

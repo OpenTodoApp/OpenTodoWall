@@ -206,6 +206,17 @@ public final class API: @unchecked Sendable {
         return said.key
     }
 
+    /// What a page says of itself: its name, and the address of its picture.
+    public struct About: Codable, Sendable { public var title: String, picture: String }
+    /// The server asks the page; the phone never does.
+    public func page(_ url: String) async throws -> About {
+        let (data, _) = try await post("/fetch-page", ["url": url])
+        guard let said = try? JSONDecoder().decode(About.self, from: data) else { throw Refusal("offline") }
+        return said
+    }
+    /// A picture of the web, brought by the server.
+    public func picture(at url: String) async throws -> Data { try await post("/fetch-picture", ["url": url]).0 }
+
     func changes(after: Int64, last: String) async throws -> Page {
         try await get("/changes?after=\(after)" + (last.isEmpty ? "" : "&last=\(last)"))
     }
