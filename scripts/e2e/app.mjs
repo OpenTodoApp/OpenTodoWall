@@ -39,7 +39,9 @@ const app = await start()
 const errors = []
 const listen = (page, where) => {
   page.on('pageerror', (e) => errors.push(`${where}: ${e.message}`))
-  page.on('console', (m) => m.type() === 'error' && !/Failed to load resource|ERR_CONNECTION|EventSource|interactive-widget|\/news\?me=/.test(m.text()) && errors.push(`${where}: ${m.text()}`))
+  // For a screenshot Playwright adds a stylesheet of its own to the page, which the page's policy refuses in WebKit.
+  const expected = new RegExp(`Failed to load resource|ERR_CONNECTION|EventSource|interactive-widget|/news\\?me=${shots && ENGINE === 'webkit' ? '|Refused to apply a stylesheet' : ''}`)
+  page.on('console', (m) => m.type() === 'error' && !expected.test(m.text()) && errors.push(`${where}: ${m.text()}`))
 }
 try {
   const first = await app.browser.newContext({ viewport: { width: 1280, height: 800 }, locale: 'en-GB', acceptDownloads: true })
