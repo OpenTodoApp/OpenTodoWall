@@ -28,6 +28,7 @@ import { Home } from './Home'
 import { find, type Found } from './find'
 import { t } from './i18n'
 import { fetched, takeIncoming, type Incoming } from './incoming'
+import { canShow, nameOf, showPages } from './links'
 import { Comments } from './Comments'
 import { crowdOf, initials, Presence, type Crowd } from './people'
 import { Present } from './Present'
@@ -40,6 +41,7 @@ import { Shelf, SHELF } from './Shelf'
 import { Side } from './Side'
 import { selection } from './spoken'
 import { inTheme } from './theme'
+import { Tray, TRAY } from './Tray'
 import { Time } from './Time'
 import { ICONS, groups, SETTINGS, Settings, type SectionId } from './settings/Settings'
 import { Welcome } from './Welcome'
@@ -118,7 +120,7 @@ export function Shell({
   const [incoming, setIncoming] = useState<{ what: Incoming; first: string } | null>(null)
   const [links, setLinks] = useState<Links>({})
   const [others, setOthers] = useState<OtherApp[]>([])
-  const [beside, setBeside] = useState<'shelf' | 'comments' | null>(null)
+  const [beside, setBeside] = useState<'shelf' | 'comments' | 'tray' | null>(null)
   const [crowd, setCrowd] = useState<Crowd>([])
   const [followed, setFollowed] = useState('')
   const [playing, setPlaying] = useState<Card | null>(null)
@@ -159,6 +161,7 @@ export function Shell({
       if (!overNow.current && wallInAddress() !== id)
         history.pushState(null, '', guest ? `/g/${guest.id}/${id}${location.hash}` : `/w/${id}`)
     }
+    b.isBeside = (e) => !!document.elementFromPoint(e.clientX, e.clientY)?.closest('.tray')
     b.onOpen = (c) => opens.current(c)
     b.onPicture = (c) => setLooking(c.id)
     setBoard(b)
@@ -386,6 +389,11 @@ export function Shell({
     if (phone) setSide(false)
     if (open) closeFind()
     if (over) showHome(false, id)
+    if (card && store.state.cards.get(card)?.aside) {
+      // It waits beside the wall.
+      setBeside('tray')
+      card = undefined
+    }
     if (card) asBoard()
     if (page && !card) board?.open(id)
     else await board?.visit(id, card)
@@ -423,8 +431,8 @@ export function Shell({
     [board, store, pictures, session.demo],
   )
   const addFiles = useCallback(
-    async (list: File[], at?: { x: number; y: number }, from = '') => {
-      if (board && mayEdit && !guest && list.some(isBoard)) {
+    async (list: File[], at?: { x: number; y: number }, from = '', aside = false) => {
+      if (board && !aside && mayEdit && !guest && list.some(isBoard)) {
         try {
           return await bring(await planOf(list), board.wall, at)
         } catch {
@@ -462,27 +470,28 @@ export function Shell({
         }
       }
       setToast(failed ? { text: failed } : null)
-      if (cards.length) board.add(cards, at)
+      if (!cards.length) return
+      if (aside) board.addAside(cards)
+      else board.add(cards, at)
     },
     [board, pictures, mayEdit, guest, bring, session.demo],
   )
   const addText = useCallback(
-    (text: string, at?: { x: number; y: number }) => {
+    (text: string, at?: { x: number; y: number }, aside = false) => {
       text = text
         .replaceAll('\r\n', '\n')
         .replace(/^\s*\n|\s+$/g, '')
         .slice(0, 100_000)
       if (!text || !board || !mayEdit) return
       const rows = pastedTable(text)
-      if (rows) return void board.add([{ type: 'table', text: rows, w: naturalWidth(rows) }], at)
-      const alone = /^https?:\/\/\S+$/.test(text)
-      if (alone) {
-        const u = new URL(text)
-        const last = decodeURIComponent(u.pathname.split('/').filter(Boolean).at(-1) ?? '')
-          .replace(/\.\w{2,4}$/, '')
-          .replace(/[-_]+/g, ' ')
-        board.add([{ type: 'link', url: text, text: last || u.hostname.replace(/^www\./, ''), w: 300 }], at)
-      } else board.add([{ type: 'note', text, w: 280 }], at)
+      const alone = /^https?:\/\/\S+$/.test(text) && URL.canParse(text)
+      const card: Partial<Card> = rows
+        ? { type: 'table', text: rows, w: naturalWidth(rows) }
+        : alone
+          ? { type: 'link', url: text, text: nameOf(text), w: 300 }
+          : { type: 'note', text, w: 280 }
+      if (aside) board.addAside([card])
+      else board.add([card], at)
     },
     [board, mayEdit],
   )
@@ -493,7 +502,8 @@ export function Shell({
     const files = (d: DataTransfer | null) => [...(d?.files ?? [])]
     const over = (e: DragEvent) => {
       e.preventDefault()
-      setDropping(true)
+      const isOver = !!(e.target as Element).closest?.('.tray')
+      setDropping(!isOver && !e.dataTransfer?.types.includes(TRAY))
     }
     const leave = (e: DragEvent) => !e.relatedTarget && setDropping(false)
     const drop = (e: DragEvent) => {
@@ -502,10 +512,13 @@ export function Shell({
       if (isField(e)) return
       const at = board.spot(e)
       const list = files(e.dataTransfer)
+      const aside = !!(e.target as Element).closest?.('.tray')
+      const waiting = e.dataTransfer?.getData(TRAY)
+      if (waiting) return aside ? undefined : board.putDown(waiting, at)
       const fromShelf = e.dataTransfer?.getData(SHELF)
       if (fromShelf) board.add([JSON.parse(fromShelf) as Partial<Card>], at)
-      else if (list.length) void addFiles(list, at)
-      else addText(e.dataTransfer?.getData('text/uri-list') || e.dataTransfer?.getData('text/plain') || '', at)
+      else if (list.length) void addFiles(list, at, '', aside)
+      else addText(e.dataTransfer?.getData('text/uri-list') || e.dataTransfer?.getData('text/plain') || '', at, aside)
     }
     const copiedAs = (words = '') => {
       const clip = board.clipped
@@ -581,15 +594,34 @@ export function Shell({
     setQuery('')
     setColor(c.colors[0])
   }
+  /** The links selected show their pages' pictures, or only their names again. */
+  const showLinks = async () => {
+    const links = board!.chosen.filter((c) => !c.locked && canShow(c))
+    if (links.every((c) => c.picture))
+      return store.edit((d) => links.forEach((c) => d.card(c.id, { picture: '', colors: [] })))
+    setToast({ text: t.asksPage, stays: true })
+    const none = await showPages(
+      store,
+      pictures,
+      links.filter((c) => !c.picture),
+    )
+    setToast(none ? { text: t.noPage(none) } : null)
+  }
   const addWall = () => {
     let id = ''
     store.edit((d) => (id = d.add('wall', { title: t.newWall })))
     void goTo(id)
   }
+  /** A wall like another; from a template, it has its name. */
   const copyWall = (from: string) => {
+    const it = store.state.walls.get(from)
     let id = ''
-    store.edit((d) => (id = store.copyWall(d, from, t.copyOf(store.state.walls.get(from)?.title || t.untitled))))
+    store.edit((d) => (id = store.copyWall(d, from, it?.template ? it.title : t.copyOf(it?.title || t.untitled))))
     void goTo(id)
+  }
+  const saveTemplate = (from: string) => {
+    store.edit((d) => d.wall(store.copyWall(d, from), { template: true }))
+    setToast({ text: t.savedTemplate, undo: true })
   }
   const removeWall = (id: string) => {
     store.edit((d) => d.wall(id, { gone: true }))
@@ -621,6 +653,15 @@ export function Shell({
   }
   const begin = (w: PlannedWall) => {
     fill(store, wall, w, !guest && [t.newWall, t.untitled].includes(title))
+    if (!page) void board?.visit(wall)
+  }
+  const beginFrom = (from: string) => {
+    const { title: name, icon, color } = store.state.walls.get(from)!
+    store.edit((d) => {
+      if (!guest && [t.newWall, t.untitled].includes(title))
+        d.wall(wall, { title: name, ...(icon && { icon }), ...(color && { color }) })
+      store.copyOnto(d, from, wall)
+    })
     if (!page) void board?.visit(wall)
   }
   const takeOut = async (what: 'picture' | 'pdf' | 'pages' | 'canvas') => {
@@ -672,6 +713,9 @@ export function Shell({
   const some = writes && !page && !!board?.selected.size
   const picked = some ? board!.chosen : []
   const loose = picked.some((c) => !c.locked)
+  // Only the owner's server asks a page, and not in the demo.
+  const showable = guest || session.demo ? [] : picked.filter((c) => !c.locked && canShow(c))
+  const isShown = showable.every((c) => c.picture)
   // A key right after a press comes before this is drawn again: it asks the board.
   const free = () => !!writes && !page && !!board?.chosen.some((c) => !c.locked)
   const choose = () => chooser?.click()
@@ -694,9 +738,11 @@ export function Shell({
     [loose, t.cut, 'cut', () => document.execCommand('cut'), MOD + 'x'],
     [writes, t.paste, 'paste', () => void pasteHere(), MOD + 'v'],
     [loose, t.sendTo, 'into', () => setOpen('send')],
+    [loose && !guest, t.aside, 'tray', () => (board!.aside(), setBeside('tray'))],
     [loose, t.duplicate, 'double', () => board!.duplicate(), MOD + 'd'],
     [free, t.layers.front, 'front', () => board!.layer(true), ']'],
     [free, t.layers.behind, 'behind', () => board!.layer(false), '['],
+    [showable.length > 0, isShown ? t.hidePage : t.showPage, 'image', () => void showLinks()],
     [some, loose ? t.lock : t.unlock, 'lock', () => board!.lock()],
     ...ALIGNS.slice(0, picked.length > 2 ? 8 : picked.length > 1 ? 6 : 0).map((how): Command => [
       loose,
@@ -714,6 +760,7 @@ export function Shell({
     [onWall, page ? t.asWall : t.asPage, page ? 'map' : 'page', () => (page ? asBoard() : setPage(true))],
     [onWall, t.present, 'screen', present, 'p'],
     [onWall && mayTalk, t.comments, 'comment', () => setBeside('comments'), 'm'],
+    [writes && !guest, t.tray, 'tray', () => setBeside(beside === 'tray' ? null : 'tray'), 'u'],
     [onWall && hasLinks, t.shelf, 'shelf', () => setBeside('shelf')],
     [onWall && !guest, t.history, 'clock', () => travel(true)],
     [onWall, t.share, 'export', () => setOpen('export')],
@@ -758,7 +805,7 @@ export function Shell({
       return [
         [enter, visit],
         named(t.cut, t.copy, t.paste, t.duplicate),
-        [talk, ...named(t.sendTo, t.layers.front, t.layers.behind, t.lock, t.unlock)],
+        [talk, ...named(t.showPage, t.hidePage, t.sendTo, t.aside, t.layers.front, t.layers.behind, t.lock, t.unlock)],
         named(t.delete),
       ]
     if (board!.line) return [named(t.delete)]
@@ -770,7 +817,7 @@ export function Shell({
   }
 
   /** What a phone has no place for among its tools. */
-  const rest = () => named(t.headline, t.table, t.wall, t.column, t.zone, t.tidy)
+  const rest = () => named(t.tray, t.headline, t.table, t.wall, t.column, t.zone, t.tidy)
 
   // Keys
   useEffect(() => {
@@ -940,6 +987,7 @@ export function Shell({
             onWall={(id, tile) => showHome(false, id, tile)}
             onNew={addWall}
             onCopy={copyWall}
+            onTemplate={saveTemplate}
             onDelete={removeWall}
             onMenu={() => setSide(!side)}
             onFind={() => setOpen('find')}
@@ -963,7 +1011,9 @@ export function Shell({
         {here && !over && !dropping && !store.cardsOf(wall).length && !board?.past && mayEdit && (
           <div className="hint">
             <p>{page ? t.emptyPhone : t.empty}</p>
-            <Templates onPick={begin} />
+            {board && (
+              <Templates store={store} source={board.source} pictures={pictures} onOwn={beginFrom} onPick={begin} />
+            )}
           </div>
         )}
 
@@ -1007,10 +1057,15 @@ export function Shell({
                 <WallMenu store={store} wall={itself} guest={!!guest} onClose={closeFind}>
                   {isTop && (
                     <Button icon="copy" onClick={() => (closeFind(), copyWall(wall))}>
-                      {t.duplicate}
+                      {itself.template ? t.newFrom : t.duplicate}
                     </Button>
                   )}
-                  {isTop && store.tops().length > 1 && (
+                  {isTop && !itself.template && (
+                    <Button icon="template" onClick={() => (closeFind(), saveTemplate(wall))}>
+                      {t.saveTemplate}
+                    </Button>
+                  )}
+                  {isTop && (itself.template || store.tops().length > 1) && (
                     <Button icon="trash" onClick={() => (closeFind(), removeWall(wall))}>
                       {t.delete}
                     </Button>
@@ -1059,6 +1114,17 @@ export function Shell({
                   label={page ? t.asWall : t.asPage}
                   onClick={() => (page ? asBoard() : setPage(true))}
                 />
+              )}
+              {!guest && !phone && (
+                <Button
+                  icon="tray"
+                  shortcut="U"
+                  label={t.tray}
+                  aria-pressed={beside === 'tray'}
+                  onClick={() => setBeside(beside === 'tray' ? null : 'tray')}
+                >
+                  {store.asideOf(wall).length || null}
+                </Button>
               )}
               {hasLinks && !phone && (
                 <Button
@@ -1208,6 +1274,16 @@ export function Shell({
                     label={t.openPage}
                     onClick={() => window.open(one.url, '_blank', 'noopener,noreferrer')}
                   />
+                )}
+                {showable.length > 0 && showable.length === chosen.length && (
+                  <Button
+                    icon="image"
+                    label={isShown ? t.hidePage : undefined}
+                    aria-pressed={isShown}
+                    onClick={() => void showLinks()}
+                  >
+                    {isShown ? null : t.showPage}
+                  </Button>
                 )}
                 {one?.type === 'file' && (
                   <>
@@ -1625,6 +1701,22 @@ export function Shell({
           onCard={(id) => {
             if (phone) setBeside(null)
             void goTo(wall, id)
+          }}
+          onClose={() => setBeside(null)}
+        />
+      )}
+      {beside === 'tray' && board && writes && !guest && !time && !presenting && (
+        <Tray
+          store={store}
+          pictures={pictures}
+          wall={wall}
+          phone={phone}
+          takes={board.beside}
+          onText={(text) => addText(text, undefined, true)}
+          onFiles={(files) => void addFiles(files, undefined, '', true)}
+          onPlace={(id) => {
+            board.putDown(id, end())
+            if (phone) setBeside(null)
           }}
           onClose={() => setBeside(null)}
         />

@@ -82,7 +82,7 @@ export function find(store: Store, query: string, color?: string): Found[] {
   for (const card of store.state.cards.values()) {
     if (card.gone) continue
     let ok = open.get(card.wall)
-    if (ok === undefined) open.set(card.wall, (ok = store.isOpen(card.wall)))
+    if (ok === undefined) open.set(card.wall, (ok = store.isOpen(card.wall) && !store.isOfTemplate(card.wall)))
     if (!ok) continue
     const text =
       card.type === 'wall'

@@ -89,7 +89,8 @@ export function goBack(store: Store, wall: string, then: State) {
       if (c.type === 'wall') d.wall(c.to, { gone: false })
     }
     for (const { id, ...l } of lines.values()) d.line(id, l)
-    for (const c of store.cardsOf(wall)) if (!cards.has(c.id)) d.card(c.id, { gone: true })
+    for (const c of store.cardsOf(wall))
+      if (!cards.has(c.id)) d.card(c.id, then.cards.get(c.id)?.aside ? { aside: true } : { gone: true })
     for (const l of store.linesOf(wall)) if (!lines.has(l.id)) d.line(l.id, { gone: true })
   })
 }

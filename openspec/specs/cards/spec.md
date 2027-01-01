@@ -19,6 +19,20 @@ A wall SHALL hold notes, lists with boxes to tick, headlines, pictures, colours 
 - **WHEN** the person pastes an address
 - **THEN** a card with its name and site appears, and no request is made to that site
 
+### Requirement: A link that shows its page
+
+The owner SHALL be able to have a link show the name and the picture its page gives of itself. Only the server SHALL ask the page, once, when the owner says so; the picture SHALL then be kept as any other. A name the owner wrote SHALL stay, and the cards under one that grows SHALL make room. The demo and guests SHALL NOT be offered it.
+
+#### Scenario: Show its picture
+
+- **WHEN** the owner selects a link and presses **Show its picture**
+- **THEN** the card has the picture over the page's name, and one undo takes both back
+
+#### Scenario: Nothing to show
+
+- **WHEN** the page does not answer, or gives neither
+- **THEN** the card stays as it was, and the app says so
+
 ### Requirement: A new card finds its place
 
 A card added without pointing at a place SHALL go to the free place nearest to the middle of the window, and the window SHALL move to show it.
@@ -27,6 +41,20 @@ A card added without pointing at a place SHALL go to the free place nearest to t
 
 - **WHEN** the middle is covered by cards
 - **THEN** the new card lies on none of them
+
+### Requirement: Beside the wall
+
+Each wall SHALL have a place beside it for what has no place on it yet. Words, links, pictures and files SHALL go there when they are written, pasted or dropped there, and cards when they are dragged there or put aside; sections and walls SHALL stay on the wall. A card that waits SHALL go on the wall where it is dragged, or to a free place when it is pressed, as the same card, with its lines and comments. Each of these SHALL be one step. What waits SHALL be found by searching, and SHALL NOT be in an export, a presentation or a copy of the wall, nor be sent to guests.
+
+#### Scenario: Drag it on the wall
+
+- **WHEN** the owner drags a card that waits onto the wall
+- **THEN** it lies where it was let go, and one undo puts it back
+
+#### Scenario: A guest's device
+
+- **WHEN** the owner puts aside a card that a guest sees
+- **THEN** it goes from the guest's wall and from their device
 
 ### Requirement: Writing
 

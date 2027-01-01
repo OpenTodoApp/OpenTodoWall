@@ -125,6 +125,19 @@ func TestGuestSeesOneWall(t *testing.T) {
 	if _, text = g.sees(next.Seq); !strings.Contains(text, "deep down") {
 		t.Fatal(text)
 	}
+	// What is put aside is for the owner alone, and comes back whole.
+	page, _ = g.sees(0)
+	r.owner("card", "note3", map[string]any{"aside": true, "text": "not for you"})
+	if next, text = g.sees(page.Seq); strings.Contains(text, "not for you") || slices.Contains(next.Things, "note3") || len(next.Things) == 0 {
+		t.Fatal(text)
+	}
+	if _, text = g.sees(0); strings.Contains(text, "not for you") {
+		t.Fatal(text)
+	}
+	r.owner("card", "note3", map[string]any{"aside": false})
+	if _, text = g.sees(next.Seq); !strings.Contains(text, "not for you") {
+		t.Fatal(text)
+	}
 	// Nothing else of the server is theirs, and the owner's cookie opens no guest's door.
 	for _, path := range []string{"/api/v1/changes", "/api/v1/walls/shared/history", "/api/v1/tokens", "/api/v1/links", "/api/v1/walls/shared/shares"} {
 		r.want(r.call("GET", path, "", func(q *http.Request) { q.Header.Set("Cookie", g.cookie) }), 401, "signed_out")
@@ -194,6 +207,8 @@ func TestGuestEdits(t *testing.T) {
 	no("wall", "shared", map[string]any{"gone": true})
 	no("wall", "shared", map[string]any{"pinned": true})
 	no("card", "guest3", map[string]any{"type": "task"})
+	no("card", "note1", map[string]any{"aside": true})
+	no("wall", "inner", map[string]any{"template": true})
 	no("card", "note1", map[string]any{"task": "t1"})
 	if _, text := g.sees(0); strings.Contains(text, "only mine") || !strings.Contains(text, "theirs") {
 		t.Fatal(text)

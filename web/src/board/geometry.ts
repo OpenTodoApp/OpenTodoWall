@@ -25,6 +25,8 @@ export const PAD = { x: 15, y: 13 }
 export const HEAD = 40
 /** From the top of a link's card to its title. */
 export const LINK_TOP = 36
+/** The picture of a link's page is as wide as the card, in the shape pages make them for. */
+export const shownOf = (c: Card) => (c.type === 'link' && c.picture ? Math.round(c.w * 0.525) : 0)
 
 const heights = new WeakMap<Card, number>()
 /** How tall a card is: as it was made, or as its text needs. */
@@ -34,7 +36,7 @@ export function heightOfCard(c: Card): number {
   let h = heights.get(c)
   if (h === undefined) {
     const text = heightOf(linesOf(wordsOf(c), c.w - 2 * PAD.x, c.size))
-    h = text + 2 * PAD.y + (headed(c) === null ? 0 : LINK_TOP - PAD.y)
+    h = text + 2 * PAD.y + (headed(c) === null ? 0 : LINK_TOP - PAD.y) + shownOf(c)
     heights.set(c, h)
   }
   return h

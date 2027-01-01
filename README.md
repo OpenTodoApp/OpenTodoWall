@@ -73,14 +73,14 @@ Tasks from [OpenTodo](https://github.com/OpenTodoApp/OpenTodo), to tick in eithe
 
 ## And also
 
-- **A head start.** Begin from a template: moodboard, brief, storyboard, brainstorm, project plan or decision.
+- **A head start.** Begin from a template: moodboard, brief, storyboard, brainstorm, project plan or decision, or save your own.
 - **Files and tables.** PDFs, films and recordings, up to 200 MB each. Paste cells from a spreadsheet and they are a table.
 - **No network, no problem.** Everything opens and changes offline, and meets your other devices later.
 - **Fast.** 1,000 cards move and zoom smoothly. [Measure it yourself](scripts/e2e/speed.mjs).
 - **Claude can use it.** There is [a plugin for Claude Code](docs/agents.md). Other agents can too, and you from a terminal.
 - **From anywhere.** [Send things in](docs/sending.md) from an Android phone's share menu, or with a right-click in Chrome.
 - **Yours to take away.** Save a wall as a PDF, a picture, Markdown, or [JSON Canvas](https://jsoncanvas.org) with everything inside it.
-- **Private.** No telemetry, no third-party fonts, no account with us. A link you paste is never fetched.
+- **Private.** No telemetry, no third-party fonts, no account with us. The page of a link is asked only when you say so.
 - **At your fingertips.** [A key for everything](docs/using.md#every-key), light and dark, English and Italian.
 
 ## Coming from Milanote?

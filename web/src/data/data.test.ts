@@ -105,6 +105,50 @@ describe('a copy of a wall', () => {
   })
 })
 
+describe('beside the walls', () => {
+  it('a card waits off its wall, with its lines and comments, and comes back to them', async () => {
+    const store = await device()
+    const ids: string[] = []
+    store.edit((d) => {
+      const wall = d.add('wall', { title: 'One' })
+      const [a, b] = [d.add('card', { wall, text: 'a' }), d.add('card', { wall, text: 'b' })]
+      d.add('line', { wall, a, b })
+      d.add('comment', { wall, card: a, text: 'hm' })
+      ids.push(wall, a)
+    })
+    const [wall, a] = ids as [string, string]
+    const there = () => [store.cardsOf(wall), store.linesOf(wall), store.commentsOf(wall), store.asideOf(wall)]
+    expect(there().map((l) => l.length)).toEqual([2, 1, 1, 0])
+    store.edit((d) => d.card(a, { aside: true }))
+    expect(there().map((l) => l.length)).toEqual([1, 0, 0, 1])
+    store.undo()
+    expect(there().map((l) => l.length)).toEqual([2, 1, 1, 0])
+  })
+
+  it('a template is not among the walls, nor is what is in it', async () => {
+    const store = await device()
+    let [wall, inner] = ['', '']
+    store.edit((d) => {
+      wall = d.add('wall', { title: 'Trip' })
+      inner = d.add('wall', { title: 'Packing' })
+      d.add('card', { wall, type: 'wall', to: inner })
+    })
+    store.edit((d) => d.wall(store.copyWall(d, wall), { template: true }))
+    expect(store.templates().map((w) => w.title)).toEqual(['Trip'])
+    expect(store.tops().map((w) => w.id)).toEqual([wall])
+    expect(
+      store
+        .recent(true)
+        .map((r) => r.wall.id)
+        .sort(),
+    ).toEqual([wall, inner].sort())
+    let made = ''
+    store.edit((d) => (made = store.copyWall(d, store.templates()[0]!.id)))
+    expect(store.state.walls.get(made)?.template).toBe(false)
+    expect(store.cardsOf(made)).toHaveLength(1)
+  })
+})
+
 describe('the clock', () => {
   it('never gives a stamp twice, nor one before the last, even when the time goes back', () => {
     let now = 1000

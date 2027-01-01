@@ -354,7 +354,8 @@ func (x *index) isOpenWall(wall string) bool {
 func (x *index) reach(root string, seq int64) map[string]bool {
 	cards := map[string][]*entity{} // by wall
 	for _, e := range x.all {
-		if e.kind == "card" && !e.is("gone") {
+		// What waits beside a wall is the owner's.
+		if e.kind == "card" && !e.is("gone") && !e.is("aside") {
 			cards[e.text("wall")] = append(cards[e.text("wall")], e)
 		}
 	}
@@ -362,7 +363,7 @@ func (x *index) reach(root string, seq int64) map[string]bool {
 	for next := []string{root}; len(next) > 0; next = next[1:] {
 		wall := next[0]
 		for _, c := range cards[wall] {
-			fresh := in[wall] || c.after(seq, "wall", "gone")
+			fresh := in[wall] || c.after(seq, "wall", "gone", "aside")
 			in[c.id] = fresh
 			if c.text("type") != "wall" {
 				continue
@@ -433,7 +434,7 @@ func (x *index) since(root string, seq int64) guestPage {
 	for _, e := range x.all {
 		fresh, there := in[e.id]
 		if !there {
-			left = left || seq > 0 && e.after(seq, "wall", "card", "gone", "to", "type")
+			left = left || seq > 0 && e.after(seq, "wall", "card", "gone", "to", "type", "aside")
 			continue
 		}
 		for _, c := range e.fields {
@@ -503,7 +504,7 @@ func (x *index) allow(h *store.Share, list []store.Change) ([]store.Change, erro
 			ok = ok && (c.Field != "card" && c.Field != "wall" || reaches(text))
 			ok = ok && (c.Field != "by" || utf8.RuneCountInString(text) <= 60)
 		case "wall":
-			ok = ok && (c.Entity != h.Wall || c.Field != "gone") && c.Field != "pinned" // the wall shared is the owner's to delete, and to pin
+			ok = ok && (c.Entity != h.Wall || c.Field != "gone") && c.Field != "pinned" && c.Field != "template" // the wall shared is the owner's to delete, and these are theirs
 		case "card", "line":
 			switch c.Field {
 			case "wall":
@@ -513,7 +514,7 @@ func (x *index) allow(h *store.Share, list []store.Change) ([]store.Change, erro
 			case "type":
 				ok = ok && (text != "task" || e.text("type") == "task") // a task is made in the owner's OpenTodo
 				ok = ok && (text != "wall" || e.text("to") == "" || reaches(e.text("to")))
-			case "task", "due":
+			case "task", "due", "aside":
 				ok = false
 			}
 		}

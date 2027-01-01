@@ -28,6 +28,7 @@ const KEYS: [title: string, rows: [name: string, ...keys: string[][]][]][] = [
       [t.zoomOut, ['-']],
       [t.keys.move, ['Space']],
       [t.comments, ['M']],
+      [t.tray, ['U']],
       [t.present, ['P']],
       [t.keys.out, ['Esc']],
       [t.keyboard, ['?']],

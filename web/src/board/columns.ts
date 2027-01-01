@@ -109,7 +109,7 @@ export function keepColumns(store: Store) {
     for (const wall of walls) {
       const here = new Map<string, Card>()
       for (const [id, c] of after) {
-        if (c.wall === wall) here.set(id, c)
+        if (c.wall === wall && !c.aside) here.set(id, c)
         else if (store.state.cards.get(id)?.wall === wall) here.set(id, { ...c, gone: true })
       }
       for (const c of settled(store.cardsOf(wall), here).values()) d.card(c.id, { x: c.x, y: c.y, w: c.w, h: c.h })

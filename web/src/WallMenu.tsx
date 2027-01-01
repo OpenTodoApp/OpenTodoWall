@@ -73,9 +73,14 @@ export function WallMenu({
       </div>
       {!guest && (
         <div className="rest">
-          <Button icon="star" onClick={() => (onClose(), store.edit((d) => d.wall(wall.id, { pinned: !wall.pinned })))}>
-            {wall.pinned ? t.unpin : t.pin}
-          </Button>
+          {!wall.template && (
+            <Button
+              icon="star"
+              onClick={() => (onClose(), store.edit((d) => d.wall(wall.id, { pinned: !wall.pinned })))}
+            >
+              {wall.pinned ? t.unpin : t.pin}
+            </Button>
+          )}
           {children}
         </div>
       )}

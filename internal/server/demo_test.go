@@ -202,4 +202,5 @@ func TestDemoRefusesConnections(t *testing.T) {
 	r.want(r.call("PUT", "/api/v1/links/read", `{"url":"https://example.com","token":"x"}`), 403, "demo_app")
 	r.want(r.call("POST", "/api/v1/tokens", `{"name":"x"}`), 403, "demo_app")
 	r.want(r.call("POST", "/api/v1/fetch-picture", `{"url":"https://example.com/a.png"}`), 403, "demo_app")
+	r.want(r.call("POST", "/api/v1/fetch-page", `{"url":"https://example.com/"}`), 403, "demo_app")
 }
