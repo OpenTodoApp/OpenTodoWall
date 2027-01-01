@@ -182,7 +182,7 @@ jobs:
         run: |
           ios=false
           git cat-file -e "$BASE^{commit}" 2>/dev/null || ios=true
-          [ $ios = true ] || ! git diff --name-only "$BASE...$HEAD" | grep -vE '\.md$' | grep -qE '^(mobile/(ios|contract|fonts)/|scripts/ios|\.github/workflows/ci\.yml$)' || ios=true
+          [ $ios = true ] || ! git diff --name-only "$BASE...$HEAD" | grep -vE '\.md$' | grep -qE '^(mobile/(ios|contract|fonts)/|scripts/(ios|release/ios)|\.github/workflows/ci\.yml$)' || ios=true
           echo "ios=$ios" >>"$GITHUB_OUTPUT"
   ios:
     name: iPhone app (test, every screen)
@@ -198,7 +198,10 @@ jobs:
         with:
           go-version-file: go.mod
       - run: brew install xcodegen
+      - run: scripts/release/ios-testflight.sh xcode
       - run: scripts/ios.sh
+      # What a release does before it signs: an archive without a key, checked.
+      - run: scripts/release/ios-testflight.sh archive "$RUNNER_TEMP/Wall.xcarchive" 0.0.1 1
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -230,6 +233,14 @@ jobs:
       - run: make android
         env:
           SHOTS: ${{ github.workspace }}/shots
+      - run: node --test scripts/release/*.test.mjs
+      - name: The release's signing, with a key made for this run
+        run: |
+          export KEYSTORE_PASSWORD='a\b #=c' KEY_ALIAS=wall
+          export KEY_PASSWORD=$KEYSTORE_PASSWORD
+          keytool -genkeypair -storetype PKCS12 -keystore "$RUNNER_TEMP/ci.p12" -storepass:env KEYSTORE_PASSWORD \
+            -alias wall -keyalg RSA -keysize 3072 -validity 1 -dname CN=ci
+          KEYSTORE_BASE64=$(base64 "$RUNNER_TEMP/ci.p12") ./scripts/release/android-sign.sh 0.0.1 "$RUNNER_TEMP/signed"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
