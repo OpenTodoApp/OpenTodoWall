@@ -547,7 +547,7 @@ func (s *Server) fieldsOf(ctx context.Context, c cardIn) (shape, error) {
 			return nil, err
 		}
 		if _, err := s.linkOf(ctx, "opentodo"); errors.Is(err, store.ErrNotFound) {
-			return nil, wrong("Tasks need OpenTodo, connected in Account. A note with “[ ] ” lines makes a list without it.")
+			return nil, wrong("Tasks need OpenTodo, connected in Settings. A note with “[ ] ” lines makes a list without it.")
 		} else if err != nil {
 			return nil, err
 		}

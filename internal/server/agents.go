@@ -32,7 +32,7 @@ const (
 var (
 	errTokenName  = &failure{http.StatusBadRequest, "token_name", "Name the token, in up to 60 characters."}
 	errManyTokens = &failure{http.StatusConflict, "many_tokens", "That is many tokens. Delete one first."}
-	errAgentsOnly = &failure{http.StatusForbidden, "token_only", "Send a token, made in Account, as Authorization: Bearer."}
+	errAgentsOnly = &failure{http.StatusForbidden, "token_only", "Send a token, made in Settings, as Authorization: Bearer."}
 )
 
 func (s *Server) tokensList(w http.ResponseWriter, r *http.Request, _ *visitor) error {
