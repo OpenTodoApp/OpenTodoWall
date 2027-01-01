@@ -3,7 +3,7 @@ manifestVersion: 1
 id: opentodowall
 category: files
 name: OpenTodo Wall
-version: "0.1.0"
+version: "0.2.0"
 tagline: "Everything that belongs together, on one wall"
 description: "OpenTodo Wall is a visual board that never ends: pictures, notes, links, colours, drawings and tasks, and walls inside walls. It works without a network, remembers every step, and shares a wall with a link. Connect OpenTodo for your tasks and Read for your articles, or use it alone.\n\n\nThe password that Umbrel shows is the setup code: the app asks for it once, when you make your account."
 releaseNotes: ""
