@@ -123,15 +123,27 @@ func (s *Server) fetchFile(w http.ResponseWriter, r *http.Request, _ *visitor) e
 
 // begun gives a large body on a slow connection the time it needs, and returns its first bytes and the whole.
 func begun(w http.ResponseWriter, r *http.Request) ([]byte, io.Reader, error) {
-	if err := http.NewResponseController(w).SetReadDeadline(time.Now().Add(30 * time.Minute)); err != nil && !errors.Is(err, http.ErrNotSupported) {
+	if err := moreTime(w); err != nil {
 		return nil, nil, err
 	}
+	return headOf(r.Body)
+}
+
+func moreTime(w http.ResponseWriter) error {
+	if err := http.NewResponseController(w).SetReadDeadline(time.Now().Add(30 * time.Minute)); err != nil && !errors.Is(err, http.ErrNotSupported) {
+		return err
+	}
+	return nil
+}
+
+// headOf returns the first bytes of something, and the whole.
+func headOf(from io.Reader) ([]byte, io.Reader, error) {
 	head := make([]byte, 512)
-	n, err := io.ReadFull(r.Body, head)
+	n, err := io.ReadFull(from, head)
 	if err != nil && !errors.Is(err, io.ErrUnexpectedEOF) && !errors.Is(err, io.EOF) {
 		return nil, nil, err
 	}
-	return head[:n], io.MultiReader(bytes.NewReader(head[:n]), r.Body), nil
+	return head[:n], io.MultiReader(bytes.NewReader(head[:n]), from), nil
 }
 
 func (s *Server) keepFile(w http.ResponseWriter, r *http.Request, kind string, body io.Reader) error {

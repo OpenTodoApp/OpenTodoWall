@@ -53,6 +53,8 @@ type Server struct {
 	// soon asks for a look at OpenTodo without waiting for the next one.
 	soon   chan struct{}
 	appsMu sync.Mutex // one exchange about the list of apps at a time
+	// sentMu lets what phones send find its place one after the other, so that no two get the same.
+	sentMu sync.Mutex
 }
 
 type route struct {
@@ -65,6 +67,8 @@ type policy struct {
 	kind, reason string
 	// tokens says that an agent's token may call it too.
 	tokens bool
+	// phone says that the key of a phone app may call it too.
+	phone bool
 	// role is the least a guest's link must let them do.
 	role int
 	// body is the most bytes a request may send; 0 is maxBody.
@@ -83,11 +87,16 @@ func (p policy) upTo(bytes int64) policy { p.body = bytes; return p }
 // account nor the other apps.
 func (p policy) withToken() policy { p.tokens = true; return p }
 
+// withPhone opens a route to the key of a phone app as well (phone.go).
+func (p policy) withPhone() policy { p.phone = true; return p }
+
 // visitor is who asks; nil on a public route without a sign-in.
 type visitor struct {
 	session []byte
 	// token says that an agent asks, with a token instead of a cookie.
 	token bool
+	// phone says that a phone app asks, with its key.
+	phone bool
 	// share is the link a guest came with.
 	share *store.Share
 }
@@ -109,6 +118,7 @@ func New(c Config) *Server {
 	s.familyRoutes()
 	s.agentRoutes()
 	s.guestRoutes()
+	s.phoneRoutes()
 	return s
 }
 
@@ -132,7 +142,7 @@ func (s *Server) handle(pattern string, p policy, h handler) {
 		if err == nil && v != nil && v.share != nil && p.kind != "public" && roles[v.share.Role] < p.role {
 			err = errRole
 		}
-		if err == nil && v != nil && v.token && !p.tokens {
+		if err == nil && v != nil && (v.token && !p.tokens || v.phone && !p.phone) {
 			err = errNoTokens
 		}
 		if err == nil {

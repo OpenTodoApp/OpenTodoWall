@@ -126,6 +126,8 @@ export interface Token {
   name: string
   /** When it was last used, in seconds; 0 for never. */
   used: number
+  /** The key of a phone app, which can only add. */
+  phone?: boolean
 }
 
 /** What the owner and a guest both do. */
