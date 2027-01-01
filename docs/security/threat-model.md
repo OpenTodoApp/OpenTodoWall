@@ -30,7 +30,8 @@ What an attacker could try, what stops them, the test that shows it, and what is
 | Doing more than the link allows | The role is checked on every change; tasks, and deleting the shared wall, are the owner's | `TestGuestEdits`, `TestComments` |
 | Passing for the owner | The server marks each comment of a guest. Beside a cursor is only the name they gave | `TestComments` |
 | Going on after the link ended | It is looked up for each request, and open pages are told at once. What a guest copied before is theirs | `TestLinkEnds`, `scripts/e2e/guests.mjs` |
-| Filling the disk | 1 GB of pictures and files for each link | `TestGuestEdits` |
+| Filling the disk | 1 GB of pictures and files for each link, and 100 MB of changes | `TestGuestEdits` |
+| Keeping the server busy | 200 windows that hear the news for each link, 50 of them seen; what a link reaches is worked out once for each change | `TestACrowdThroughOneLink` |
 
 ## A website the owner visits
 

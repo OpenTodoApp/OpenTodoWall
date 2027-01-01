@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 	"unicode/utf8"
@@ -21,8 +22,13 @@ var roles = map[string]int{"view": 1, "comment": 2, "edit": 3}
 // guests opens a route to whoever came with a link that lets them do at least this much.
 func guests(role string) policy { return policy{kind: "guests", role: roles[role]} }
 
-// maxShareSent is how many bytes of pictures may come through one link.
-const maxShareSent = 1 << 30
+// What may come through one link. Every change is kept for the history, on the server and by each device of the owner.
+const (
+	maxShareSent    = 1 << 30   // bytes of pictures and files
+	maxShareWritten = 100 << 20 // bytes of changes
+	changeWeight    = 200       // bytes a change takes besides its value
+	maxListening    = 200       // windows at once
+)
 
 func (s *Server) guestRoutes() {
 	s.handle("GET /api/v1/walls/{id}/shares", signedIn, s.shares)
@@ -46,7 +52,8 @@ var (
 	errNotYours  = &failure{http.StatusForbidden, "not_yours", "This link does not reach that."}
 	errShareRole = &failure{http.StatusBadRequest, "share_role", "A link lets people view, comment or edit."}
 	errDemoShare = &failure{http.StatusForbidden, "demo_share", "The demo makes no links."}
-	errFull      = &failure{http.StatusRequestEntityTooLarge, "full", "This link has taken as many pictures as it can."}
+	errFull      = &failure{http.StatusRequestEntityTooLarge, "full", "This link has taken as much as it can."}
+	errCrowded   = &failure{http.StatusTooManyRequests, "crowded", "Too many people are here through this link."}
 )
 
 // The owner's side
@@ -238,6 +245,15 @@ func (s *Server) addGuestChanges(w http.ResponseWriter, r *http.Request, v *visi
 	if list, err = s.index.allow(v.share, list); err != nil {
 		return err
 	}
+	weight := int64(0)
+	for _, c := range list {
+		weight += changeWeight + int64(len(c.Value))
+	}
+	if ok, err := s.Store.ShareWritten(r.Context(), v.share.ID, weight, maxShareWritten); err != nil {
+		return err
+	} else if !ok {
+		return errFull
+	}
 	return s.keep(w, r, list)
 }
 
@@ -246,6 +262,8 @@ type index struct {
 	mu  sync.RWMutex
 	seq int64
 	all map[string]*entity
+	// sights is what links show now, by wall: worked out once, and forgotten with the next change.
+	sights sync.Map
 	// writing is held while a guest's changes are checked and kept.
 	writing sync.Mutex
 }
@@ -306,6 +324,7 @@ func (x *index) refresh(ctx context.Context, st *store.Store) error {
 		more = again
 		for _, c := range list {
 			x.seq = c.Seq
+			x.sights.Clear()
 			e := x.all[c.Entity]
 			if e == nil {
 				e = &entity{id: c.Entity, kind: c.Kind, fields: map[string]store.Change{}}
@@ -373,6 +392,23 @@ func (x *index) reach(root string, seq int64) map[string]bool {
 	return in
 }
 
+// sight is what a link to a wall shows now, and the pictures and files on it.
+type sight struct{ things, files map[string]bool }
+
+func (x *index) sight(root string) *sight {
+	if had, ok := x.sights.Load(root); ok {
+		return had.(*sight)
+	}
+	now := &sight{x.reach(root, 0), map[string]bool{}}
+	for id := range now.things {
+		if e := x.all[id]; e != nil && e.kind == "card" {
+			now.files[e.text("picture")], now.files[e.text("file")] = true, true
+		}
+	}
+	x.sights.Store(root, now)
+	return now
+}
+
 type guestPage struct {
 	Changes []store.Change `json:"changes"`
 	More    bool           `json:"more"`
@@ -422,19 +458,14 @@ func (x *index) shows(root, hash string) bool {
 	if w := x.all[root]; w == nil || w.is("gone") {
 		return false
 	}
-	for id := range x.reach(root, 0) {
-		if e := x.all[id]; e.kind == "card" && (e.text("picture") == hash || e.text("file") == hash) {
-			return true
-		}
-	}
-	return false
+	return hash != "" && x.sight(root).files[hash]
 }
 
 // allow checks what a guest wrote against what their link reaches and lets them do, and returns what to keep.
 func (x *index) allow(h *store.Share, list []store.Change) ([]store.Change, error) {
 	x.mu.RLock()
 	defer x.mu.RUnlock()
-	in := x.reach(h.Wall, 0)
+	in := x.sight(h.Wall).things
 	made := map[string]string{} // the things new in this request, and what they are
 	mine := func(id string) bool {
 		e := x.all[id]
@@ -504,6 +535,8 @@ type present struct {
 	mu   sync.Mutex
 	all  map[string]*onlooker
 	wait chan struct{}
+	// listening is how many windows hear the news, by link.
+	listening map[string]int
 }
 
 type onlooker struct {
@@ -532,8 +565,8 @@ func (p *present) next() <-chan struct{} {
 	return p.wait
 }
 
-// maxPresent is how many people can be seen at once; more can look, unseen.
-const maxPresent = 100
+// maxPresent is how many people can be seen at once through one link; more can look, unseen.
+const maxPresent = 50
 
 func (p *present) come(key, name string) (leave func()) {
 	p.mu.Lock()
@@ -541,7 +574,14 @@ func (p *present) come(key, name string) (leave func()) {
 	if p.all == nil {
 		p.all = map[string]*onlooker{}
 	}
-	if len(p.all) >= maxPresent {
+	from, _, _ := strings.Cut(key, " ") // the owner's windows, or those of one link
+	with := 0
+	for k := range p.all {
+		if strings.HasPrefix(k, from+" ") {
+			with++
+		}
+	}
+	if with >= maxPresent {
 		return func() {}
 	}
 	one := &onlooker{ID: store.NewID(), Name: name}
@@ -635,7 +675,31 @@ func (s *Server) reachOf(ctx context.Context, v *visitor) (map[string]bool, erro
 	}
 	s.index.mu.RLock()
 	defer s.index.mu.RUnlock()
-	return s.index.reach(v.share.Wall, 0), nil
+	return s.index.sight(v.share.Wall).things, nil
+}
+
+// listens counts a window that hears the news through a link, and says whether there is room for it.
+func (s *Server) listens(v *visitor) (leave func(), ok bool) {
+	if v.share == nil {
+		return func() {}, true
+	}
+	p := &s.present
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.listening == nil {
+		p.listening = map[string]int{}
+	}
+	if p.listening[v.share.ID] >= maxListening {
+		return nil, false
+	}
+	p.listening[v.share.ID]++
+	return func() {
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		if p.listening[v.share.ID]--; p.listening[v.share.ID] == 0 {
+			delete(p.listening, v.share.ID)
+		}
+	}, true
 }
 
 // calm is the least time between two pictures of who is where.

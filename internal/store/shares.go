@@ -63,9 +63,18 @@ func (s *Store) UseShare(ctx context.Context, id, secret string, now time.Time) 
 	return &h, err
 }
 
-// ShareSent counts bytes that came through a link, and says whether they still fit under most.
+// ShareSent counts bytes of pictures and files that came through a link, and says whether they still fit under most.
 func (s *Store) ShareSent(ctx context.Context, id string, bytes, most int64) (bool, error) {
-	err := one(s.db.ExecContext(ctx, "UPDATE shares SET sent = sent + ? WHERE id = ? AND sent + ? <= ?", bytes, id, bytes, most))
+	return fits(s.db.ExecContext(ctx, "UPDATE shares SET sent = sent + ? WHERE id = ? AND sent + ? <= ?", bytes, id, bytes, most))
+}
+
+// ShareWritten is the same for changes.
+func (s *Store) ShareWritten(ctx context.Context, id string, bytes, most int64) (bool, error) {
+	return fits(s.db.ExecContext(ctx, "UPDATE shares SET written = written + ? WHERE id = ? AND written + ? <= ?", bytes, id, bytes, most))
+}
+
+func fits(r sql.Result, err error) (bool, error) {
+	err = one(r, err)
 	if errors.Is(err, ErrNotFound) {
 		return false, nil
 	}

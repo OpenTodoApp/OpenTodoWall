@@ -3,7 +3,7 @@ import { newID } from './clock'
 import type { Change } from './model'
 import type { Store } from './store'
 
-export type SyncState = 'saved' | 'saving' | 'offline' | 'signed out'
+export type SyncState = 'saved' | 'saving' | 'offline' | 'signed out' | 'full'
 
 const BATCH = 400
 const BYTES = 2 << 20
@@ -109,7 +109,7 @@ export class Sync {
       // Before anything else may run: one asked for from here on starts a new exchange.
       this.running = null
       this.wait = 2000
-      this.set('saved')
+      this.set(this.full ? 'full' : 'saved')
     } catch (e) {
       this.running = null
       if (this.stopped) return
@@ -153,7 +153,9 @@ export class Sync {
     }
   }
 
+  private full = false
   private async pushChanges() {
+    this.full = false
     // No room on the device: what was done goes straight to the server.
     while (this.store.broken && this.store.unkept.length) {
       const batch = this.store.unkept.slice(0, BATCH)
@@ -174,6 +176,8 @@ export class Sync {
         most = Math.min(BATCH, most * 2)
       } catch (e) {
         if (e instanceof Refusal && e.code === 'clock') await this.restamp()
+        // The link takes no more: what was written stays here, and what others write still comes.
+        else if (e instanceof Refusal && e.code === 'full') return void (this.full = true)
         else if (!refused(e)) throw e
         // One change the server does not take must not hold back the others: it is looked for by halves.
         else if (batch.length > 1) most = Math.ceil(batch.length / 2)

@@ -211,6 +211,11 @@ func (n *news) tell() {
 // else is here and what they look at.
 func (s *Server) newsStream(w http.ResponseWriter, r *http.Request, v *visitor) error {
 	out := http.NewResponseController(w)
+	gone, ok := s.listens(v)
+	if !ok {
+		return errCrowded
+	}
+	defer gone()
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("X-Accel-Buffering", "no")
 	key, leave, err := s.comes(r, v)

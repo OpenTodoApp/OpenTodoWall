@@ -978,7 +978,7 @@ export function Shell({
                 <button type="button" onClick={onSignIn}>
                   {t.sync[state]}
                 </button>
-              ) : state === 'offline' ? (
+              ) : state === 'offline' || state === 'full' ? (
                 t.sync[state]
               ) : (
                 <span className="only-read">{t.sync[state]}</span>
