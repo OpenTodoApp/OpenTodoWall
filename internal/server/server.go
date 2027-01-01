@@ -2,6 +2,7 @@
 package server
 
 import (
+	"compress/gzip"
 	"context"
 	"encoding/json"
 	"errors"
@@ -251,6 +252,22 @@ func (s *Server) answer(w http.ResponseWriter, status int, body any) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(status)
 	if err := json.NewEncoder(w).Encode(body); err != nil {
+		s.Log.Debug("answer not sent", "error", err)
+	}
+}
+
+// answerSmall answers with many changes, compressed: they say the same words over and over, and get ten times smaller.
+// Whoever can make the app ask for them is the one who reads them, so their size tells nobody else anything.
+func (s *Server) answerSmall(w http.ResponseWriter, r *http.Request, body any) {
+	w.Header().Add("Vary", "Accept-Encoding")
+	if !strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
+		s.answer(w, http.StatusOK, body)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Content-Encoding", "gzip")
+	z, _ := gzip.NewWriterLevel(w, gzip.BestSpeed) // the level is one there is
+	if err := errors.Join(json.NewEncoder(z).Encode(body), z.Close()); err != nil {
 		s.Log.Debug("answer not sent", "error", err)
 	}
 }

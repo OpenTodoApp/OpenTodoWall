@@ -36,10 +36,12 @@ export function stacked(zone: Card, cards: Card[]): { zone: Card; cards: Card[] 
  * answer every card that then has another place. A card is in the column it was in, unless it was moved; one that was
  * moved is where its middle is. */
 export function settled(before: Card[], after: Map<string, Card>): Map<string, Card> {
+  const made = new Map<string, Card>()
+  // Most walls have none, and a large one is not gone through for it.
+  if (!before.some(isColumn) && ![...after.values()].some(isColumn)) return made
   const was = new Map(before.map((c) => [c.id, c]))
   const now = new Map(was)
   for (const [id, c] of after) now.set(id, c)
-  const made = new Map<string, Card>()
   const zones = [...now.values()].filter((c) => isColumn(c) && !c.gone)
   if (!zones.length) return made
   const taken = new Set<string>()

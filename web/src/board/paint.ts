@@ -120,10 +120,24 @@ export function paintLine({ g, colours }: Brush, l: Pick<Line, 'text'>, a: Rect,
   g.textAlign = 'start'
 }
 
+/** Cards narrower than this, in pixels of the canvas, are a spot of their colour: nobody sees more of them. */
+const SPECK = 18
+function paintSpeck({ g, colours, pictures, scale }: Brush, c: Card, r: Rect) {
+  const map = c.picture && pictures.bitmap(c.picture, c.w * scale)
+  if (map) return g.drawImage(map, r.x, r.y, r.w, r.h)
+  g.fillStyle = c.size === 'big' ? colours.muted : (c.colors[0] ?? colours.paper[c.color] ?? colours.surface)
+  if (c.size !== 'big') g.fillRect(r.x, r.y, r.w, r.h)
+  if (c.picture || c.colors.length) return
+  // The words as one grey, as the eye sees them.
+  g.fillStyle = colours.line
+  g.fillRect(r.x + r.w * 0.06, r.y + r.h * 0.2, r.w * 0.7, r.h * 0.5)
+}
+
 export function paintCard(brush: Brush, c: Card, r: Rect, depth = 0) {
   const { g, colours, pictures, scale } = brush
   if (c.type === 'zone') return paintZone(brush, c, r)
   if (c.type === 'ink') return paintInk(brush, c, r)
+  if (r.w * scale < SPECK) return paintSpeck(brush, c, r)
   const bare = c.size === 'big'
   if (!bare) {
     box(g, r, 10)

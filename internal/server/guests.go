@@ -171,7 +171,7 @@ func (s *Server) guestChanges(w http.ResponseWriter, r *http.Request, v *visitor
 	if !s.index.isOpenWall(v.share.Wall) {
 		return errNoShare
 	}
-	s.answer(w, http.StatusOK, s.index.since(v.share.Wall, seq))
+	s.answerSmall(w, r, s.index.since(v.share.Wall, seq))
 	return nil
 }
 

@@ -19,7 +19,7 @@ const (
 	maxChanges = 500       // in one request
 	maxValue   = 128 << 10 // of one field: a long note, or a long drawing
 	maxSync    = 4 << 20
-	maxPage    = 2000 // changes in one answer
+	maxPage    = 5000 // changes in one answer
 	maxPicture = 40 << 20
 	maxSmall   = 1 << 20
 	// aheadMost is how far ahead a device's clock may be: a change from the far future would win for ever.
@@ -166,7 +166,7 @@ func (s *Server) changes(w http.ResponseWriter, r *http.Request, _ *visitor) err
 	if again {
 		page["again"] = true
 	}
-	s.answer(w, http.StatusOK, page)
+	s.answerSmall(w, r, page)
 	return nil
 }
 
@@ -179,7 +179,7 @@ func (s *Server) history(w http.ResponseWriter, r *http.Request, _ *visitor) err
 	if err != nil {
 		return err
 	}
-	s.answer(w, http.StatusOK, map[string]any{"changes": list, "more": more})
+	s.answerSmall(w, r, map[string]any{"changes": list, "more": more})
 	return nil
 }
 
