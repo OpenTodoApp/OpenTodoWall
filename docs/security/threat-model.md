@@ -91,7 +91,7 @@ What an attacker could try, what stops them, the test that shows it, and what is
 - **The history keeps what was deleted.** A word taken off a wall is still in its history; there is no way yet to delete
   it for good.
 - **A full disk.** Pictures and files stop at the space the owner chose, 10 GB at first (`TestNoRoom`), which may be more than the
-  disk has; pictures no wall shows any more are not removed yet.
+  disk has; pictures no wall shows any more stay until the owner removes them in the settings (`TestClearUnused`).
 - **Behind a proxy** the limits count by the address the proxy gives (`internal/server/limit.go`), so they trust a proxy
   on a private network. Behind Cloudflare they count by the address it names, and only when the request came from one of
   Cloudflare's own addresses (`TestWhoAsks`).

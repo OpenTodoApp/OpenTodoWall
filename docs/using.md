@@ -13,7 +13,8 @@ inside it are copied too.
 
 - **Pictures:** drop them, paste them, or press **Upload**. PNG, JPEG, WebP, GIF and AVIF. Heavy ones are
   made light before they are sent, and stay sharp on a large screen. One that moves may have 10 MB. To keep
-  the originals too, or to change how much your server takes, open **Settings → Pictures and files**.
+  the originals too, or to change how much your server takes, open **Settings → Pictures and files**. **Free up space**
+  there deletes, for good, what only deleted cards still have.
 - **Files:** the same way, up to 50 MB each. Films and recordings play over the wall, a PDF opens beside it, and anything else is
   saved with its name.
 - **Links:** paste one. Wall visits the page only if you press **Show its picture**: your server asks it once for its name and

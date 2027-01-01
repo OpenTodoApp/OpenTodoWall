@@ -42,7 +42,8 @@ Then set `OTW_PUBLIC_URL=https://wall.example.com`. With another proxy:
 ## Backups
 
 Every day, while it runs, the server copies its database into `/data/backups` and keeps the newest seven. The pictures are in
-`/data/pictures`, as files that never change. Copy both elsewhere, for example every night:
+`/data/pictures`, as files that never change; those you remove with **Free up space** in the settings are missing when you go back to an older
+copy of the database. Copy both elsewhere, for example every night:
 
 ```sh
 docker compose exec wall /opentodowall backup   # a copy as of now

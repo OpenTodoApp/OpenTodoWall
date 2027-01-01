@@ -49,7 +49,7 @@ func (s *Store) KeepPicture(ctx context.Context, hash, kind string, from io.Read
 	if err != nil {
 		return err
 	}
-	_, err = s.db.ExecContext(ctx, "INSERT INTO pictures (hash, kind, size, added_at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING", hash, kind, size, now.Unix())
+	_, err = s.db.ExecContext(ctx, "INSERT INTO pictures (hash, kind, size, added_at) VALUES (?, ?, ?, ?) ON CONFLICT (hash) DO UPDATE SET added_at = excluded.added_at", hash, kind, size, now.Unix())
 	return err
 }
 
@@ -137,4 +137,43 @@ func (s *Store) OpenPicture(hash string, small bool) (*os.File, error) {
 func (s *Store) Used(ctx context.Context) (used int64, err error) {
 	err = s.rd.QueryRowContext(ctx, "SELECT COALESCE(SUM(size), 0) FROM pictures").Scan(&used)
 	return used, err
+}
+
+// Kept is a picture or another file, as it is kept.
+type Kept struct {
+	Hash, Kind string
+	Size       int64
+}
+
+// Files lists the pictures and files that were last sent before a time, the largest first.
+func (s *Store) Files(ctx context.Context, before time.Time) (list []Kept, err error) {
+	rows, err := s.rd.QueryContext(ctx, "SELECT hash, kind, size FROM pictures WHERE added_at < ? ORDER BY size DESC, hash", before.Unix())
+	if err != nil {
+		return nil, err
+	}
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	for rows.Next() {
+		var f Kept
+		if err := rows.Scan(&f.Hash, &f.Kind, &f.Size); err != nil {
+			return nil, err
+		}
+		list = append(list, f)
+	}
+	return list, rows.Err()
+}
+
+// DropFile deletes a picture or a file, with its small version. It is known until it is gone, so that one whose deletion
+// was cut short can be deleted again.
+func (s *Store) DropFile(ctx context.Context, hash string) error {
+	for _, small := range []bool{true, false} {
+		path, err := s.picturePath(hash, small)
+		if err != nil {
+			return err
+		}
+		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+	}
+	_, err := s.db.ExecContext(ctx, "DELETE FROM pictures WHERE hash = ?", hash)
+	return err
 }

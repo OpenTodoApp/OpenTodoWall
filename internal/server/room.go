@@ -7,6 +7,8 @@ import (
 	"io"
 	"math"
 	"net/http"
+	"strings"
+	"time"
 
 	"github.com/OpenTodoApp/OpenTodoWall/internal/store"
 )
@@ -40,6 +42,8 @@ type limits struct {
 func (s *Server) roomRoutes() {
 	s.handle("GET /api/v1/room", signedIn, s.room)
 	s.handle("PUT /api/v1/room", signedIn, s.setRoom)
+	s.handle("GET /api/v1/room/unused", signedIn, s.unused)
+	s.handle("POST /api/v1/room/clear", signedIn.upTo(maxSync), s.clearUnused)
 }
 
 func (s *Server) limits(ctx context.Context) (limits, error) {
@@ -146,4 +150,123 @@ func (u *upToMost) Read(p []byte) (int, error) {
 		return 0, u.over
 	}
 	return n, err
+}
+
+// settled is how long a file must have been here before it may count as unused: its card may still wait on a device that
+// lost its network in between.
+const settled = 7 * 24 * time.Hour
+
+// unusedFile is a picture or a file that only deleted cards show, and the cards of deleted walls.
+type unusedFile struct {
+	Hash string `json:"hash"`
+	Size int64  `json:"size"`
+	// Name is what a card that had it was called.
+	Name string `json:"name"`
+	// Picture says that it can be shown.
+	Picture bool `json:"picture"`
+}
+
+func (s *Server) unusedFiles(ctx context.Context) ([]unusedFile, error) {
+	if err := s.index.refresh(ctx, s.Store); err != nil {
+		return nil, err
+	}
+	all, err := s.Store.Files(ctx, s.Now().Add(-settled))
+	if err != nil {
+		return nil, err
+	}
+	used, names := s.index.filesUsed()
+	list := []unusedFile{}
+	for _, f := range all {
+		if !used[f.Hash] {
+			list = append(list, unusedFile{f.Hash, f.Size, names[f.Hash], strings.HasPrefix(f.Kind, "image/")})
+		}
+	}
+	return list, nil
+}
+
+// unused lists what could go, the largest first.
+func (s *Server) unused(w http.ResponseWriter, r *http.Request, _ *visitor) error {
+	if s.Demo {
+		return errDemoApp
+	}
+	list, err := s.unusedFiles(r.Context())
+	if err != nil {
+		return err
+	}
+	s.answer(w, http.StatusOK, map[string]any{"files": list})
+	return nil
+}
+
+// clearUnused deletes for good the files the owner saw listed, but for those that are used again by now.
+func (s *Server) clearUnused(w http.ResponseWriter, r *http.Request, _ *visitor) error {
+	if s.Demo {
+		return errDemoApp
+	}
+	var in struct {
+		Hashes []string `json:"hashes"`
+	}
+	if err := read(r, &in); err != nil {
+		return err
+	}
+	list, err := s.unusedFiles(r.Context())
+	if err != nil {
+		return err
+	}
+	seen := map[string]bool{}
+	for _, hash := range in.Hashes {
+		seen[hash] = true
+	}
+	freed := int64(0)
+	for _, f := range list {
+		if !seen[f.Hash] {
+			continue
+		}
+		if err := s.Store.DropFile(r.Context(), f.Hash); err != nil {
+			return err
+		}
+		freed += f.Size
+	}
+	s.answer(w, http.StatusOK, map[string]int64{"freed": freed})
+	return nil
+}
+
+// filesUsed is every picture and file on a card that is there, on a wall that is there and in none that was deleted; and
+// the names of the cards that have or had each.
+func (x *index) filesUsed() (used map[string]bool, names map[string]string) {
+	x.mu.RLock()
+	defer x.mu.RUnlock()
+	doors := map[string]string{} // the wall each wall is in
+	for _, e := range x.all {
+		if e.kind == "card" && e.text("type") == "wall" && !e.is("gone") {
+			doors[e.text("to")] = e.text("wall")
+		}
+	}
+	there := func(wall string) bool {
+		for seen := map[string]bool{}; wall != "" && !seen[wall]; wall = doors[wall] {
+			seen[wall] = true
+			// One nobody heard of yet may still come.
+			if w := x.all[wall]; w != nil && w.is("gone") {
+				return false
+			}
+		}
+		return true
+	}
+	used, names = map[string]bool{}, map[string]string{}
+	for _, e := range x.all {
+		if e.kind != "card" {
+			continue
+		}
+		here := !e.is("gone") && there(e.text("wall"))
+		for _, field := range []string{"picture", "file", "original"} {
+			hash := e.text(field)
+			if hash == "" {
+				continue
+			}
+			used[hash] = used[hash] || here
+			if name := e.text("text"); name != "" {
+				names[hash] = name
+			}
+		}
+	}
+	return used, names
 }
