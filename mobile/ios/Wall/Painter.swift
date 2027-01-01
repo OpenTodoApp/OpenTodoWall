@@ -46,14 +46,15 @@ enum Typeface {
 struct Sight: @unchecked Sendable {
     struct Sheet {
         var title: String
+        var badge: Badge
         var cards: [Card]
         /// Where each of the cards is, in the same order.
         var boxes: [Box]
         var lines: [Line]
         var content: Box
 
-        init(title: String, cards: [Card], lines: [Line]) {
-            (self.title, self.cards, self.lines) = (title, cards, lines)
+        init(title: String, badge: Badge, cards: [Card], lines: [Line]) {
+            (self.title, self.badge, self.cards, self.lines) = (title, badge, cards, lines)
             boxes = cards.map(\.box)
             content = bounds(boxes)
         }
@@ -67,7 +68,7 @@ struct Sight: @unchecked Sendable {
         func put(_ id: String, _ depth: Int) {
             guard sheets[id] == nil else { return }
             let cards = store.cardsOf(id)
-            sheets[id] = Sheet(title: store.title(id), cards: cards, lines: store.linesOf(id))
+            sheets[id] = Sheet(title: store.title(id), badge: store.state.walls[id]?.badge ?? .none, cards: cards, lines: store.linesOf(id))
             if depth < 3 { for c in cards where c.type == .wall { put(c.to, depth + 1) } }
         }
         put(wall, 0)
@@ -436,7 +437,8 @@ struct Painter {
         guard let sheet = scene.sheets[c.to] else { return }
         clipped(r, 10) {
             fill(Box(x: r.x, y: r.y, w: r.w, h: Metrics.head), colours.surface)
-            write(sheet.title, r.x + 14, r.y + Metrics.head / 2, size: 15, colours.text, weight: 620)
+            write(sheet.title, r.x + 42, r.y + Metrics.head / 2, size: 15, colours.text, weight: 620)
+            sheet.badge.paint(g, r.x + 12, r.y + (Metrics.head - 22) / 2, 22)
             fill(Box(x: r.x, y: r.y + Metrics.head, w: r.w, h: 1), colours.line)
             guard depth < 2, !sheet.cards.isEmpty else { return }
             let to = Lens(r, sheet.content)
@@ -512,82 +514,3 @@ enum Day {
 
 extension CGRect { init(_ b: Box) { self.init(x: b.x, y: b.y, width: b.w, height: b.h) } }
 extension CGPoint { init(_ p: Point) { self.init(x: p.x, y: p.y) } }
-
-/// The paths of drawings: M, L and Q, as the apps write them, and the other commands a drawing brought over may have.
-enum SVGPath {
-    private static let known: NSCache<NSString, CGPath> = {
-        let c = NSCache<NSString, CGPath>()
-        c.countLimit = 500
-        return c
-    }()
-
-    static func of(_ d: String) -> CGPath {
-        if let p = known.object(forKey: d as NSString) { return p }
-        let p = read(d)
-        known.setObject(p, forKey: d as NSString)
-        return p
-    }
-
-    static func read(_ d: String) -> CGPath {
-        let path = CGMutablePath()
-        let scan = Scanner(string: d)
-        scan.charactersToBeSkipped = CharacterSet(charactersIn: " ,\n\t\r")
-        let commands = CharacterSet(charactersIn: "MmLlHhVvQqTtCcSsZz")
-        var command: Character = "M"
-        var (at, start, knob) = (CGPoint.zero, CGPoint.zero, CGPoint.zero)
-        var before: Character = "M"
-        func n() -> CGFloat? { scan.scanDouble().map { CGFloat($0) } }
-        func point(_ relative: Bool) -> CGPoint? {
-            guard let x = n(), let y = n() else { return nil }
-            return relative ? CGPoint(x: at.x + x, y: at.y + y) : CGPoint(x: x, y: y)
-        }
-        while !scan.isAtEnd {
-            if let c = scan.scanCharacters(from: commands) {
-                command = c.last!
-                if c.lowercased().hasSuffix("z") {
-                    path.closeSubpath()
-                    at = start
-                    continue
-                }
-            }
-            let relative = command.isLowercase
-            let mirrored = CGPoint(x: 2 * at.x - knob.x, y: 2 * at.y - knob.y)
-            switch command.lowercased() {
-            case "m":
-                guard let p = point(relative) else { return path }
-                path.move(to: p)
-                (at, start) = (p, p)
-                command = relative ? "l" : "L"
-            case "l":
-                guard let p = point(relative), !path.isEmpty else { return path }
-                path.addLine(to: p)
-                at = p
-            case "h", "v":
-                guard let v = n(), !path.isEmpty else { return path }
-                let p = command.lowercased() == "h" ? CGPoint(x: relative ? at.x + v : v, y: at.y) : CGPoint(x: at.x, y: relative ? at.y + v : v)
-                path.addLine(to: p)
-                at = p
-            case "q":
-                guard let c = point(relative), let p = point(relative), !path.isEmpty else { return path }
-                path.addQuadCurve(to: p, control: c)
-                (knob, at) = (c, p)
-            case "t":
-                guard let p = point(relative), !path.isEmpty else { return path }
-                knob = "qt".contains(before.lowercased()) ? mirrored : at
-                path.addQuadCurve(to: p, control: knob)
-                at = p
-            case "c":
-                guard let a = point(relative), let b = point(relative), let p = point(relative), !path.isEmpty else { return path }
-                path.addCurve(to: p, control1: a, control2: b)
-                (knob, at) = (b, p)
-            case "s":
-                guard let b = point(relative), let p = point(relative), !path.isEmpty else { return path }
-                path.addCurve(to: p, control1: "cs".contains(before.lowercased()) ? mirrored : at, control2: b)
-                (knob, at) = (b, p)
-            default: return path
-            }
-            before = command
-        }
-        return path
-    }
-}

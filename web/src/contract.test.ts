@@ -17,7 +17,9 @@ import { merge } from './data/merge'
 import { newCard, State, type Card, type Change } from './data/model'
 import { byWall, Store } from './data/store'
 import { find } from './find'
-import { partsOf } from './Page'
+import { partsOf } from './parts'
+import { badgeOf, BADGES, SIGNS } from './ui/badge'
+import { ICONS } from './ui/icons'
 
 // The iPhone and the Android app lay words out, merge changes and tidy walls by themselves, and must do it as the app
 // here does. This writes what the app here answers into mobile/contract/wall.json; the tests of both phone apps read it.
@@ -398,13 +400,23 @@ const recent = () => {
   }
 }
 
+const badges = () => ({
+  colours: Object.entries(BADGES).map(([name, [top, bottom]]) => [name, top, bottom]),
+  signs: SIGNS.map((s) => [s, ICONS[s]]),
+  walls: [
+    ...Array.from({ length: 24 }, (_, i) => ({ id: `0${i}hq-${'wallà'.repeat(i)}`, icon: '', color: '' })),
+    { id: 'a', icon: 'music', color: 'red' },
+    { id: 'a', icon: 'dragon', color: 'constructor' },
+  ].map((w) => ({ ...w, badge: badgeOf(w) })),
+})
+
 it('is what the phone apps are held to', () => {
   const now = `${JSON.stringify(
     {
       ...{ words: words(), writing: writing(), tables: tables(), cards: cards(), geometry: geometry() },
       ...{ order: order(), colours: colours(), merging: merging() },
       ...{ marks: marks(), columns: columns(), arranging: arranging(), drawing: drawing(), crops: crops() },
-      ...{ together: together(), recent: recent() },
+      ...{ together: together(), recent: recent(), badges: badges() },
       rect: box(rectOf(card('a', { x: 3, text: 'a' }))),
     },
     null,

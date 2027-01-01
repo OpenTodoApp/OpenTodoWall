@@ -24,6 +24,10 @@ struct Destination: Codable {
         var title: String
         /// The names of the walls it is in, the outermost first.
         var path: [String]
+        /// How it is known, as its wall says it.
+        var icon: String?
+        var color: String?
+        var badge: Badge { Badge(id, icon: icon ?? "", color: color ?? "") }
         var name: String { title.isEmpty ? String(localized: "Untitled") : title }
     }
     var origin: String

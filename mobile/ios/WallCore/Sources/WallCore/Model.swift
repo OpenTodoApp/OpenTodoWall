@@ -49,6 +49,9 @@ public struct Wall: Thing, Equatable, Identifiable, Sendable {
     public var title = ""
     /// Kept before the others.
     public var pinned = false
+    /// Its symbol and its colour, by the names in Badge; "" for those it has by itself.
+    public var icon = ""
+    public var color = ""
     public var gone = false
     public internal(set) var more: [String: Value] = [:]
 
@@ -57,6 +60,8 @@ public struct Wall: Thing, Equatable, Identifiable, Sendable {
         switch field {
         case "title": return .string(title)
         case "pinned": return .bool(pinned)
+        case "icon": return .string(icon)
+        case "color": return .string(color)
         case "gone": return .bool(gone)
         default: return more[field]
         }
@@ -65,6 +70,8 @@ public struct Wall: Thing, Equatable, Identifiable, Sendable {
         switch field {
         case "title": set(&title, value.string)
         case "pinned": set(&pinned, value.bool)
+        case "icon": set(&icon, value.string)
+        case "color": set(&color, value.string)
         case "gone": set(&gone, value.bool)
         default: more[field] = value
         }

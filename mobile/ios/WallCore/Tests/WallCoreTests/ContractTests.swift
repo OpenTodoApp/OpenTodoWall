@@ -145,6 +145,16 @@ final class ContractTests: XCTestCase {
         XCTAssertEqual(Set(store.find("CAFFE").map { [$0.card.id, $0.text] }), Set(r["found"] as! [[String]]))
     }
 
+    func testBadges() {
+        let b = all["badges"] as! [String: Any]
+        XCTAssertEqual(Badge.colours.map { [$0.name, $0.top, $0.bottom] }, b["colours"] as? [[String]])
+        XCTAssertEqual(Badge.signs.map { [$0.name, $0.path] }, b["signs"] as? [[String]])
+        for w in list(b["walls"]) {
+            let want = w["badge"] as! [String: String]
+            XCTAssertEqual(Badge(w["id"] as! String, icon: w["icon"] as! String, color: w["color"] as! String), Badge(sign: want["sign"]!, colour: want["colour"]!))
+        }
+    }
+
     func testTables() {
         let t = all["tables"] as! [String: Any]
         for c in list(t["laid"]) {

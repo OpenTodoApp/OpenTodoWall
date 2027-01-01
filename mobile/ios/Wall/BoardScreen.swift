@@ -155,7 +155,9 @@ struct BoardScreen: View {
             if !up.isEmpty {
                 Section {
                     ForEach(Array(up), id: \.self) { id in
-                        Button(Words.title(store.title(id)), systemImage: "arrow.turn.left.up") { isPage = false; desk.board?.visit(id) }
+                        Button { isPage = false; desk.board?.visit(id) } label: {
+                            Label { Text(Words.title(store.title(id))) } icon: { (store.state.walls[id]?.badge ?? .none).picture() }
+                        }
                     }
                 }
             }
@@ -173,6 +175,7 @@ struct BoardScreen: View {
             }
             Section {
                 Button("Rename", systemImage: "pencil") { renaming = store.title(desk.wall) }
+                Button("Colour and symbol", systemImage: "paintpalette") { looking = true }
                 Button("Open in the browser", systemImage: "safari") {
                     if let url = URL(string: "\(session.api.origin)/w/\(desk.wall)") { UIApplication.shared.open(url) }
                 }
@@ -180,7 +183,8 @@ struct BoardScreen: View {
             }
             Section { Label(Words.sync(session.sync.state).words, systemImage: Words.sync(session.sync.state).symbol) }
         } label: {
-            HStack(spacing: 6) {
+            HStack(spacing: 8) {
+                BadgeMark(badge: store.state.walls[desk.wall]?.badge ?? .none, size: 24)
                 Text(Words.title(store.title(desk.wall))).font(.body.weight(.semibold)).lineLimit(1)
                 if session.sync.state == .offline || session.sync.state == .signedOut {
                     Image(systemName: Words.sync(session.sync.state).symbol).font(.footnote).foregroundStyle(Color.muted)
@@ -193,11 +197,13 @@ struct BoardScreen: View {
         }
         .modifier(Glass(radius: 24))
         .accessibilityIdentifier("wall menu")
+        .sheet(isPresented: $looking) { LookSheet(store: store, wall: desk.wall) }
         .modifier(Asks(title: "Name of the wall", name: $renaming, button: "Save") { name in
             store.edit { $0.wall(desk.wall, ["title": .string(name)]) }
         })
     }
     @State private var renaming: String?
+    @State private var looking = false
 
     private var finder: some View {
         HStack(spacing: 8) {
@@ -486,7 +492,7 @@ struct Chooser: View {
         func put(_ wall: String, _ path: [String]) {
             guard !moved.contains(wall), seen.insert(wall).inserted, store.state.walls[wall]?.gone == false else { return }
             let title = store.title(wall)
-            if !skip.contains(wall) { all.append(.init(id: wall, title: title, path: path)) }
+            if !skip.contains(wall) { all.append(.init(id: wall, title: title, path: path, icon: store.state.walls[wall]?.icon, color: store.state.walls[wall]?.color)) }
             for c in store.cardsOf(wall) where c.type == .wall { put(c.to, path + [title]) }
         }
         for w in store.recent() { put(w.wall.id, []) }

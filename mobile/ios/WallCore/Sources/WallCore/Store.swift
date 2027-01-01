@@ -219,7 +219,11 @@ public final class Store {
 
     /// A copy of a wall with all that is on it, the walls in it too; what was said about it stays with the first.
     public func copyWall(_ d: inout Draft, _ wall: String, title: String? = nil, seen: [String] = []) -> String {
-        let copy = d.add(.wall, ["title": .string(title ?? state.walls[wall]?.title ?? ""), "gone": .bool(false)])
+        let was = state.walls[wall]
+        var look: [String: Value] = ["title": .string(title ?? was?.title ?? ""), "gone": .bool(false)]
+        if let was, !was.icon.isEmpty { look["icon"] = .string(was.icon) }
+        if let was, !was.color.isEmpty { look["color"] = .string(was.color) }
+        let copy = d.add(.wall, look)
         var now: [String: String] = [:]
         for c in cardsOf(wall) {
             var fields = c.like

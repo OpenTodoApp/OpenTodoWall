@@ -246,7 +246,7 @@ final class Session {
         func put(_ wall: String, _ path: [String]) {
             guard !all.contains(where: { $0.id == wall }), store.state.walls[wall]?.gone == false else { return }
             let title = store.title(wall)
-            all.append(.init(id: wall, title: title, path: path))
+            all.append(.init(id: wall, title: title, path: path, icon: store.state.walls[wall]?.icon, color: store.state.walls[wall]?.color))
             for c in store.cardsOf(wall) where c.type == .wall { put(c.to, path + [title]) }
         }
         for w in store.recent() { put(w.wall.id, []) }

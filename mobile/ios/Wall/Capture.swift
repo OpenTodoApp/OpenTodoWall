@@ -86,7 +86,8 @@ struct CaptureView: View {
                 if put == nil {
                     ToolbarItem(placement: .principal) {
                         Button { choosing = true } label: {
-                            HStack(spacing: 4) {
+                            HStack(spacing: 6) {
+                                if let badge = to.flatMap({ store.state.walls[$0]?.badge }) { BadgeMark(badge: badge, size: 22) }
                                 Text(to.map { Words.title(store.title($0)) } ?? String(localized: "My wall")).fontWeight(.semibold).lineLimit(1)
                                 Image(systemName: "chevron.down").font(.caption2.weight(.bold))
                             }

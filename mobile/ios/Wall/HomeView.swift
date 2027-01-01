@@ -11,6 +11,7 @@ struct HomeView: View {
     @State private var showsAccount = false
     @State private var capture: Capture.Kind?
     @State private var renaming: Wall?
+    @State private var looking: Wall?
     @State private var deleting: Wall?
     @State private var newName: String?
     @Namespace private var space
@@ -50,6 +51,7 @@ struct HomeView: View {
                     .modifier(Zoomed(id: place.wall, space: space))
             }
         }
+        .sheet(item: $looking) { LookSheet(store: store, wall: $0.id) }
         .sheet(isPresented: $showsAccount) { AccountView(session: session) }
         .sheet(item: $capture) { kind in CaptureView(session: session, kind: kind, wall: path.last?.wall) }
         .modifier(Asks(title: "New wall", name: $newName, button: "Create") { make($0) })
@@ -99,6 +101,7 @@ struct HomeView: View {
                             withAnimation { store.edit { $0.wall(w.id, ["pinned": .bool(!w.pinned)]) } }
                         }
                         Button("Rename", systemImage: "pencil") { renaming = w }
+                        Button("Colour and symbol", systemImage: "paintpalette") { looking = w }
                         Button("Duplicate", systemImage: "plus.square.on.square") {
                             store.edit { d in
                                 _ = store.copyWall(&d, w.id, title: w.title.isEmpty ? "" : String(localized: "\(w.title), copy"))
@@ -116,13 +119,18 @@ struct HomeView: View {
                 .aspectRatio(1.18, contentMode: .fit)
                 .clipShape(.rect(cornerRadius: 16, style: .continuous))
                 .overlay { RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.hairline) }
+                .overlay { if store.cardsOf(w.id).isEmpty { BadgeMark(badge: w.badge, size: 48) } }
                 .modifier(ZoomSource(id: w.id, space: space))
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 4) {
-                    if w.pinned { Image(systemName: "pin.fill").font(.caption2).foregroundStyle(Color.muted).accessibilityLabel("Pinned") }
+            HStack(spacing: 10) {
+                BadgeMark(badge: w.badge, size: 28)
+                VStack(alignment: .leading, spacing: 2) {
                     Text(Words.title(w.title)).font(.subheadline.weight(.semibold)).lineLimit(1)
+                    HStack(spacing: 4) {
+                        if w.pinned { Image(systemName: "pin.fill").font(.caption2).accessibilityLabel("Pinned") }
+                        Text(Words.ago(Double(at))).font(.caption).lineLimit(1)
+                    }
+                    .foregroundStyle(Color.muted)
                 }
-                Text(Words.ago(Double(at))).font(.caption).foregroundStyle(Color.muted).lineLimit(1)
             }
             .padding(.horizontal, 4)
         }

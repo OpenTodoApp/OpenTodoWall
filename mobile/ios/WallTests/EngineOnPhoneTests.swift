@@ -16,6 +16,18 @@ final class OnPhoneTests: XCTestCase {
         XCTAssertGreaterThan(Measure.width("Everything that belongs together", bold), Measure.width("Everything that belongs together", look))
     }
 
+    /// Every symbol of a wall is read to its end, arcs too, and stays in its square.
+    func testSymbols() {
+        for sign in Badge.signs {
+            let box = SVGPath.read(sign.path).boundingBoxOfPath
+            XCTAssertTrue(CGRect(x: 2, y: 2, width: 20, height: 20).contains(box), "\(sign.name) \(box)")
+            XCTAssertGreaterThan(min(box.width, box.height), 7, sign.name)
+        }
+        // A circle of two arcs, and a path that is closed right before the next.
+        let circle = SVGPath.read("M18 11a7 7 0 1 1-14 0 7 7 0 0 1 14 0z").boundingBoxOfPath
+        for (got, want) in [(circle.minX, 4), (circle.minY, 4), (circle.maxX, 18), (circle.maxY, 18)] { XCTAssertEqual(got, want, accuracy: 0.01) }
+    }
+
     func testPicturesLoseTheirPlace() throws {
         let image = UIGraphicsImageRenderer(size: CGSize(width: 900, height: 600)).image { c in
             UIColor.red.setFill()
