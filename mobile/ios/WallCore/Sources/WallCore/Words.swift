@@ -24,6 +24,10 @@ public struct Look: Hashable, Sendable {
     /// Room above, but not at the top.
     public var above = 0.0
     public var spacing = 0.0
+
+    public init(size: Double, weight: Double, height: Double, indent: Double = 0, above: Double = 0, spacing: Double = 0) {
+        (self.size, self.weight, self.height, self.indent, self.above, self.spacing) = (size, weight, height, indent, above, spacing)
+    }
 }
 
 public enum Looks {

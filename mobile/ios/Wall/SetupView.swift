@@ -8,7 +8,10 @@ struct SetupView: View {
     @State private var step = Step.address
     @State private var address = ""
     @State private var origin = ""
-    @State private var (email, password, name, code) = ("", "", "", "")
+    @State private var email = ""
+    @State private var password = ""
+    @State private var name = ""
+    @State private var code = ""
     @State private var problem = ""
     @State private var isPlain = false
     @State private var busy = false

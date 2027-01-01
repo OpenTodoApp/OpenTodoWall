@@ -105,7 +105,7 @@ struct CaptureView: View {
         .interactiveDismissDisabled(!isEmpty || voice.isOn)
         .photosPicker(isPresented: $picking, selection: $picks, maxSelectionCount: 50, matching: .any(of: [.images, .videos]))
         .onChange(of: picks) { _, now in take(now) }
-        .fullScreenCover(isPresented: $filming) { Camera { if let url = $0 { keep(url) } }.ignoresSafeArea() }
+        .fullScreenCover(isPresented: $filming) { FilmCamera { if let url = $0 { keep(url) } }.ignoresSafeArea() }
         .fileImporter(isPresented: $opening, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
             for url in (try? result.get()) ?? [] {
                 let scoped = url.startAccessingSecurityScopedResource()
@@ -256,7 +256,7 @@ private struct Thumb: View {
 }
 
 /// The phone's camera, for photos and films.
-private struct Camera: UIViewControllerRepresentable {
+private struct FilmCamera: UIViewControllerRepresentable {
     let done: (URL?) -> Void
     @Environment(\.dismiss) private var dismiss
 
@@ -272,8 +272,8 @@ private struct Camera: UIViewControllerRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
     final class Coordinator: NSObject, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
-        let camera: Camera
-        init(_ camera: Camera) { self.camera = camera }
+        let camera: FilmCamera
+        init(_ camera: FilmCamera) { self.camera = camera }
         func imagePickerController(_ c: UIImagePickerController, didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
             if let film = info[.mediaURL] as? URL {
                 camera.done(Incoming.keep(film))
