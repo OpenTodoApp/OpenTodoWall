@@ -29,6 +29,7 @@ import androidx.compose.ui.test.pinch
 import androidx.compose.ui.test.swipe
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
+import app.opentodo.wall.core.connect
 import app.opentodo.wall.core.box
 import app.opentodo.wall.core.part
 import java.io.File
@@ -168,7 +169,7 @@ class WalksTest {
         shot("07-chosen")
         press(named(R.string.more))
         shot("08-more")
-        press(text(R.string.copy_the_words))
+        press(text(R.string.copy))
         press(hasTestTag("delete"))
         press(hasTestTag("add"))
         shot("09-add")
@@ -265,7 +266,54 @@ class WalksTest {
         press(text(R.string.lock))
         assertEquals(true, cards().first { it.type == "ink" }.locked)
         press(named(R.string.undo))
+        joined()
         pictures()
+    }
+
+    /** Two cards and their line: how it looks, then a copy on another wall, and words from another app. */
+    private fun joined() {
+        val desk = board().desk
+        val store = desk.store
+        val wall = desk.wall
+        val (a, b) = store.cardsOf(wall).filter { it.type == "note" }.sortedBy { it.y }
+        store.edit {
+            it.card(a.id, "x" to 420.0, "y" to 20.0)
+            it.card(b.id, "x" to 860.0, "y" to 260.0)
+        }
+        store.connect(a.id, b.id, wall)
+        desk.select(emptySet())
+        board().fit()
+        idle(900)
+        desk.select(emptySet(), store.linesOf(wall).single().id)
+        idle(600)
+        shot("46-line")
+        press(named(R.string.colour))
+        press(named(R.string.green))
+        press(named(R.string.dashed))
+        press(named(R.string.one_arrow))
+        press(named(R.string.the_other_way))
+        idle(500)
+        shot("47-dashed")
+        store.linesOf(wall).single().let { assertEquals(listOf("green", "dashed", "both", b.id, a.id), listOf(it.color, it.style, it.ends, it.a, it.b)) }
+        desk.select(setOf(a.id, b.id))
+        press(named(R.string.more))
+        press(text(R.string.cut))
+        assertEquals(1, store.cardsOf(wall).count { it.type == "note" })
+        press(hasTestTag("add"))
+        shot("48-paste")
+        press(text(R.string.paste))
+        idle(700)
+        assertEquals(setOf(a.id, b.id), desk.chosen.map { it.id }.toSet())
+        // What another app copies later takes the place of the cards.
+        copy(RuntimeEnvironment.getApplication(), "From elsewhere")
+        desk.select(emptySet())
+        press(hasTestTag("add"))
+        press(text(R.string.paste))
+        idle(900)
+        assertEquals("From elsewhere", desk.chosen.single().text)
+        desk.select(emptySet())
+        idle(600)
+        shot("49-pasted")
     }
 
     /** A picture of the demo: some words under it, a part of it, and up close. In the same demo, as one address gets three. */

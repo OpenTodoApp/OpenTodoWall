@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.Matrix
+import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
@@ -23,6 +24,7 @@ import app.opentodo.wall.core.Look
 import app.opentodo.wall.core.Looks
 import app.opentodo.wall.core.Memory
 import app.opentodo.wall.core.Metrics
+import app.opentodo.wall.core.Point
 import app.opentodo.wall.core.Store
 import app.opentodo.wall.core.Style
 import app.opentodo.wall.core.TableText
@@ -153,20 +155,32 @@ class Painter(
         if (c.text.isNotEmpty()) clipped(r, 18.0) { write(c.text, r.x + 22, r.y + 33, 25.0, colours.text, 680.0) }
     }
 
-    fun line(text: String, a: Box, b: Box, on: Boolean = false) {
+    fun line(l: Line, a: Box, b: Box, on: Boolean = false) {
+        val text = l.text
         val c = Curve(a, b)
-        val color = if (on) colours.accentText else colours.muted
+        val color = if (l.color.isNotEmpty()) colours.ink(l.color, "") else if (on) colours.accentText else colours.muted
         val (cs, sn) = cos(c.turn) to sin(c.turn)
-        g.drawPath(Path().apply {
-            moveTo(c.from.x, c.from.y)
-            cubicTo(c.c1.x, c.c1.y, c.c2.x, c.c2.y, c.to.x - cs * 8, c.to.y - sn * 8)
-        }, stroked(color, if (on) 3.0 else 2.2))
-        g.drawPath(Path().apply {
-            moveTo(c.to.x, c.to.y)
-            lineTo(c.to.x - cs * 10 + sn * 6, c.to.y - sn * 10 - cs * 6)
-            lineTo(c.to.x - cs * 10 - sn * 6, c.to.y - sn * 10 + cs * 6)
+        // An arrow takes the place of the end of the line.
+        val back = if (l.ends == "both") 8 else 0
+        val front = if (l.ends == "none") 0 else 8
+        val path = Path().apply {
+            moveTo(c.from.x + cs * back, c.from.y + sn * back)
+            cubicTo(c.c1.x, c.c1.y, c.c2.x, c.c2.y, c.to.x - cs * front, c.to.y - sn * front)
+        }
+        // Selected, it keeps its colour and shines.
+        if (on) g.drawPath(path, stroked(colours.accentText and 0xffffff or (0x4d shl 24), 9.0))
+        val brush = stroked(color, if (on) 3.0 else 2.2)
+        if (l.style == "dashed") brush.pathEffect = DashPathEffect(floatArrayOf(7f, 7f), 0f)
+        g.drawPath(path, brush)
+        brush.pathEffect = null
+        fun arrow(p: Point, k: Int) = g.drawPath(Path().apply {
+            moveTo(p.x, p.y)
+            lineTo(p.x - k * (cs * 10 - sn * 6), p.y - k * (sn * 10 + cs * 6))
+            lineTo(p.x - k * (cs * 10 + sn * 6), p.y - k * (sn * 10 - cs * 6))
             close()
         }, filled(color))
+        if (l.ends != "none") arrow(c.to, 1)
+        if (l.ends == "both") arrow(c.from, -1)
         if (text.isEmpty() || 13 * scale < 4) return
         val look = Look(13.0, 500.0, 18.0)
         val p = paint(look, colours.wall)
@@ -343,7 +357,7 @@ class Painter(
         val boxes = HashMap<String, Box>()
         sheet.cards.forEachIndexed { i, c -> boxes[c.id] = sheet.boxes[i] }
         for (c in sheet.cards) if (c.type == Kinds.zone) zone(c, boxes.getValue(c.id))
-        for (l in sheet.lines) line(l.text, boxes[l.a] ?: continue, boxes[l.b] ?: continue)
+        for (l in sheet.lines) line(l, boxes[l.a] ?: continue, boxes[l.b] ?: continue)
         for (c in sheet.cards) if (c.type != Kinds.zone) card(c, boxes.getValue(c.id), depth)
     }
 

@@ -208,4 +208,12 @@
     <string name="crop">Crop</string>
     <string name="whole_picture">Whole picture</string>
     <string name="the_part_that_stays">The part that stays</string>
+    <string name="copy">Copy</string>
+    <string name="cut">Cut</string>
+    <string name="paste">Paste</string>
+    <string name="dashed">Dashed</string>
+    <string name="one_arrow">One arrow</string>
+    <string name="two_arrows">Two arrows</string>
+    <string name="no_arrows">No arrows</string>
+    <string name="the_other_way">The other way</string>
 </resources>

@@ -7,16 +7,22 @@ import app.opentodo.wall.core.Align
 import app.opentodo.wall.core.Box
 import app.opentodo.wall.core.Card
 import app.opentodo.wall.core.Kind
+import app.opentodo.wall.core.Line
 import app.opentodo.wall.core.Order
 import app.opentodo.wall.core.Point
 import app.opentodo.wall.core.Store
 import app.opentodo.wall.core.Type as Kinds
 import app.opentodo.wall.core.align
+import app.opentodo.wall.core.bounds
+import app.opentodo.wall.core.box
+import app.opentodo.wall.core.bring
 import app.opentodo.wall.core.carried
 import app.opentodo.wall.core.colour
 import app.opentodo.wall.core.columnOf
+import app.opentodo.wall.core.copies
 import app.opentodo.wall.core.crop
 import app.opentodo.wall.core.duplicate
+import app.opentodo.wall.core.freeSpot
 import app.opentodo.wall.core.layer
 import app.opentodo.wall.core.lock
 import app.opentodo.wall.core.makeTasks
@@ -28,6 +34,7 @@ import app.opentodo.wall.core.remove
 import app.opentodo.wall.core.tidyUp
 import app.opentodo.wall.core.turn
 import app.opentodo.wall.core.words
+import app.opentodo.wall.core.wordsOf
 import app.opentodo.wall.core.wrote
 
 /**
@@ -196,6 +203,40 @@ class Desk(val session: Session, wall: String) {
         select(ids.toSet())
         board?.reveal(ids)
     }
+
+    /** Takes what is chosen along, to be pasted on any wall, and returns it as words for the other apps. */
+    fun clip(cut: Boolean): String {
+        val cards = store.carried(if (cut) free else chosen, wall)
+        session.clip = Session.Clip(cards.map { it.id }, cut)
+        val words = store.wordsOf(cards)
+        if (cut) {
+            glide(0.26) { store.remove(cards) }
+            select(emptySet())
+        }
+        board?.feel(Feel.tick)
+        return words
+    }
+
+    /** Puts what was copied here, where there is room. */
+    fun paste() {
+        val clip = session.clip ?: return
+        val cards = clip.ids.mapNotNull { store.state.cards[it] }
+        if (cards.isEmpty()) return
+        val r = bounds(cards.map { it.box })
+        val at = freeSpot(r.w, r.h, near, store.cardsOf(wall))
+        var ids = emptyList<String>()
+        // Cut and not yet pasted, they are the cards themselves.
+        glide(0.26) { ids = if (clip.cut && cards.all { it.gone }) store.bring(cards, wall, at) else store.copies(cards, wall, at) }
+        select(ids.toSet())
+        board?.reveal(ids)
+        board?.feel(Feel.done)
+    }
+
+    /** The line chosen, and how it looks. */
+    val lineNow: Line? get() = line?.let { id -> store.linesOf(wall).firstOrNull { it.id == id } }
+    fun drawLine(vararg look: Pair<String, String>) { line?.let { id -> store.edit { it.line(id, *look) } } }
+    fun turnLine() { lineNow?.let(store::turn) }
+
     fun colour(type: String, color: String) = store.colour(chosen, type, color)
     fun align(how: Align) {
         glide(0.3) { store.align(free, how, wall) }

@@ -155,11 +155,16 @@ data class Card(
     /** Everything it holds, to write it again as another card. */
     val fields: Map<String, Any?> get() = more + names.associateWith { this[it] }
 
+    /** What a card like this one is made with: what it says, without what a card has anyway. It is not locked. */
+    val like: Map<String, Any?> get() = fields.filter { (k, v) -> k != "locked" && (k in always || v != plain[k]) }
+
     companion object {
         val names = listOf(
             "wall", "type", "x", "y", "w", "h", "z", "locked", "gone", "text", "color", "picture", "colors", "crop", "caption", "url", "to", "path",
             "stroke", "file", "size", "task", "done", "due",
         )
+        private val always = setOf("type", "x", "y", "w", "h", "z", "gone")
+        private val plain by lazy { Card("").fields }
         private val isColor = Regex("#[0-9a-f]{6}")
 
         fun of(fields: Map<String, Any?>, id: String = "") = fields.entries.fold(Card(id)) { c, (k, v) -> c.take(k, v) }
@@ -167,7 +172,13 @@ data class Card(
 }
 
 data class Line(
-    override val id: String, val wall: String = "", val a: String = "", val b: String = "", val text: String = "", override val gone: Boolean = false,
+    override val id: String, val wall: String = "", val a: String = "", val b: String = "", val text: String = "",
+    /** A colour of the pens, or "" for the one lines have. */
+    val color: String = "",
+    /** "dashed", or "" for a whole line. */
+    val style: String = "",
+    /** Where its arrows are: "" at the end, "both", or "none". */
+    val ends: String = "", override val gone: Boolean = false,
     override val more: Map<String, Any?> = emptyMap(),
 ) : Thing {
     override fun get(field: String): Any? = when (field) {
@@ -175,15 +186,24 @@ data class Line(
         "a" -> a
         "b" -> b
         "text" -> text
+        "color" -> color
+        "style" -> style
+        "ends" -> ends
         "gone" -> gone
         else -> more[field]
     }
+
+    /** What a line like this one is made with, but for where it goes. */
+    val like: Map<String, Any?> get() = mapOf("text" to text, "gone" to false) + mapOf("color" to color, "style" to style, "ends" to ends).filterValues { it.isNotEmpty() }
 
     fun take(field: String, v: Any?): Line = when (field) {
         "wall" -> if (v is String) copy(wall = v) else this
         "a" -> if (v is String) copy(a = v) else this
         "b" -> if (v is String) copy(b = v) else this
         "text" -> if (v is String) copy(text = v) else this
+        "color" -> if (v is String) copy(color = v) else this
+        "style" -> if (v is String) copy(style = v) else this
+        "ends" -> if (v is String) copy(ends = v) else this
         "gone" -> if (v is Boolean) copy(gone = v) else this
         else -> copy(more = more + (field to v))
     }

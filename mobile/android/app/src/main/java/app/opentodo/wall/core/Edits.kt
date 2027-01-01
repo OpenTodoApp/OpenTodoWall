@@ -94,7 +94,7 @@ fun Store.placeZone(title: String, around: List<Card>, wall: String, near: Point
 
 /** A column of some cards, or an empty one. */
 fun Store.placeColumn(title: String, of: List<Card>, wall: String, near: Point): String {
-    val cards = of.filter { it.type != Type.zone }.ordered(reading(60.0))
+    val cards = of.filter { it.inOrder }.ordered(reading(60.0))
     val at = if (cards.isEmpty()) freeSpot(Column.WIDTH, Column.LEAST, near, cardsOf(wall))
     else bounds(cards.map { it.box }).let { Point(it.x - Column.EDGE, it.y - Column.TITLE) }
     val zone = Card(
@@ -114,12 +114,16 @@ fun Store.turn(zone: Card) = edit { d ->
     if (zone.isColumn) d.card(zone.id, "size" to "") else d.card(zone.id, "size" to Column.SIZE, "w" to if (zone.w > 460) Column.WIDTH else zone.w)
 }
 
+/** The column that would take these cards at a point. */
+fun Store.columnUnder(cards: List<Card>, at: Point, wall: String): Card? =
+    if (cards.any { it.type == Type.zone } || cards.none { it.inOrder }) null else columnAt(cardsOf(wall), at)
+
 /** Cards that are held, as they would be if they were let go: over a column they are as wide as it. */
 fun Store.held(cards: List<Card>, dx: Double, dy: Double, at: Point, wall: String): List<Card> {
-    val into = if (cards.any { it.type == Type.zone }) null else columnAt(cardsOf(wall), at)
+    val into = columnUnder(cards, at, wall)
     return cards.map { c ->
         val now = c.copy(x = c.x + dx, y = c.y + dy)
-        if (into == null) return@map now
+        if (into == null || !c.inOrder) return@map now
         val mid = now.box.middle.y.coerceIn(into.y + 1, into.y + into.h - 1)
         now.wide(into.w - 2 * Column.EDGE).let { it.copy(x = into.x + Column.EDGE, y = mid - it.height / 2) }
     }
@@ -193,22 +197,67 @@ fun Store.remove(cards: List<Card>, line: String? = null) = edit { d ->
     if (line != null) d.line(line, "gone" to true)
 }
 
-fun Store.duplicate(cards: List<Card>, wall: String): List<String> {
+/** Copies of cards beside them. */
+fun Store.duplicate(cards: List<Card>, wall: String): List<String> =
+    if (cards.isEmpty()) emptyList() else bounds(cards.map { it.box }).let { copies(cards, wall, Point(it.x + 28, it.y + 28)) }
+
+/** Whether a wall's card may go on a wall: not on its own, nor on one inside it. */
+private fun Store.mayGo(c: Card, wall: String) = c.type != Type.wall || c.to !in trail(wall)
+
+/** New cards like these on a wall, as they stand to one another, the first corner at a point, with the lines between them. */
+fun Store.copies(cards: List<Card>, wall: String, at: Point): List<String> {
+    val go = cards.filter { mayGo(it, wall) }.sortedBy { it.z }
+    if (go.isEmpty()) return emptyList()
+    val from = bounds(go.map { it.box })
     val z = top(wall) + 1
     val now = LinkedHashMap<String, String>()
     edit { d ->
-        for (c in cards) {
-            val fields = HashMap(c.fields)
+        go.forEachIndexed { i, c ->
+            val fields = HashMap(c.like)
             if (c.type == Type.wall) fields["to"] = copyWall(d, c.to)
-            fields += mapOf("x" to c.x + 28, "y" to c.y + 28, "z" to z)
+            fields += mapOf("wall" to wall, "gone" to false, "x" to rounded(at.x + c.x - from.x), "y" to rounded(at.y + c.y - from.y), "z" to z + i)
             now[c.id] = d.add(Kind.card, fields)
         }
-        for (l in linesOf(wall)) {
-            d.add(Kind.line, mapOf("wall" to wall, "a" to (now[l.a] ?: continue), "b" to (now[l.b] ?: continue), "text" to l.text, "gone" to false))
+        for (l in state.lines.values) {
+            if (!l.gone) d.add(Kind.line, l.like + mapOf("wall" to wall, "a" to (now[l.a] ?: continue), "b" to (now[l.b] ?: continue)))
         }
     }
     return now.values.toList()
 }
+
+/** Cards that were cut are back, on this wall: the same ones, with their history and what was said about them. */
+fun Store.bring(cards: List<Card>, wall: String, at: Point): List<String> {
+    val go = cards.filter { mayGo(it, wall) }.sortedBy { it.z }
+    if (go.isEmpty()) return emptyList()
+    val from = bounds(go.map { it.box })
+    val ids = go.map { it.id }
+    val z = top(wall) + 1
+    edit { d ->
+        go.forEachIndexed { i, c ->
+            d.card(c.id, "wall" to wall, "gone" to false, "x" to rounded(at.x + c.x - from.x), "y" to rounded(at.y + c.y - from.y), "z" to z + i)
+            if (c.type == Type.wall) d.wall(c.to, "gone" to false)
+        }
+        for (l in state.lines.values) if (!l.gone && l.a in ids && l.b in ids) d.line(l.id, "wall" to wall)
+    }
+    return ids
+}
+
+/** Cards as words, for any other app. A table on its own goes as cells, which a spreadsheet takes. */
+fun Store.wordsOf(cards: List<Card>): String = cards.ordered(reading(60.0)).map { c ->
+    when (c.type) {
+        Type.table -> if (cards.size > 1) TableText.markdown(c.text) else c.text
+        Type.task -> if (cards.size > 1) "[${if (c.done) "x" else " "}] ${c.text}" else c.text
+        Type.link -> if (cards.size > 1 && c.text.isNotEmpty()) "${bare(c.text)}\n${c.url}" else c.url
+        Type.palette -> c.colors.joinToString(" ")
+        Type.wall -> title(c.to)
+        Type.image -> listOf(c.caption.ifEmpty { c.text }, c.url).filter { it.isNotEmpty() }.joinToString("\n")
+        Type.ink -> ""
+        else -> bare(c.text)
+    }
+}.filter { it.isNotEmpty() }.joinToString("\n\n")
+
+/** Turns a line the other way. */
+fun Store.turn(line: Line) = edit { it.line(line.id, "a" to line.b, "b" to line.a) }
 
 /** Takes cards to another wall, below what is there, keeping their places beside each other. */
 fun Store.move(chosen: List<Card>, from: String, to: String) {

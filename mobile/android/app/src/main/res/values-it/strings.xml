@@ -207,4 +207,12 @@
     <string name="crop">Ritaglia</string>
     <string name="whole_picture">Immagine intera</string>
     <string name="the_part_that_stays">La parte che resta</string>
+    <string name="copy">Copia</string>
+    <string name="cut">Taglia</string>
+    <string name="paste">Incolla</string>
+    <string name="dashed">Tratteggiata</string>
+    <string name="one_arrow">Una freccia</string>
+    <string name="two_arrows">Due frecce</string>
+    <string name="no_arrows">Senza frecce</string>
+    <string name="the_other_way">Nell\'altro verso</string>
 </resources>

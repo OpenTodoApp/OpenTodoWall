@@ -208,4 +208,59 @@ class StoreTest {
         assertEquals(ServerAddress.Result.Ok("https://wall.example.com", false), ServerAddress.parse("wall.example.com/"))
         assertEquals(ServerAddress.Result.Ok("http://192.168.1.4:8080", true), ServerAddress.parse("http://192.168.1.4:8080"))
     }
+
+    @Test fun whatIsCopiedGoesAnywhere() = with { s ->
+        var here = ""
+        var there = ""
+        var inner = ""
+        var ids = emptyList<String>()
+        s.edit { d ->
+            here = d.newWall("Here")
+            there = d.newWall("There")
+            inner = d.newWall("Inner")
+            val a = d.newOn(here, "type" to "note", "text" to "**a**", "locked" to true)
+            val b = d.newOn(here, "type" to "task", "text" to "b", "x" to 400.0)
+            val c = d.newOn(here, "type" to "wall", "to" to inner, "y" to 400.0)
+            ids = listOf(a, b, c)
+            d.add(Kind.line, mapOf("wall" to here, "a" to a, "b" to b, "text" to "so", "color" to "red", "style" to "dashed", "ends" to "both"))
+        }
+        fun cards() = ids.map { s.state.cards.getValue(it) }
+        assertEquals("a\n\n[ ] b\n\nInner", s.wordsOf(cards()))
+        val made = s.copies(cards(), there, Point(100.0, 50.0))
+        assertEquals(listOf(100.0 to 50.0, 500.0 to 50.0, 100.0 to 450.0), made.map { s.card(it)!! }.sortedBy { it.y }.map { it.x to it.y })
+        assertFalse(s.card(made[0])!!.locked)
+        val line = s.linesOf(there).single()
+        assertEquals(listOf("so", "red", "dashed", "both"), listOf(line.text, line.color, line.style, line.ends))
+        s.turn(line)
+        assertEquals(line.b to line.a, s.linesOf(there).single().let { it.a to it.b })
+        // A wall goes neither on itself nor in one it holds.
+        assertEquals(2, s.copies(cards(), inner, Point(0.0, 0.0)).size)
+        s.undo()
+        // Cut and pasted, they are the same cards.
+        s.lock(listOf(cards()[0]))
+        s.remove(cards())
+        assertEquals(emptyList<Card>(), s.cardsOf(here))
+        assertEquals(ids.toSet(), s.bring(cards(), there, Point(0.0, 900.0)).toSet())
+        assertTrue(s.isOpen(inner))
+        assertEquals(2, s.linesOf(there).size)
+        s.undo()
+        assertEquals(3, s.cardsOf(there).size)
+    }
+
+    @Test fun aDrawingStaysWhereItWasDrawn() = with { s ->
+        var wall = ""
+        var ink = ""
+        s.edit { d ->
+            wall = d.newWall("W")
+            d.newOn(wall, "type" to "zone", "size" to "column", "w" to 314.0, "h" to 300.0)
+            d.newOn(wall, "type" to "note", "text" to "a", "x" to 22.0, "y" to 66.0, "w" to 270.0)
+            ink = d.newOn(wall, "type" to "ink", "x" to 30.0, "y" to 70.0, "w" to 100.0, "h" to 20.0)
+        }
+        fun at() = s.card(ink)!!.let { listOf(it.x, it.y, it.w) }
+        assertEquals(listOf(30.0, 70.0, 100.0), at())
+        s.tidyUp(wall)
+        val zone = s.cardsOf(wall).first()
+        assertEquals(listOf(zone.x + 30, zone.y + 70, 100.0), at())
+        assertNull(s.columnUnder(listOf(s.card(ink)!!), Point(100.0, 100.0), wall))
+    }
 }

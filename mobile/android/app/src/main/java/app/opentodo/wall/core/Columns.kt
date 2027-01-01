@@ -15,6 +15,9 @@ object Column {
     const val LEAST = 130.0
 }
 
+/** What a column puts in order: a drawing lies over it, where it was drawn. */
+val Card.inOrder get() = type != Type.zone && type != Type.ink
+
 val Card.isColumn get() = type == Type.zone && size == Column.SIZE
 
 /** It as wide as given: what has a shape keeps it, a palette keeps its height, and words find their own. */
@@ -38,7 +41,7 @@ fun settled(before: List<Card>, after: List<Card>): List<Card> {
     val was = before.associateBy { it.id }
     val touchedNow = after.associateBy { it.id }
     val now = before.map { touchedNow[it.id] ?: it } + after.filter { it.id !in was }
-    val all = now.filter { it.type != Type.zone && !it.gone }
+    val all = now.filter { it.inOrder && !it.gone }
     val taken = HashSet<String>()
     val made = ArrayList<Card>()
     for (zone in now) {
@@ -60,7 +63,7 @@ fun settled(before: List<Card>, after: List<Card>): List<Card> {
             // One that grew is where it was among the others.
             mine += c to (if (stays) o else c).box.middle
         }
-        if (held != null && after.any { c -> c.gone && was[c.id]?.let { held.holds(it.box.middle) } == true }) touched = true
+        if (held != null && after.any { c -> c.gone && c.inOrder && was[c.id]?.let { held.holds(it.box.middle) } == true }) touched = true
         if (!touched) continue
         // What becomes a column is read as it stood: in rows.
         val slack = if (old?.isColumn != false) 0.0 else 60.0
@@ -73,4 +76,8 @@ fun settled(before: List<Card>, after: List<Card>): List<Card> {
 fun columnAt(cards: List<Card>, p: Point): Card? = cards.firstOrNull { it.isColumn && it.box.holds(p) }
 
 /** The column a card is in, or is. */
-fun columnOf(cards: List<Card>, card: Card): Card? = if (card.type == Type.zone) card.takeIf { it.isColumn } else columnAt(cards, card.box.middle)
+fun columnOf(cards: List<Card>, card: Card): Card? = when (card.type) {
+    Type.zone -> card.takeIf { it.isColumn }
+    Type.ink -> null
+    else -> columnAt(cards, card.box.middle)
+}

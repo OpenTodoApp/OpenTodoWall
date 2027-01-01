@@ -34,8 +34,9 @@ import app.opentodo.wall.core.bounds
 import app.opentodo.wall.core.box
 import app.opentodo.wall.core.captionHeight
 import app.opentodo.wall.core.carried
-import app.opentodo.wall.core.columnAt
+import app.opentodo.wall.core.Line
 import app.opentodo.wall.core.columnOf
+import app.opentodo.wall.core.columnUnder
 import app.opentodo.wall.core.connect
 import app.opentodo.wall.core.draw
 import app.opentodo.wall.core.drop
@@ -338,7 +339,7 @@ class BoardView(context: Context, val desk: Desk) : FrameLayout(context) {
             if (l.a in by.hidden || l.b in by.hidden) continue
             val (a, b) = (boxes[l.a] ?: continue) to (boxes[l.b] ?: continue)
             val r = bounds(listOf(a, b))
-            if (r.meets(seen)) dimmed(isFound(l.a) && isFound(l.b), r) { p.line(l.text, a, b, l.id == by.line) }
+            if (r.meets(seen)) dimmed(isFound(l.a) && isFound(l.b), r) { p.line(l, a, b, l.id == by.line) }
         }
         for (c in sheet.cards) {
             val r = boxes.getValue(c.id)
@@ -399,7 +400,7 @@ class BoardView(context: Context, val desk: Desk) : FrameLayout(context) {
             for (l in store.linesOf(desk.wall)) {
                 if (l.a !in shown && l.b !in shown) continue
                 val (a, b) = (all[l.a] ?: continue) to (all[l.b] ?: continue)
-                g.drawPath(wire(box(a), box(b)), line(colours.muted, 2.2 * cam.z))
+                wire(g, box(a), box(b), l, line(if (l.color.isEmpty()) colours.muted else colours.ink(l.color, ""), 2.2 * cam.z))
             }
         }
         val chosen = desk.chosen
@@ -422,7 +423,7 @@ class BoardView(context: Context, val desk: Desk) : FrameLayout(context) {
             g.drawRoundRect(cam.screen(it.box).grown(3.0).rect, k, k, line(colours.accentText, 3.0))
         }
         when (val d = drag) {
-            is Drag.Wire -> g.drawPath(wire(box(d.from), d.over?.let(::box) ?: Box(d.to.x, d.to.y, 0.0, 0.0)), line(colours.accentText, 3 * cam.z))
+            is Drag.Wire -> wire(g, box(d.from), d.over?.let(::box) ?: Box(d.to.x, d.to.y, 0.0, 0.0), null, line(colours.accentText, 3 * cam.z))
             is Drag.Lasso -> {
                 val r = cam.screen(d.box).rect
                 fill.color = colours.accentText and 0xffffff or (0x1a shl 24)
@@ -462,18 +463,25 @@ class BoardView(context: Context, val desk: Desk) : FrameLayout(context) {
         return Triple(c, Point(r.right, r.bottom), Point(r.right + 14, r.middle.y))
     }
 
-    private fun wire(a: Box, b: Box): Path {
+    /** A line that ends at what moves, as it will be. */
+    private fun wire(g: Canvas, a: Box, b: Box, l: Line?, brush: Paint) {
         val c = Curve(a, b)
         val (cs, sn) = cos(c.turn) to sin(c.turn)
         val (from, one, two, to) = listOf(c.from, c.c1, c.c2, c.to).map(cam::screen)
-        return Path().apply {
+        if (l?.style == "dashed") (7 * cam.z).toFloat().let { brush.pathEffect = DashPathEffect(floatArrayOf(it, it), 0f) }
+        g.drawPath(Path().apply {
             moveTo(from.x, from.y)
             cubicTo(one.x, one.y, two.x, two.y, to.x, to.y)
+        }, brush)
+        brush.pathEffect = null
+        fun arrow(p: Point, k: Int) = g.drawPath(Path().apply {
             for (s in intArrayOf(1, -1)) {
-                moveTo(to.x, to.y)
-                cam.screen(Point(c.to.x - cs * 10 + s * sn * 6, c.to.y - sn * 10 - s * cs * 6)).let { lineTo(it.x, it.y) }
+                cam.screen(p).let { moveTo(it.x, it.y) }
+                cam.screen(Point(p.x - k * (cs * 10 - s * sn * 6), p.y - k * (sn * 10 + s * cs * 6))).let { lineTo(it.x, it.y) }
             }
-        }
+        }, brush)
+        if (l?.ends != "none") arrow(c.to, 1)
+        if (l?.ends == "both") arrow(c.from, -1)
     }
 
     /** Draws the cards that move by themselves, to follow the finger without drawing the wall again. */
@@ -1102,7 +1110,7 @@ class BoardView(context: Context, val desk: Desk) : FrameLayout(context) {
         var (dx, dy) = x to y
         guides = emptyList()
         // Over a column they get a place in it.
-        val into = if (door != null || d.cards.any { it.type == Kinds.zone }) null else columnAt(cards, w)
+        val into = if (door != null) null else store.columnUnder(d.cards, w, desk.wall)
         if (door == null && into == null && cam.z > 0.2) {
             val s = snap(bounds(d.cards.map { it.box }).moved(x, y), d.others, 7 / cam.z)
             dx += s.dx

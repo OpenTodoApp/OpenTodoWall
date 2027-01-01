@@ -231,6 +231,10 @@ class Session private constructor(
 
     /** The names of what was too large, or could not be read. */
     var refused by mutableStateOf(emptyList<String>())
+
+    /** The cards copied last, to be pasted on any wall. Cut, they went from where they were. */
+    class Clip(val ids: List<String>, val cut: Boolean)
+    var clip: Clip? = null
     private var copying: Job? = null
     private var drawing: Job? = null
 

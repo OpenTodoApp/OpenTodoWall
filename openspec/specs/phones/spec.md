@@ -70,10 +70,34 @@ What the web app can do with a card, the app SHALL do by touch: columns that mak
 - **WHEN** the person holds a card over a column
 - **THEN** its cards make room, and the card takes the place that is free when it is let go
 
+#### Scenario: A drawing over a column
+
+- **WHEN** a drawing lies over a column whose cards are put in order
+- **THEN** it stays where it was drawn, and goes along when the column is moved
+
+#### Scenario: How a line looks
+
+- **WHEN** the person taps a line
+- **THEN** they can give it words, one of the pens' colours, dashes, an arrow at one end, at both or at none, and turn it the other way
+
 #### Scenario: One picture after another
 
 - **WHEN** a picture is open and the person swipes sideways
 - **THEN** the next picture of the wall is there, in the order of the page
+
+### Requirement: Copy and paste
+
+Cards that are copied or cut SHALL go on any wall, with the lines between them, and as words in any other app. Cut and pasted, they SHALL be the same cards. Paste SHALL put there what was copied last, here or in another app. A wall SHALL go neither on itself nor on a wall inside it.
+
+#### Scenario: To another wall
+
+- **WHEN** the person cuts two cards joined by a line, opens another wall and pastes
+- **THEN** both are there with their line, where there is room, and one undo takes them back
+
+#### Scenario: From another app
+
+- **WHEN** the person copies words or a picture in another app after copying cards
+- **THEN** paste adds the words or the picture
 
 ### Requirement: Drawing
 

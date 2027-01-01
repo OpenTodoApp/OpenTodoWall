@@ -74,7 +74,6 @@ import app.opentodo.wall.core.Order
 import app.opentodo.wall.core.Selected
 import app.opentodo.wall.core.Sync
 import app.opentodo.wall.core.Type as Kinds
-import app.opentodo.wall.core.bare
 import app.opentodo.wall.core.hasPicture
 import app.opentodo.wall.core.isColumn
 import app.opentodo.wall.core.links
@@ -86,7 +85,16 @@ import kotlinx.coroutines.delay
 fun browse(c: Context, url: String) {
     try { c.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: android.content.ActivityNotFoundException) {}
 }
-fun copy(c: Context, words: String) = c.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Wall", words))
+fun copy(c: Context, words: String, label: String = "Wall") = c.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(label, words))
+
+/** What cards are called among what was copied, to tell them from what another app copied after them. */
+private const val CARDS = "Cards of Wall"
+private fun paste(c: Context, desk: Desk) {
+    val board = c.getSystemService(ClipboardManager::class.java)
+    if (desk.session.clip != null && board.primaryClipDescription?.label == CARDS) return desk.paste()
+    val copied = board.primaryClip ?: return
+    desk.session.launch { desk.put(desk.session.cards(Incoming.of(c, copied))) }
+}
 
 /** A wall, and what one does on it. */
 @Composable
@@ -174,7 +182,18 @@ fun BoardScreen(session: Session, place: Asked.Wall, home: () -> Unit) {
                     1 -> Writing(desk, store.card(desk.writing?.id ?: "")?.type)
                     2 -> Pens(desk)
                     3 -> Floating {
+                        session.version
+                        val line = desk.lineNow
                         Key(R.drawable.ic_pencil, R.string.words_on_the_line) { desk.line?.let { desk.naming = Desk.Naming.OfLine(it) } }
+                        Paints(Ink.colours.map { it to Names.ink(it) }, { colours.ink(it, "") }) { desk.drawLine("color" to it) }
+                        val isDashed = line?.style == "dashed"
+                        Key(R.drawable.ic_dashed, R.string.dashed, tint = (if (isDashed) colours.accentText else colours.text).color) { desk.drawLine("style" to if (isDashed) "" else "dashed") }
+                        when (line?.ends) {
+                            "both" -> Key(R.drawable.ic_both, R.string.two_arrows) { desk.drawLine("ends" to "none") }
+                            "none" -> Key(R.drawable.ic_none, R.string.no_arrows) { desk.drawLine("ends" to "") }
+                            else -> Key(R.drawable.ic_send, R.string.one_arrow) { desk.drawLine("ends" to "both") }
+                        }
+                        Key(R.drawable.ic_turn, R.string.the_other_way) { desk.turnLine() }
                         Key(R.drawable.ic_trash, R.string.delete) { desk.remove() }
                     }
                     4 -> Chosen(desk) { isMoving = true }
@@ -300,7 +319,12 @@ private fun Tools(desk: Desk, capture: (Way) -> Unit) {
         Box {
             Key(R.drawable.ic_plus, R.string.add, Modifier.testTag("add")) { menu = true }
             fun pick(act: () -> Unit): () -> Unit = { menu = false; act() }
+            val context = LocalContext.current
             DropdownMenu(menu, { menu = false }) {
+                if (context.getSystemService(ClipboardManager::class.java).hasPrimaryClip()) {
+                    Choice(R.string.paste, R.drawable.ic_paste, act = pick { paste(context, desk) })
+                    HorizontalDivider()
+                }
                 Choice(R.string.camera, R.drawable.ic_camera, act = pick { capture(Way.camera) })
                 Choice(R.string.voice, R.drawable.ic_mic, act = pick { capture(Way.voice) })
                 Choice(R.string.file, R.drawable.ic_clip, act = pick { capture(Way.file) })
@@ -403,7 +427,7 @@ private fun Chosen(desk: Desk, move: () -> Unit) {
         else if (cards.any { it.type == Kinds.ink && !it.locked }) Paints(Ink.colours.map { it to Names.ink(it) }, { colours.ink(it, "") }) { desk.colour(Kinds.ink, it) }
         val inColumn = desk.column != null
         if (inColumn) Key(R.drawable.ic_plus, R.string.add_a_note, Modifier.testTag("add here")) { desk.write(Desk.New.note) }
-        else Key(R.drawable.ic_copy, R.string.duplicate) { desk.duplicate() }
+        else Key(R.drawable.ic_double, R.string.duplicate) { desk.duplicate() }
         Box {
             Key(R.drawable.ic_more, R.string.more) { more = true }
             fun pick(act: () -> Unit): () -> Unit = { more = false; act() }
@@ -411,7 +435,9 @@ private fun Chosen(desk: Desk, move: () -> Unit) {
                 for (row in Names.aligned.chunked(4)) Row(Modifier.padding(horizontal = 8.dp)) { for ((how, icon, name) in row) Key(icon, name) { desk.align(how) } }
             }
             DropdownMenu(more, { more = false }) {
-                if (inColumn) Choice(R.string.duplicate, R.drawable.ic_copy, act = pick { desk.duplicate() })
+                Choice(R.string.copy, R.drawable.ic_copy, act = pick { copy(context, desk.clip(cut = false), CARDS) })
+                if (!isLocked) Choice(R.string.cut, R.drawable.ic_cut, act = pick { copy(context, desk.clip(cut = true), CARDS) })
+                if (inColumn) Choice(R.string.duplicate, R.drawable.ic_double, act = pick { desk.duplicate() })
                 if (!isLocked) {
                     if (cards.size > 1) Choice(R.string.arrange, R.drawable.ic_left, act = pick { arranging = true })
                     Choice(R.string.to_the_front, R.drawable.ic_front, act = pick { desk.layer(front = true) })
@@ -438,7 +464,6 @@ private fun Chosen(desk: Desk, move: () -> Unit) {
                     if (one.type == Kinds.link && !one.locked) Choice(R.string.edit, R.drawable.ic_pencil, act = pick { desk.enter(one) })
                     if (one.type == Kinds.image && one.colors.isNotEmpty()) Choice(R.string.take_its_colours, R.drawable.ic_drop, act = pick { desk.palette() })
                     if (one.type == Kinds.note && tasksIn(one.text).first.isNotEmpty()) Choice(R.string.make_tasks, R.drawable.ic_task, act = pick { desk.makeTasks() })
-                    if (one.text.isNotEmpty()) Choice(R.string.copy_the_words, R.drawable.ic_copy, act = pick { copy(context, bare(one.text)) })
                 }
             }
         }

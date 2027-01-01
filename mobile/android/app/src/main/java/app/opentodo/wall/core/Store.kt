@@ -205,7 +205,7 @@ class Store(val kept: Kept, val clock: Clock, private val scope: CoroutineScope,
         val copy = d.add(Kind.wall, mapOf("title" to (title ?: title(wall)), "gone" to false))
         val now = HashMap<String, String>()
         for (c in cardsOf(wall)) {
-            val fields = HashMap(c.fields)
+            val fields = HashMap(c.like)
             if (c.type == Type.wall) {
                 if (c.to in seen || c.to == wall) continue
                 fields["to"] = copyWall(d, c.to, seen = seen + wall)
@@ -214,7 +214,7 @@ class Store(val kept: Kept, val clock: Clock, private val scope: CoroutineScope,
             now[c.id] = d.add(Kind.card, fields)
         }
         for (l in linesOf(wall)) {
-            d.add(Kind.line, mapOf("wall" to copy, "a" to (now[l.a] ?: continue), "b" to (now[l.b] ?: continue), "text" to l.text, "gone" to false))
+            d.add(Kind.line, l.like + mapOf("wall" to copy, "a" to (now[l.a] ?: continue), "b" to (now[l.b] ?: continue)))
         }
         return copy
     }

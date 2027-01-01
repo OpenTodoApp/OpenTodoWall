@@ -47,9 +47,10 @@ fun tidy(all: List<Card>, chosen: List<Card>, order: Order): List<Card> {
     fun fill(zone: Card, cards: List<Card>, x: Double, y: Double, w: Double): List<Card> {
         if (zone.isColumn) {
             // By colour the order is another; as one reads, it is the one it has.
-            val one = if (order == Order.colour) pack(cards, order, x + SIDE, y + TITLE, COLUMN).first
-            else cards.map { it.copy(x = it.x + x - zone.x, y = it.y + y - zone.y) }
-            return settled(emptyList(), listOf(zone.copy(x = x, y = y)) + one)
+            fun moved(c: Card) = c.copy(x = c.x + x - zone.x, y = c.y + y - zone.y)
+            val (its, over) = cards.partition { it.inOrder }
+            val one = if (order == Order.colour) pack(its, order, x + SIDE, y + TITLE, COLUMN).first else its.map(::moved)
+            return settled(emptyList(), listOf(zone.copy(x = x, y = y)) + one) + over.map(::moved)
         }
         val (placed, bottom) = pack(cards, order, x + SIDE, y + TITLE, w - 2 * SIDE)
         return listOf(zone.copy(x = x, y = y, w = w, h = maxOf(140.0, bottom - y + SIDE))) + placed
