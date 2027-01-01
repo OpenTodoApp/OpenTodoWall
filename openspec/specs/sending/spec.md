@@ -39,7 +39,7 @@ A phone app SHALL be able to send notes, links, pictures and files while it is c
 
 #### Scenario: A phone is lost
 
-- **WHEN** the owner changes the password, or deletes the phone in Account
+- **WHEN** the owner changes the password, or deletes the phone in Settings
 - **THEN** its key opens nothing
 
 ### Requirement: From the browser

@@ -7,7 +7,7 @@ The person's OpenTodo and Read, connected to their Wall.
 
 ### Requirement: Connecting is optional
 
-Each app SHALL be connected in Account with its address and a token, checked before it is kept. Without one, nothing of that app SHALL show.
+Each app SHALL be connected in Settings with its address and a token, checked before it is kept. Without one, nothing of that app SHALL show.
 
 #### Scenario: Wrong token
 

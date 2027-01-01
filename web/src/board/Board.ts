@@ -1,3 +1,4 @@
+import { onTheme } from '../theme'
 import { merge } from '../data/merge'
 import type { Card, Line } from '../data/model'
 import type { Pictures } from '../data/pictures'
@@ -216,17 +217,15 @@ export class Board {
     // A phone's keyboard covers the wall on iOS, and makes it smaller on Android.
     const phone = window.visualViewport
     phone?.addEventListener('resize', this.clear)
-    const night = matchMedia('(prefers-color-scheme: dark)')
     const recolour = () => {
       this.colours = coloursOf(stage)
       this.repaint()
     }
-    night.addEventListener('change', recolour)
     pictures.onLoad = () => this.repaint()
     this.stops.push(
       () => size.disconnect(),
       () => phone?.removeEventListener('resize', this.clear),
-      () => night.removeEventListener('change', recolour),
+      onTheme(recolour),
       store.subscribe(() => this.changed()),
       () => store.leaving.delete(this.save),
     )

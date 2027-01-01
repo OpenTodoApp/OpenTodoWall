@@ -104,7 +104,7 @@ export function Menu({
               role="menuitemradio"
               className={`dot paper-${name || 'white'}`}
               aria-label={label}
-              title={label}
+              data-tip={label}
               aria-checked={paper === name}
               aria-pressed={paper === name}
               onClick={() => onRun(() => onPaper(name))}

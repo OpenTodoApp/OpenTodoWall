@@ -1,8 +1,10 @@
 import { useState } from 'react'
-import type { OtherApp } from './api'
+import type { OtherApp, Person } from './api'
 import type { Wall } from './data/model'
 import type { Store } from './data/store'
 import { t } from './i18n'
+import { initials } from './people'
+import { SETTINGS } from './settings/Settings'
 import { Button, hasMark, Icon, Mark, type MarkedApp } from './ui/ui'
 
 const NAMES: Record<MarkedApp, string> = {
@@ -33,8 +35,9 @@ export function Side({
   onHome,
   onNew,
   onCopy,
-  onAccount,
-  onAbout,
+  me,
+  settings,
+  onSettings,
   onClose,
 }: {
   store: Store
@@ -49,8 +52,10 @@ export function Side({
   onHome: () => void
   onNew: () => void
   onCopy: (id: string) => void
-  onAccount: () => void
-  onAbout: () => void
+  me: Person
+  /** The settings are shown, and what shows them: all, or one section. */
+  settings: boolean
+  onSettings: (to: string) => void
   onClose: () => void
 }) {
   const [trash, setTrash] = useState(false)
@@ -66,7 +71,7 @@ export function Side({
           type="button"
           className="row"
           style={{ paddingInlineStart: 8 + depth * 20 }}
-          aria-current={w.id === wall && !home ? 'page' : undefined}
+          aria-current={w.id === wall && !home && !settings ? 'page' : undefined}
           onClick={() => onWall(w.id)}
         >
           <Icon name="wall" />
@@ -128,26 +133,18 @@ export function Side({
                 <small>{deleted.length}</small>
               </button>
             )}
-            {wall && !home && !store.door(wall) && store.cardsOf(wall).length > 0 && (
+            {wall && !home && !settings && !store.door(wall) && store.cardsOf(wall).length > 0 && (
               <button type="button" className="row" onClick={() => onCopy(wall)}>
                 <Icon name="copy" />
                 <span>{t.copyWall}</span>
               </button>
             )}
-            {!home && !store.door(wall) && store.tops().length > 1 && (
+            {!home && !settings && !store.door(wall) && store.tops().length > 1 && (
               <button type="button" className="row" onClick={() => store.edit((d) => d.wall(wall, { gone: true }))}>
                 <Icon name="close" />
                 <span>{t.deleteWall}</span>
               </button>
             )}
-            <button type="button" className="row" onClick={onAccount}>
-              <Icon name="person" />
-              <span>{t.account}</span>
-            </button>
-            <button type="button" className="row" onClick={onAbout}>
-              <Icon name="info" />
-              <span>{t.aboutWall}</span>
-            </button>
             {others.length > 0 && (
               <nav className="others" aria-label={t.yourApps}>
                 {named(others).map((a) => (
@@ -157,6 +154,20 @@ export function Side({
                 ))}
               </nav>
             )}
+            <div className="me">
+              <button type="button" className="row" onClick={() => onSettings(`${SETTINGS}/account`)}>
+                <span className="face" aria-hidden="true">
+                  {initials(me.name)}
+                </span>
+                <span>{me.name}</span>
+              </button>
+              <Button
+                icon="settings"
+                label={t.settings}
+                aria-current={settings ? 'page' : undefined}
+                onClick={() => onSettings(SETTINGS)}
+              />
+            </div>
           </footer>
         )}
       </aside>

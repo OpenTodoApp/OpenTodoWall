@@ -59,7 +59,7 @@ func (s *Server) keepLink(ctx context.Context, app string, l *linked) error {
 // A visitor of the demo must not choose what the demo's server reaches.
 var errDemoApp = &failure{http.StatusForbidden, "demo_app", "The demo connects to no other app."}
 
-var errNotLinked = &failure{http.StatusConflict, "not_linked", "Connect the app first, in Account."}
+var errNotLinked = &failure{http.StatusConflict, "not_linked", "Connect the app first, in Settings."}
 
 // reach is the way to a connected app.
 func (s *Server) reach(ctx context.Context, app string) (*family.Link, *linked, error) {

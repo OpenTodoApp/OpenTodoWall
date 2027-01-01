@@ -134,7 +134,14 @@ the menu key) goes to everything that can be done with it; the arrows go along t
 <kbd>Esc</kbd> and then <kbd>Tab</kbd> leave the wall for the buttons around it. To read a wall from top to bottom, find
 "See as a page" with <kbd>/</kbd>.
 
+## Settings
+
+Press the wheel at the bottom of the side. Your name, address, password and language are in **Account**, light or dark in
+**Appearance**. Language and appearance are kept on each device: the phone can be dark and the computer light.
+
 ## Every key
+
+<kbd>?</kbd> shows them in Wall, under **Settings › Keyboard**.
 
 | Key | | Key | |
 | --- | --- | --- | --- |

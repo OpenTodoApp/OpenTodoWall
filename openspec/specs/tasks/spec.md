@@ -30,7 +30,7 @@ While OpenTodo cannot be reached, cards SHALL show what was last seen, and what 
 
 ### Requirement: New tasks from a wall
 
-A task written on a wall, and the lines of a list or note made into tasks, SHALL be made in OpenTodo once each, in the project chosen in Account.
+A task written on a wall, and the lines of a list or note made into tasks, SHALL be made in OpenTodo once each, in the project chosen in Settings.
 
 #### Scenario: The answer is lost
 
