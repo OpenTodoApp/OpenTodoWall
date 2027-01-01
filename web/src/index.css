@@ -2105,8 +2105,10 @@ dialog.panel[open]::backdrop,
   display: block;
   width: 100%;
   margin-bottom: 10px;
+}
+.page.many .card:not(.card-image) {
   content-visibility: auto;
-  contain-intrinsic-size: auto 160px;
+  contain-intrinsic-size: auto 60px;
 }
 .page .bricks {
   display: flex;
