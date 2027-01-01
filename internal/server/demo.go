@@ -34,7 +34,7 @@ const (
 	demoEach = 3
 	// demoRoom is the most bytes a visitor may send: 40 of them must fit on the disk.
 	demoRoom = 50 << 20
-	// demoPicture is the largest picture the demo takes; the app says so before it sends one (Shell.tsx).
+	// demoPicture is the largest picture the demo takes; and the largest file.
 	demoPicture = 10 << 20
 	// demoFolder holds the sandboxes, in the data folder; it is emptied when the server starts.
 	demoFolder = "demo"

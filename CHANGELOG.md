@@ -7,6 +7,13 @@ until 1.0, a new 0.x may need a step, and it is written here.
 
 - **Apps for iPhone, iPad and Android,** native: walls by touch, without a network too, and a second to keep words, a photo, a
   file or your voice, from the app, the share menu or a widget. They are in no store yet.
+- **Heavy photos are made light:** a photo of a camera becomes about 1 MB on your device before it is sent, and stays sharp on a
+  large screen. Your server no longer fills up with originals. To keep those too, to download, choose **The original too** in
+  **Settings → Pictures and files**.
+- **Limits for your server,** in the same place, with the space in use: 10 GB for all pictures and files, 50 MB for one file
+  (it was 200), both yours to change. A picture may have 10 MB (it was 40), which only one that moves, such as a GIF, can reach.
+  **What is on your server already stays as it is,** also when it is over these limits. If you have more than 10 GB there, or
+  add files of more than 50 MB, raise the limits after you update.
 - **Unsorted:** a tray beside each wall, for what has no place yet. Write, paste or drop things in it and drag them on the wall
   later, or drag cards off the wall into it. Press the tray at the top, or <kbd>U</kbd>.
 - **Your own templates:** save any wall as a template from the menu of its symbol. New walls begin from it, and **All walls**

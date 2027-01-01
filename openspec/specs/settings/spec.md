@@ -7,7 +7,7 @@ Where the owner says how Wall is for them, laid out as in OpenTodo and Read.
 
 ### Requirement: A page of their own
 
-The settings SHALL be a page beside the sidebar, at `/settings`, with each section at `/settings/<section>`: Account, Appearance, Keyboard, OpenTodo, OpenTodo Read, Claude and agents, and About set apart. In a wide window the list of sections SHALL stand beside the one open; in a narrow one it SHALL be a page, and each section another with a way back. Leaving them SHALL show the wall that was open. Guests SHALL have none, and the demo only what works there.
+The settings SHALL be a page beside the sidebar, at `/settings`, with each section at `/settings/<section>`: Account, Appearance, Keyboard, Pictures and files, OpenTodo, OpenTodo Read, Claude and agents, and About set apart. In a wide window the list of sections SHALL stand beside the one open; in a narrow one it SHALL be a page, and each section another with a way back. Leaving them SHALL show the wall that was open. Guests SHALL have none, and the demo only what works there.
 
 #### Scenario: An address kept
 
@@ -50,3 +50,17 @@ A section SHALL list every key and what it does. `?` SHALL open it.
 
 - **WHEN** the owner presses `?` on a wall
 - **THEN** the list of keys shows
+
+### Requirement: Pictures and files
+
+A section SHALL show the space pictures and files take, and let the owner choose the most they may take (10 GB until they do), the largest file (50 MB, at most 200 MB), and whether the originals of heavy photos are kept (they are not). The demo SHALL NOT have it.
+
+#### Scenario: How much there is
+
+- **WHEN** the owner opens the section
+- **THEN** it says how much is used, of how much
+
+#### Scenario: A limit that cannot be
+
+- **WHEN** a limit outside of these is sent
+- **THEN** the answer is 400 `room`, and nothing changes

@@ -1,7 +1,6 @@
 import type { Card } from './model'
 
-/** What the server takes of a file that is not a picture (internal/server/files.go). */
-export const MOST = 200 << 20
+export const MB = 1 << 20
 
 type Plays = 'video' | 'audio' | 'pdf' | ''
 const KINDS: Record<string, Plays> = { pdf: 'pdf' }

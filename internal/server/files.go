@@ -12,20 +12,12 @@ import (
 	"github.com/OpenTodoApp/OpenTodoWall/internal/store"
 )
 
-// maxFile is the largest file on a wall that is not a picture. The app says so before it sends one
-// (web/src/data/files.ts).
-const maxFile = 200 << 20
-
 func (s *Server) fileRoutes() {
-	most, theirs := int64(maxFile), int64(maxFile)
-	if s.Demo {
-		most = demoPicture
-	}
 	s.handle("GET /api/v1/files/{hash}", signedIn, s.file)
-	s.handle("PUT /api/v1/files/{hash}", signedIn.upTo(most), s.addFile)
+	s.handle("PUT /api/v1/files/{hash}", signedIn.upTo(maxFile), s.addFile)
 	s.handle("POST /api/v1/fetch-file", signedIn, s.fetchFile)
 	s.handle("GET /api/v1/g/{share}/files/{hash}", guests("view"), s.guestShown(s.file))
-	s.handle("PUT /api/v1/g/{share}/files/{hash}", guests("edit").upTo(theirs), s.guestSent(s.addFile))
+	s.handle("PUT /api/v1/g/{share}/files/{hash}", guests("edit").upTo(maxFile), s.guestSent(s.addFile))
 }
 
 // opens are the kinds a browser shows or plays without running anything of the file as a page of this site. Every other
@@ -57,7 +49,7 @@ func (s *Server) addFile(w http.ResponseWriter, r *http.Request, _ *visitor) err
 	if err != nil {
 		return err
 	}
-	return s.keepFile(w, r, fileKind(head), body)
+	return s.keepFile(w, r, fileKind(head), true, body)
 }
 
 func (s *Server) file(w http.ResponseWriter, r *http.Request, _ *visitor) error {
@@ -111,7 +103,7 @@ func (s *Server) fetchFile(w http.ResponseWriter, r *http.Request, _ *visitor) e
 	if err := read(r, &in); err != nil {
 		return err
 	}
-	status, data, err := s.Out.Get(r.Context(), in.URL, maxPicture)
+	status, data, err := s.Out.Get(r.Context(), in.URL, maxFetched)
 	if err != nil || status != http.StatusOK {
 		return errFetch
 	}
@@ -146,12 +138,16 @@ func headOf(from io.Reader) ([]byte, io.Reader, error) {
 	return head[:n], io.MultiReader(bytes.NewReader(head[:n]), from), nil
 }
 
-func (s *Server) keepFile(w http.ResponseWriter, r *http.Request, kind string, body io.Reader) error {
+func (s *Server) keepFile(w http.ResponseWriter, r *http.Request, kind string, file bool, body io.Reader) error {
+	body, err := s.within(r.Context(), r.PathValue("hash"), file, body)
+	if err != nil {
+		return err
+	}
 	switch err := s.Store.KeepPicture(r.Context(), r.PathValue("hash"), kind, body, s.Now()); {
 	case errors.Is(err, store.ErrNotFound), errors.Is(err, store.ErrWrongHash):
 		return errHash
 	case err != nil:
-		return err
+		return heard(r, err)
 	}
 	w.WriteHeader(http.StatusNoContent)
 	return nil

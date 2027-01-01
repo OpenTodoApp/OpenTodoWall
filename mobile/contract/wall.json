@@ -6891,6 +6891,7 @@
     "text": "# A heading that is long enough to take two lines\n\nand words  with   spaces \n- an item\n- \n[ ] a box\n[x] a box that was ticked and goes on for more than one line",
     "color": "",
     "picture": "",
+    "original": "",
     "colors": [],
     "crop": "",
     "caption": "",
@@ -6925,6 +6926,7 @@
     "text": "Words of a link that take more than one line",
     "color": "",
     "picture": "",
+    "original": "",
     "colors": [],
     "crop": "",
     "caption": "",
@@ -6959,6 +6961,7 @@
     "text": "",
     "color": "",
     "picture": "",
+    "original": "",
     "colors": [],
     "crop": "",
     "caption": "",
@@ -6993,6 +6996,7 @@
     "text": "Call the printer about the second proof",
     "color": "",
     "picture": "",
+    "original": "",
     "colors": [],
     "crop": "",
     "caption": "",
@@ -7027,6 +7031,7 @@
     "text": "Plan",
     "color": "",
     "picture": "",
+    "original": "",
     "colors": [],
     "crop": "",
     "caption": "",
@@ -7061,6 +7066,7 @@
     "text": "Film",
     "color": "",
     "picture": "p",
+    "original": "",
     "colors": [],
     "crop": "",
     "caption": "",
@@ -7095,6 +7101,7 @@
     "text": "Name\tPrice\tNotes\nBrass lamp\t€ 120\tfrom the market in the square, if it is still there\nChair\t45.50\t",
     "color": "",
     "picture": "",
+    "original": "",
     "colors": [],
     "crop": "",
     "caption": "",
@@ -7129,6 +7136,7 @@
     "text": "",
     "color": "",
     "picture": "p",
+    "original": "",
     "colors": [],
     "crop": "",
     "caption": "",
@@ -7163,6 +7171,7 @@
     "text": "# Big",
     "color": "",
     "picture": "",
+    "original": "",
     "colors": [],
     "crop": "",
     "caption": "",
@@ -7197,6 +7206,7 @@
     "text": "",
     "color": "",
     "picture": "p",
+    "original": "",
     "colors": [],
     "crop": "",
     "caption": "The **first** proof, as it came from the printer",
@@ -7231,6 +7241,7 @@
     "text": "Film",
     "color": "",
     "picture": "p",
+    "original": "",
     "colors": [],
     "crop": "",
     "caption": "Said",
@@ -7265,6 +7276,7 @@
     "text": "Plan",
     "color": "",
     "picture": "",
+    "original": "",
     "colors": [],
     "crop": "",
     "caption": "Without a picture",
@@ -7299,6 +7311,7 @@
     "text": "A page with its picture",
     "color": "",
     "picture": "p",
+    "original": "",
     "colors": [],
     "crop": "",
     "caption": "",
@@ -7738,6 +7751,7 @@
       "text": "Note 0\n",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [],
       "crop": "",
       "caption": "",
@@ -7766,6 +7780,7 @@
       "text": "",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [
        "#12d687"
       ],
@@ -7796,6 +7811,7 @@
       "text": "",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [
        "#25ad0e"
       ],
@@ -7826,6 +7842,7 @@
       "text": "Note 3\n",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [],
       "crop": "",
       "caption": "",
@@ -7854,6 +7871,7 @@
       "text": "",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [
        "#4b5a1c"
       ],
@@ -7884,6 +7902,7 @@
       "text": "",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [
        "#5e30a3"
       ],
@@ -7914,6 +7933,7 @@
       "text": "Note 6\n",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [],
       "crop": "",
       "caption": "",
@@ -7942,6 +7962,7 @@
       "text": "",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [
        "#83ddb1"
       ],
@@ -7972,6 +7993,7 @@
       "text": "",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [
        "#96b438"
       ],
@@ -8002,6 +8024,7 @@
       "text": "Note 9\n",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [],
       "crop": "",
       "caption": "",
@@ -8030,6 +8053,7 @@
       "text": "",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [],
       "crop": "",
       "caption": "",
@@ -8058,6 +8082,7 @@
       "text": "",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [
        "#112233",
        "#c02010"
@@ -8089,6 +8114,7 @@
       "text": "Note 12\n",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [],
       "crop": "",
       "caption": "",
@@ -8117,6 +8143,7 @@
       "text": "",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [
        "#f4e4db"
       ],
@@ -8147,6 +8174,7 @@
       "text": "",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [
        "#07bb63"
       ],
@@ -8177,6 +8205,7 @@
       "text": "Note 15\n",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [],
       "crop": "",
       "caption": "",
@@ -8205,6 +8234,7 @@
       "text": "",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [
        "#2d6871"
       ],
@@ -8235,6 +8265,7 @@
       "text": "",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [
        "#403ef8"
       ],
@@ -8265,6 +8296,7 @@
       "text": "Note 18\n",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [],
       "crop": "",
       "caption": "",
@@ -8293,6 +8325,7 @@
       "text": "",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [
        "#65ec06"
       ],
@@ -8323,6 +8356,7 @@
       "text": "",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [
        "#78c28d"
       ],
@@ -8353,6 +8387,7 @@
       "text": "Note 21\n",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [],
       "crop": "",
       "caption": "",
@@ -8381,6 +8416,7 @@
       "text": "",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [
        "#9e6f9b"
       ],
@@ -8411,6 +8447,7 @@
       "text": "",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [
        "#b14622"
       ],
@@ -9027,6 +9064,7 @@
       "text": "One",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [],
       "crop": "",
       "caption": "",
@@ -9055,6 +9093,7 @@
       "text": "Two",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [],
       "crop": "",
       "caption": "",
@@ -9083,6 +9122,7 @@
       "text": "Note 0\n",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [],
       "crop": "",
       "caption": "",
@@ -9111,6 +9151,7 @@
       "text": "",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [
        "#12d687"
       ],
@@ -9141,6 +9182,7 @@
       "text": "",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [
        "#25ad0e"
       ],
@@ -9171,6 +9213,7 @@
       "text": "Note 3\n",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [],
       "crop": "",
       "caption": "",
@@ -9199,6 +9242,7 @@
       "text": "",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [
        "#4b5a1c"
       ],
@@ -9229,6 +9273,7 @@
       "text": "",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [
        "#5e30a3"
       ],
@@ -9259,6 +9304,7 @@
       "text": "Note 6\n",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [],
       "crop": "",
       "caption": "",
@@ -9287,6 +9333,7 @@
       "text": "",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [
        "#83ddb1"
       ],
@@ -9317,6 +9364,7 @@
       "text": "",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [
        "#96b438"
       ],
@@ -9347,6 +9395,7 @@
       "text": "Note 9\n",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [],
       "crop": "",
       "caption": "",
@@ -9375,6 +9424,7 @@
       "text": "",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [],
       "crop": "",
       "caption": "",
@@ -9403,6 +9453,7 @@
       "text": "",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [
        "#112233",
        "#c02010"
@@ -9434,6 +9485,7 @@
       "text": "Note 12\n",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [],
       "crop": "",
       "caption": "",
@@ -9462,6 +9514,7 @@
       "text": "",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [
        "#f4e4db"
       ],
@@ -9492,6 +9545,7 @@
       "text": "",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [
        "#07bb63"
       ],
@@ -9522,6 +9576,7 @@
       "text": "Note 15\n",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [],
       "crop": "",
       "caption": "",
@@ -9550,6 +9605,7 @@
       "text": "",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [
        "#2d6871"
       ],
@@ -9580,6 +9636,7 @@
       "text": "",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [
        "#403ef8"
       ],
@@ -9610,6 +9667,7 @@
       "text": "Note 18\n",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [],
       "crop": "",
       "caption": "",
@@ -9638,6 +9696,7 @@
       "text": "",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [
        "#65ec06"
       ],
@@ -9668,6 +9727,7 @@
       "text": "",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [
        "#78c28d"
       ],
@@ -9698,6 +9758,7 @@
       "text": "Note 21\n",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [],
       "crop": "",
       "caption": "",
@@ -9726,6 +9787,7 @@
       "text": "",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [
        "#9e6f9b"
       ],
@@ -9756,6 +9818,7 @@
       "text": "",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [
        "#b14622"
       ],
@@ -10333,6 +10396,7 @@
       "text": "One",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [],
       "crop": "",
       "caption": "",
@@ -10361,6 +10425,7 @@
       "text": "Two",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [],
       "crop": "",
       "caption": "",
@@ -10389,6 +10454,7 @@
       "text": "Note 0\n",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [],
       "crop": "",
       "caption": "",
@@ -10417,6 +10483,7 @@
       "text": "",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [
        "#12d687"
       ],
@@ -10447,6 +10514,7 @@
       "text": "",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [
        "#25ad0e"
       ],
@@ -10477,6 +10545,7 @@
       "text": "Note 3\n",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [],
       "crop": "",
       "caption": "",
@@ -10505,6 +10574,7 @@
       "text": "",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [
        "#4b5a1c"
       ],
@@ -10535,6 +10605,7 @@
       "text": "",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [
        "#5e30a3"
       ],
@@ -10565,6 +10636,7 @@
       "text": "Note 6\n",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [],
       "crop": "",
       "caption": "",
@@ -10593,6 +10665,7 @@
       "text": "",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [
        "#83ddb1"
       ],
@@ -10623,6 +10696,7 @@
       "text": "",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [
        "#96b438"
       ],
@@ -10653,6 +10727,7 @@
       "text": "Note 9\n",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [],
       "crop": "",
       "caption": "",
@@ -10681,6 +10756,7 @@
       "text": "",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [],
       "crop": "",
       "caption": "",
@@ -10709,6 +10785,7 @@
       "text": "",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [
        "#112233",
        "#c02010"
@@ -10740,6 +10817,7 @@
       "text": "Note 12\n",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [],
       "crop": "",
       "caption": "",
@@ -10768,6 +10846,7 @@
       "text": "",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [
        "#f4e4db"
       ],
@@ -10798,6 +10877,7 @@
       "text": "",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [
        "#07bb63"
       ],
@@ -10828,6 +10908,7 @@
       "text": "Note 15\n",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [],
       "crop": "",
       "caption": "",
@@ -10856,6 +10937,7 @@
       "text": "",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [
        "#2d6871"
       ],
@@ -10886,6 +10968,7 @@
       "text": "",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [
        "#403ef8"
       ],
@@ -10916,6 +10999,7 @@
       "text": "Note 18\n",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [],
       "crop": "",
       "caption": "",
@@ -10944,6 +11028,7 @@
       "text": "",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [
        "#65ec06"
       ],
@@ -10974,6 +11059,7 @@
       "text": "",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [
        "#78c28d"
       ],
@@ -11004,6 +11090,7 @@
       "text": "Note 21\n",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [],
       "crop": "",
       "caption": "",
@@ -11032,6 +11119,7 @@
       "text": "",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [
        "#9e6f9b"
       ],
@@ -11062,6 +11150,7 @@
       "text": "",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [
        "#b14622"
       ],
@@ -12933,6 +13022,7 @@
     "text": "",
     "color": "",
     "picture": "",
+    "original": "",
     "colors": [],
     "crop": "",
     "caption": "",
@@ -12961,6 +13051,7 @@
     "text": "B",
     "color": "",
     "picture": "",
+    "original": "",
     "colors": [
      "#aabbcc"
     ],
@@ -13448,6 +13539,7 @@
     "text": "One",
     "color": "",
     "picture": "",
+    "original": "",
     "colors": [],
     "crop": "",
     "caption": "",
@@ -13476,6 +13568,7 @@
     "text": "Two",
     "color": "",
     "picture": "",
+    "original": "",
     "colors": [],
     "crop": "",
     "caption": "",
@@ -13504,6 +13597,7 @@
     "text": "Note 0\n",
     "color": "",
     "picture": "",
+    "original": "",
     "colors": [],
     "crop": "",
     "caption": "",
@@ -13532,6 +13626,7 @@
     "text": "",
     "color": "",
     "picture": "",
+    "original": "",
     "colors": [
      "#12d687"
     ],
@@ -13562,6 +13657,7 @@
     "text": "",
     "color": "",
     "picture": "",
+    "original": "",
     "colors": [
      "#25ad0e"
     ],
@@ -13592,6 +13688,7 @@
     "text": "Note 3\n",
     "color": "",
     "picture": "",
+    "original": "",
     "colors": [],
     "crop": "",
     "caption": "",
@@ -13620,6 +13717,7 @@
     "text": "",
     "color": "",
     "picture": "",
+    "original": "",
     "colors": [
      "#4b5a1c"
     ],
@@ -13650,6 +13748,7 @@
     "text": "",
     "color": "",
     "picture": "",
+    "original": "",
     "colors": [
      "#5e30a3"
     ],
@@ -13680,6 +13779,7 @@
     "text": "Note 6\n",
     "color": "",
     "picture": "",
+    "original": "",
     "colors": [],
     "crop": "",
     "caption": "",
@@ -13708,6 +13808,7 @@
     "text": "",
     "color": "",
     "picture": "",
+    "original": "",
     "colors": [
      "#83ddb1"
     ],
@@ -13738,6 +13839,7 @@
     "text": "",
     "color": "",
     "picture": "",
+    "original": "",
     "colors": [
      "#96b438"
     ],
@@ -13768,6 +13870,7 @@
     "text": "Note 9\n",
     "color": "",
     "picture": "",
+    "original": "",
     "colors": [],
     "crop": "",
     "caption": "",
@@ -13796,6 +13899,7 @@
     "text": "",
     "color": "",
     "picture": "",
+    "original": "",
     "colors": [],
     "crop": "",
     "caption": "",
@@ -13824,6 +13928,7 @@
     "text": "",
     "color": "",
     "picture": "",
+    "original": "",
     "colors": [
      "#112233",
      "#c02010"
@@ -13855,6 +13960,7 @@
     "text": "Note 12\n",
     "color": "",
     "picture": "",
+    "original": "",
     "colors": [],
     "crop": "",
     "caption": "",
@@ -13883,6 +13989,7 @@
     "text": "",
     "color": "",
     "picture": "",
+    "original": "",
     "colors": [
      "#f4e4db"
     ],
@@ -13913,6 +14020,7 @@
     "text": "",
     "color": "",
     "picture": "",
+    "original": "",
     "colors": [
      "#07bb63"
     ],
@@ -13943,6 +14051,7 @@
     "text": "Note 15\n",
     "color": "",
     "picture": "",
+    "original": "",
     "colors": [],
     "crop": "",
     "caption": "",
@@ -13971,6 +14080,7 @@
     "text": "",
     "color": "",
     "picture": "",
+    "original": "",
     "colors": [
      "#2d6871"
     ],
@@ -14001,6 +14111,7 @@
     "text": "",
     "color": "",
     "picture": "",
+    "original": "",
     "colors": [
      "#403ef8"
     ],
@@ -14031,6 +14142,7 @@
     "text": "Note 18\n",
     "color": "",
     "picture": "",
+    "original": "",
     "colors": [],
     "crop": "",
     "caption": "",
@@ -14059,6 +14171,7 @@
     "text": "",
     "color": "",
     "picture": "",
+    "original": "",
     "colors": [
      "#65ec06"
     ],
@@ -14089,6 +14202,7 @@
     "text": "",
     "color": "",
     "picture": "",
+    "original": "",
     "colors": [
      "#78c28d"
     ],
@@ -14119,6 +14233,7 @@
     "text": "Note 21\n",
     "color": "",
     "picture": "",
+    "original": "",
     "colors": [],
     "crop": "",
     "caption": "",
@@ -14147,6 +14262,7 @@
     "text": "",
     "color": "",
     "picture": "",
+    "original": "",
     "colors": [
      "#9e6f9b"
     ],
@@ -14177,6 +14293,7 @@
     "text": "",
     "color": "",
     "picture": "",
+    "original": "",
     "colors": [
      "#b14622"
     ],
@@ -14211,6 +14328,7 @@
       "text": "",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [
        "#25ad0e"
       ],
@@ -14303,6 +14421,7 @@
       "text": "Note 0\n",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [],
       "crop": "",
       "caption": "",
@@ -14386,6 +14505,7 @@
       "text": "one two three four five six seven eight nine ten eleven twelve one two three four five six seven eight nine ten eleven twelve",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [],
       "crop": "",
       "caption": "",
@@ -14476,6 +14596,7 @@
       "text": "",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [
        "#12d687"
       ],
@@ -14561,6 +14682,7 @@
       "text": "",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [
        "#4b5a1c"
       ],
@@ -14660,6 +14782,7 @@
       "text": "One",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [],
       "crop": "",
       "caption": "",
@@ -14750,6 +14873,7 @@
       "text": "One",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [],
       "crop": "",
       "caption": "",
@@ -14778,6 +14902,7 @@
       "text": "Note 0\n",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [],
       "crop": "",
       "caption": "",
@@ -14806,6 +14931,7 @@
       "text": "",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [
        "#12d687"
       ],
@@ -14836,6 +14962,7 @@
       "text": "",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [
        "#25ad0e"
       ],
@@ -14866,6 +14993,7 @@
       "text": "",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [],
       "crop": "",
       "caption": "",
@@ -14894,6 +15022,7 @@
       "text": "",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [
        "#112233",
        "#c02010"
@@ -14925,6 +15054,7 @@
       "text": "Note 12\n",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [],
       "crop": "",
       "caption": "",
@@ -14953,6 +15083,7 @@
       "text": "",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [
        "#65ec06"
       ],
@@ -14983,6 +15114,7 @@
       "text": "",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [
        "#78c28d"
       ],
@@ -15075,6 +15207,7 @@
       "text": "One",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [],
       "crop": "",
       "caption": "",
@@ -15108,6 +15241,7 @@
       "text": "",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [],
       "crop": "",
       "caption": "",
@@ -15207,6 +15341,7 @@
     "text": "One",
     "color": "",
     "picture": "",
+    "original": "",
     "colors": [],
     "crop": "",
     "caption": "",
@@ -15235,6 +15370,7 @@
     "text": "Two",
     "color": "",
     "picture": "",
+    "original": "",
     "colors": [],
     "crop": "",
     "caption": "",
@@ -15263,6 +15399,7 @@
     "text": "Note 0\n",
     "color": "",
     "picture": "",
+    "original": "",
     "colors": [],
     "crop": "",
     "caption": "",
@@ -15291,6 +15428,7 @@
     "text": "",
     "color": "",
     "picture": "",
+    "original": "",
     "colors": [
      "#12d687"
     ],
@@ -15321,6 +15459,7 @@
     "text": "",
     "color": "",
     "picture": "",
+    "original": "",
     "colors": [
      "#25ad0e"
     ],
@@ -15351,6 +15490,7 @@
     "text": "Note 3\n",
     "color": "",
     "picture": "",
+    "original": "",
     "colors": [],
     "crop": "",
     "caption": "",
@@ -15379,6 +15519,7 @@
     "text": "",
     "color": "",
     "picture": "",
+    "original": "",
     "colors": [
      "#4b5a1c"
     ],
@@ -15409,6 +15550,7 @@
     "text": "",
     "color": "",
     "picture": "",
+    "original": "",
     "colors": [
      "#5e30a3"
     ],
@@ -15439,6 +15581,7 @@
     "text": "Note 6\n",
     "color": "",
     "picture": "",
+    "original": "",
     "colors": [],
     "crop": "",
     "caption": "",
@@ -15467,6 +15610,7 @@
     "text": "",
     "color": "",
     "picture": "",
+    "original": "",
     "colors": [
      "#83ddb1"
     ],
@@ -15497,6 +15641,7 @@
     "text": "",
     "color": "",
     "picture": "",
+    "original": "",
     "colors": [
      "#96b438"
     ],
@@ -15527,6 +15672,7 @@
     "text": "Note 9\n",
     "color": "",
     "picture": "",
+    "original": "",
     "colors": [],
     "crop": "",
     "caption": "",
@@ -15555,6 +15701,7 @@
     "text": "",
     "color": "",
     "picture": "",
+    "original": "",
     "colors": [],
     "crop": "",
     "caption": "",
@@ -15583,6 +15730,7 @@
     "text": "",
     "color": "",
     "picture": "",
+    "original": "",
     "colors": [
      "#112233",
      "#c02010"
@@ -15614,6 +15762,7 @@
     "text": "Note 12\n",
     "color": "",
     "picture": "",
+    "original": "",
     "colors": [],
     "crop": "",
     "caption": "",
@@ -15642,6 +15791,7 @@
     "text": "",
     "color": "",
     "picture": "",
+    "original": "",
     "colors": [
      "#f4e4db"
     ],
@@ -15672,6 +15822,7 @@
     "text": "",
     "color": "",
     "picture": "",
+    "original": "",
     "colors": [
      "#07bb63"
     ],
@@ -15702,6 +15853,7 @@
     "text": "Note 15\n",
     "color": "",
     "picture": "",
+    "original": "",
     "colors": [],
     "crop": "",
     "caption": "",
@@ -15730,6 +15882,7 @@
     "text": "",
     "color": "",
     "picture": "",
+    "original": "",
     "colors": [
      "#2d6871"
     ],
@@ -15760,6 +15913,7 @@
     "text": "",
     "color": "",
     "picture": "",
+    "original": "",
     "colors": [
      "#403ef8"
     ],
@@ -15790,6 +15944,7 @@
     "text": "Note 18\n",
     "color": "",
     "picture": "",
+    "original": "",
     "colors": [],
     "crop": "",
     "caption": "",
@@ -15818,6 +15973,7 @@
     "text": "",
     "color": "",
     "picture": "",
+    "original": "",
     "colors": [
      "#65ec06"
     ],
@@ -15848,6 +16004,7 @@
     "text": "",
     "color": "",
     "picture": "",
+    "original": "",
     "colors": [
      "#78c28d"
     ],
@@ -15878,6 +16035,7 @@
     "text": "Note 21\n",
     "color": "",
     "picture": "",
+    "original": "",
     "colors": [],
     "crop": "",
     "caption": "",
@@ -15906,6 +16064,7 @@
     "text": "",
     "color": "",
     "picture": "",
+    "original": "",
     "colors": [
      "#9e6f9b"
     ],
@@ -15936,6 +16095,7 @@
     "text": "",
     "color": "",
     "picture": "",
+    "original": "",
     "colors": [
      "#b14622"
     ],
@@ -16416,6 +16576,7 @@
    "text": "",
    "color": "",
    "picture": "",
+   "original": "",
    "colors": [],
    "crop": "",
    "caption": "",
@@ -17579,6 +17740,7 @@
      "text": "One",
      "color": "",
      "picture": "",
+     "original": "",
      "colors": [],
      "crop": "",
      "caption": "",
@@ -17607,6 +17769,7 @@
      "text": "Two",
      "color": "",
      "picture": "",
+     "original": "",
      "colors": [],
      "crop": "",
      "caption": "",
@@ -17635,6 +17798,7 @@
      "text": "Note 0\n",
      "color": "",
      "picture": "",
+     "original": "",
      "colors": [],
      "crop": "",
      "caption": "",
@@ -17663,6 +17827,7 @@
      "text": "",
      "color": "",
      "picture": "",
+     "original": "",
      "colors": [
       "#12d687"
      ],
@@ -17693,6 +17858,7 @@
      "text": "",
      "color": "",
      "picture": "",
+     "original": "",
      "colors": [
       "#25ad0e"
      ],
@@ -17723,6 +17889,7 @@
      "text": "Note 3\n",
      "color": "",
      "picture": "",
+     "original": "",
      "colors": [],
      "crop": "",
      "caption": "",
@@ -17751,6 +17918,7 @@
      "text": "",
      "color": "",
      "picture": "",
+     "original": "",
      "colors": [
       "#4b5a1c"
      ],
@@ -17781,6 +17949,7 @@
      "text": "",
      "color": "",
      "picture": "",
+     "original": "",
      "colors": [
       "#5e30a3"
      ],
@@ -17811,6 +17980,7 @@
      "text": "Note 6\n",
      "color": "",
      "picture": "",
+     "original": "",
      "colors": [],
      "crop": "",
      "caption": "",
@@ -17839,6 +18009,7 @@
      "text": "",
      "color": "",
      "picture": "",
+     "original": "",
      "colors": [
       "#83ddb1"
      ],
@@ -17869,6 +18040,7 @@
      "text": "",
      "color": "",
      "picture": "",
+     "original": "",
      "colors": [
       "#96b438"
      ],
@@ -17899,6 +18071,7 @@
      "text": "Note 9\n",
      "color": "",
      "picture": "",
+     "original": "",
      "colors": [],
      "crop": "",
      "caption": "",
@@ -17927,6 +18100,7 @@
      "text": "",
      "color": "",
      "picture": "",
+     "original": "",
      "colors": [],
      "crop": "",
      "caption": "",
@@ -17955,6 +18129,7 @@
      "text": "",
      "color": "",
      "picture": "",
+     "original": "",
      "colors": [
       "#112233",
       "#c02010"
@@ -17986,6 +18161,7 @@
      "text": "Note 12\n",
      "color": "",
      "picture": "",
+     "original": "",
      "colors": [],
      "crop": "",
      "caption": "",
@@ -18014,6 +18190,7 @@
      "text": "",
      "color": "",
      "picture": "",
+     "original": "",
      "colors": [
       "#f4e4db"
      ],
@@ -18044,6 +18221,7 @@
      "text": "",
      "color": "",
      "picture": "",
+     "original": "",
      "colors": [
       "#07bb63"
      ],
@@ -18074,6 +18252,7 @@
      "text": "Note 15\n",
      "color": "",
      "picture": "",
+     "original": "",
      "colors": [],
      "crop": "",
      "caption": "",
@@ -18102,6 +18281,7 @@
      "text": "",
      "color": "",
      "picture": "",
+     "original": "",
      "colors": [
       "#2d6871"
      ],
@@ -18132,6 +18312,7 @@
      "text": "",
      "color": "",
      "picture": "",
+     "original": "",
      "colors": [
       "#403ef8"
      ],
@@ -18162,6 +18343,7 @@
      "text": "Note 18\n",
      "color": "",
      "picture": "",
+     "original": "",
      "colors": [],
      "crop": "",
      "caption": "",
@@ -18190,6 +18372,7 @@
      "text": "",
      "color": "",
      "picture": "",
+     "original": "",
      "colors": [
       "#65ec06"
      ],
@@ -18220,6 +18403,7 @@
      "text": "",
      "color": "",
      "picture": "",
+     "original": "",
      "colors": [
       "#78c28d"
      ],
@@ -18250,6 +18434,7 @@
      "text": "Note 21\n",
      "color": "",
      "picture": "",
+     "original": "",
      "colors": [],
      "crop": "",
      "caption": "",
@@ -18278,6 +18463,7 @@
      "text": "",
      "color": "",
      "picture": "",
+     "original": "",
      "colors": [
       "#9e6f9b"
      ],
@@ -18308,6 +18494,7 @@
      "text": "",
      "color": "",
      "picture": "",
+     "original": "",
      "colors": [
       "#b14622"
      ],
@@ -18338,6 +18525,7 @@
      "text": "",
      "color": "",
      "picture": "",
+     "original": "",
      "colors": [],
      "crop": "",
      "caption": "",
@@ -18369,6 +18557,7 @@
       "text": "",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [],
       "crop": "",
       "caption": "",
@@ -18400,6 +18589,7 @@
       "text": "",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [],
       "crop": "",
       "caption": "",
@@ -18462,6 +18652,7 @@
       "text": "",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [
        "#83ddb1"
       ],
@@ -18495,6 +18686,7 @@
       "text": "",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [],
       "crop": "",
       "caption": "",
@@ -18532,6 +18724,7 @@
       "text": "",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [
        "#f4e4db"
       ],
@@ -18576,6 +18769,7 @@
       "text": "",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [],
       "crop": "",
       "caption": "",
@@ -18610,6 +18804,7 @@
      "text": "One",
      "color": "",
      "picture": "",
+     "original": "",
      "colors": [],
      "crop": "",
      "caption": "",
@@ -18638,6 +18833,7 @@
      "text": "Two",
      "color": "",
      "picture": "",
+     "original": "",
      "colors": [],
      "crop": "",
      "caption": "",
@@ -18666,6 +18862,7 @@
      "text": "Note 0\n",
      "color": "",
      "picture": "",
+     "original": "",
      "colors": [],
      "crop": "",
      "caption": "",
@@ -18694,6 +18891,7 @@
      "text": "",
      "color": "",
      "picture": "",
+     "original": "",
      "colors": [
       "#12d687"
      ],
@@ -18724,6 +18922,7 @@
      "text": "",
      "color": "",
      "picture": "",
+     "original": "",
      "colors": [
       "#25ad0e"
      ],
@@ -18754,6 +18953,7 @@
      "text": "Note 3\n",
      "color": "",
      "picture": "",
+     "original": "",
      "colors": [],
      "crop": "",
      "caption": "",
@@ -18782,6 +18982,7 @@
      "text": "",
      "color": "",
      "picture": "",
+     "original": "",
      "colors": [
       "#4b5a1c"
      ],
@@ -18812,6 +19013,7 @@
      "text": "",
      "color": "",
      "picture": "",
+     "original": "",
      "colors": [
       "#5e30a3"
      ],
@@ -18842,6 +19044,7 @@
      "text": "Note 6\n",
      "color": "",
      "picture": "",
+     "original": "",
      "colors": [],
      "crop": "",
      "caption": "",
@@ -18870,6 +19073,7 @@
      "text": "",
      "color": "",
      "picture": "",
+     "original": "",
      "colors": [
       "#83ddb1"
      ],
@@ -18900,6 +19104,7 @@
      "text": "",
      "color": "",
      "picture": "",
+     "original": "",
      "colors": [
       "#96b438"
      ],
@@ -18930,6 +19135,7 @@
      "text": "Note 9\n",
      "color": "",
      "picture": "",
+     "original": "",
      "colors": [],
      "crop": "",
      "caption": "",
@@ -18958,6 +19164,7 @@
      "text": "",
      "color": "",
      "picture": "",
+     "original": "",
      "colors": [],
      "crop": "",
      "caption": "",
@@ -18986,6 +19193,7 @@
      "text": "",
      "color": "",
      "picture": "",
+     "original": "",
      "colors": [
       "#112233",
       "#c02010"
@@ -19017,6 +19225,7 @@
      "text": "Note 12\n",
      "color": "",
      "picture": "",
+     "original": "",
      "colors": [],
      "crop": "",
      "caption": "",
@@ -19045,6 +19254,7 @@
      "text": "",
      "color": "",
      "picture": "",
+     "original": "",
      "colors": [
       "#f4e4db"
      ],
@@ -19075,6 +19285,7 @@
      "text": "",
      "color": "",
      "picture": "",
+     "original": "",
      "colors": [
       "#07bb63"
      ],
@@ -19105,6 +19316,7 @@
      "text": "Note 15\n",
      "color": "",
      "picture": "",
+     "original": "",
      "colors": [],
      "crop": "",
      "caption": "",
@@ -19133,6 +19345,7 @@
      "text": "",
      "color": "",
      "picture": "",
+     "original": "",
      "colors": [
       "#2d6871"
      ],
@@ -19163,6 +19376,7 @@
      "text": "",
      "color": "",
      "picture": "",
+     "original": "",
      "colors": [
       "#403ef8"
      ],
@@ -19193,6 +19407,7 @@
      "text": "Note 18\n",
      "color": "",
      "picture": "",
+     "original": "",
      "colors": [],
      "crop": "",
      "caption": "",
@@ -19221,6 +19436,7 @@
      "text": "",
      "color": "",
      "picture": "",
+     "original": "",
      "colors": [
       "#65ec06"
      ],
@@ -19251,6 +19467,7 @@
      "text": "",
      "color": "",
      "picture": "",
+     "original": "",
      "colors": [
       "#78c28d"
      ],
@@ -19281,6 +19498,7 @@
      "text": "Note 21\n",
      "color": "",
      "picture": "",
+     "original": "",
      "colors": [],
      "crop": "",
      "caption": "",
@@ -19309,6 +19527,7 @@
      "text": "",
      "color": "",
      "picture": "",
+     "original": "",
      "colors": [
       "#9e6f9b"
      ],
@@ -19339,6 +19558,7 @@
      "text": "",
      "color": "",
      "picture": "",
+     "original": "",
      "colors": [
       "#b14622"
      ],
@@ -19369,6 +19589,7 @@
      "text": "",
      "color": "",
      "picture": "",
+     "original": "",
      "colors": [],
      "crop": "",
      "caption": "",
@@ -19400,6 +19621,7 @@
       "text": "",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [],
       "crop": "",
       "caption": "",
@@ -19472,6 +19694,7 @@
       "text": "",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [],
       "crop": "",
       "caption": "",
@@ -19544,6 +19767,7 @@
       "text": "",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [
        "#83ddb1"
       ],
@@ -19577,6 +19801,7 @@
       "text": "",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [],
       "crop": "",
       "caption": "",
@@ -19614,6 +19839,7 @@
       "text": "",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [
        "#f4e4db"
       ],
@@ -19658,6 +19884,7 @@
       "text": "",
       "color": "",
       "picture": "",
+      "original": "",
       "colors": [],
       "crop": "",
       "caption": "",

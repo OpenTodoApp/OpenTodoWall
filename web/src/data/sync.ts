@@ -3,10 +3,12 @@ import { newID } from './clock'
 import type { Change } from './model'
 import type { Store } from './store'
 
-export type SyncState = 'saved' | 'saving' | 'offline' | 'signed out' | 'full'
+export type SyncState = 'saved' | 'saving' | 'offline' | 'signed out' | 'full' | 'no room'
 
 const BATCH = 400
 const BYTES = 2 << 20
+/** How long a file waits that the server had no room for. */
+const ROOM_AGAIN = 5 * 60_000
 
 /** Sends what this device did and takes in what others did, whenever there is a network. */
 export class Sync {
@@ -109,7 +111,8 @@ export class Sync {
       // Before anything else may run: one asked for from here on starts a new exchange.
       this.running = null
       this.wait = 2000
-      this.set(this.full ? 'full' : 'saved')
+      if (this.noRoom) this.retry = setTimeout(() => void this.run(), ROOM_AGAIN)
+      this.set(this.full ? 'full' : this.noRoom ? 'no room' : 'saved')
     } catch (e) {
       this.running = null
       if (this.stopped) return
@@ -135,7 +138,20 @@ export class Sync {
     await this.pushFiles(false)
   }
 
+  /** The server's space is full: until this time what waits is not sent again. */
+  private noRoom = 0
+  /** How often there came to be room: an answer to what was sent before that is an old one. */
+  private raised = 0
+  /** There may be room again. */
+  roomier() {
+    this.noRoom = 0
+    this.raised++
+    void this.run()
+  }
   private async pushFiles(pictures: boolean) {
+    if (Date.now() < this.noRoom) return
+    if (pictures) this.noRoom = 0
+    const { raised } = this
     for (const p of await this.store.db.pictures()) {
       if (!!p.small !== pictures) continue
       this.set('saving')
@@ -145,6 +161,11 @@ export class Sync {
           await this.api.sendSmall(p.hash, p.small)
         } else await this.api.sendFile(p.hash, p.file)
       } catch (e) {
+        // No room now is not no for ever: the file waits here, and the words go on.
+        if (e instanceof Refusal && e.code === 'no_room') {
+          if (raised === this.raised) this.noRoom = Date.now() + ROOM_AGAIN
+          return
+        }
         if (!refused(e)) throw e // the server will never take it: the card stays without it
         this.onLost(p.hash)
       }

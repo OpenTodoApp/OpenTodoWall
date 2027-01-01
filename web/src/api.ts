@@ -6,6 +6,18 @@ export interface Person {
   name: string
   /** The welcome was not closed yet, on any device. */
   welcome?: boolean
+  /** How much the server takes; missing when an older one said who this is. */
+  limits?: Limits
+}
+/** How much the server takes, in bytes (internal/server/room.go). */
+export interface Limits {
+  /** Pictures are kept as they were too, beside the light ones. */
+  originals: boolean
+  /** The largest picture, and the largest other file or original. */
+  picture: number
+  file: number
+  /** All of them together; 0 for no limit. */
+  space: number
 }
 export interface Status {
   version: string
@@ -104,6 +116,7 @@ export interface Guest {
   owner: string
   version: string
   now: number
+  limits?: Limits
 }
 
 /** An app of the family the server is connected to. */
@@ -179,6 +192,8 @@ export const api = {
   password: (old: string, next: string) => call('POST', '/password', { old, new: next }),
   /** Changes the owner's name, or their email address, which takes the password. */
   me: (to: { name?: string; email?: string; password?: string }) => json<{ me: Person }>(call('POST', '/me', to)),
+  room: () => json<{ used: number; limits: Limits }>(call('GET', '/room')),
+  setRoom: (limits: Limits) => json<{ limits: Limits }>(call('PUT', '/room', limits)),
   /** The owner's other apps, to go to. */
   apps: () => json<{ apps: OtherApp[] }>(call('GET', '/apps')),
   links: () => json<Links>(call('GET', '/links')),

@@ -162,7 +162,12 @@ func (s *Server) guestStatus(w http.ResponseWriter, r *http.Request, v *visitor)
 	if !s.index.isOpenWall(v.share.Wall) {
 		return errNoShare
 	}
-	s.answer(w, http.StatusOK, map[string]any{"id": v.share.ID, "role": v.share.Role, "wall": v.share.Wall,
+	most, err := s.limits(r.Context())
+	if err != nil {
+		return err
+	}
+	most.Originals, most.Space = false, 0 // the owner's to keep, and to know
+	s.answer(w, http.StatusOK, map[string]any{"limits": most, "id": v.share.ID, "role": v.share.Role, "wall": v.share.Wall,
 		"title": s.index.title(v.share.Wall), "owner": owner.Name, "version": s.Version, "now": s.Now().UnixMilli()})
 	return nil
 }
@@ -200,6 +205,16 @@ func (s *Server) guestSent(add handler) handler {
 	return func(w http.ResponseWriter, r *http.Request, v *visitor) error {
 		if r.ContentLength < 0 {
 			return errUnclear
+		}
+		l, err := s.limits(r.Context())
+		if err != nil {
+			return err
+		}
+		// Asked first: what the server has no room for must not count for the link, which sends it again later.
+		if left, err := s.left(r.Context(), l, r.PathValue("hash")); err != nil {
+			return err
+		} else if r.ContentLength > left {
+			return heard(r, errNoRoom)
 		}
 		ok, err := s.Store.ShareSent(r.Context(), v.share.ID, r.ContentLength, maxShareSent)
 		if err != nil {
@@ -403,7 +418,7 @@ func (x *index) sight(root string) *sight {
 	now := &sight{x.reach(root, 0), map[string]bool{}}
 	for id := range now.things {
 		if e := x.all[id]; e != nil && e.kind == "card" {
-			now.files[e.text("picture")], now.files[e.text("file")] = true, true
+			now.files[e.text("picture")], now.files[e.text("file")], now.files[e.text("original")] = true, true, true
 		}
 	}
 	x.sights.Store(root, now)

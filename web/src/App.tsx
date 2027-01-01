@@ -45,6 +45,8 @@ async function openSession(
   const store = await Store.open(db)
   keepColumns(store)
   const pictures = new Pictures(db, its.base)
+  const limits = guest?.limits ?? me.limits
+  if (limits) pictures.limits = limits
   await pictures.start()
   // The text is measured to be drawn, so its typeface must be here first.
   await Promise.all(
@@ -120,10 +122,12 @@ export function App() {
     if (!status) {
       // No server, or not yet: whoever used this device last goes on with what is on it.
       if (!me) return setView({ is: 'offline' })
-      setView({ is: 'wall', session: await openSession(me, last?.version ?? '', last?.demo ?? false, { db }) })
+      const session = await openSession(me, last?.version ?? '', last?.demo ?? false, { db })
+      setView({ is: 'wall', session })
       // When it does answer, it may know somebody else. Signed out, the app asks by itself (Sync).
       const late = await asked
       if (late?.me && late.me.id !== me.id) location.reload()
+      else if (late?.me?.limits) session.pictures.limits = late.me.limits
       return
     }
     await db.setAbout('status', { ...status, me: undefined })
