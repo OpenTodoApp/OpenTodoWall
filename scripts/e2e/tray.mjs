@@ -44,11 +44,6 @@ try {
   // To the wall: pressed, and dragged
   await tray.getByRole('button', { name: 'Put on the wall: dropped here' }).click()
   check('pressed, it goes on the wall', (await on()).map((c) => c.text).join() === 'dropped here' && (await beside()).length === 2)
-  await page.evaluate(() => {
-    window.heard = []
-    for (const k of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'mousedown', 'mousemove', 'mouseup', 'dragstart', 'dragend', 'drop', 'gotpointercapture', 'lostpointercapture', 'selectstart'])
-      addEventListener(k, (e) => window.heard.push(`${k} ${Math.round(e.clientX)},${Math.round(e.clientY)} b${e.buttons} p${e.pointerId ?? ''} ${e.target.className || e.target.nodeName}`), true)
-  })
   await tray.getByRole('button', { name: 'Put on the wall: Ask Ada' }).dragTo(page.locator('.stage'), { targetPosition: { x: 300, y: 300 } })
   await page.waitForFunction(() => window.store.cardsOf(window.board.wall).length === 2)
   await page.locator('[data-id]', { hasText: 'Ask Ada' }).waitFor()
@@ -62,8 +57,6 @@ try {
   await shot(page, 'tray')
 
   // And back
-  const heard = async (what) => console.log(what, JSON.stringify(await page.evaluate(() => window.heard.splice(0)), null, 1))
-  await heard('the drag')
   const note = await page.locator('[data-id]', { hasText: 'Ask Ada' }).boundingBox()
   const to = await tray.boundingBox()
   await page.mouse.move(note.x + 30, note.y + 15)
@@ -72,17 +65,7 @@ try {
   await page.mouse.move(to.x + 60, to.y + 300, { steps: 6 })
   check('the tray shows that it takes it', (await page.locator('.tray.takes').count()) === 1)
   await shot(page, 'tray-takes')
-  await heard('pressed and moved')
   await page.mouse.up()
-  await heard('let go')
-  if (!(await page.evaluate(() => window.store.asideOf(window.board.wall).length === 2))) {
-    await page.mouse.move(note.x + 30, note.y + 15)
-    await page.mouse.down()
-    await page.mouse.move(to.x - 60, to.y + 300, { steps: 3 })
-    await page.mouse.move(to.x + 60, to.y + 300, { steps: 3 })
-    await page.mouse.up()
-    await heard('once more')
-  }
   await settled(1, 2)
   check('a card dragged there waits again', (await beside())[0]?.text === 'Ask Ada about the boat' && (await on()).length === 1)
   await page.locator('.stage').focus()
