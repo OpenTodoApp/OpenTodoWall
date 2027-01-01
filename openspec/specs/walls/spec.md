@@ -91,3 +91,27 @@ A wall SHALL work in Chrome, Firefox and Safari, with a mouse, a trackpad and fi
 
 - **WHEN** the person writes in a note at the bottom of a phone's screen
 - **THEN** the note moves up until it is above the keyboard
+
+### Requirement: Without a mouse
+
+Everything on a wall SHALL be reached with the keys alone, and a screen reader SHALL say what is selected: what it is, its words, what it is connected to and where it is among the others. The keyboard SHALL never be held on the wall.
+
+#### Scenario: From card to card
+
+- **WHEN** one presses Tab on a wall
+- **THEN** the next card, as one reads the wall, is selected, comes in sight and is said; after the last one Tab goes on to the buttons
+
+#### Scenario: What can be done with a card
+
+- **WHEN** one presses Shift F10 or the menu key with a card selected
+- **THEN** the keys go along what can be done with it, and Escape goes back to the card
+
+#### Scenario: Off a large wall
+
+- **WHEN** one presses Escape and then Tab
+- **THEN** they are off the wall, however many cards are on it
+
+#### Scenario: Read as a page
+
+- **WHEN** one asks for a wall as a page, on a phone or a computer
+- **THEN** its cards are read one after the other, with their headings, lists and pictures

@@ -1325,6 +1325,10 @@ dialog.panel small {
   font-weight: 620;
   padding: 6px;
 }
+.trail h1 {
+  display: flex;
+  font: inherit;
+}
 .trail input {
   border: 0;
   border-radius: 7px;

@@ -112,6 +112,14 @@ all their pictures, as [JSON Canvas](https://jsoncanvas.org). Unpack it into an 
 
 That file comes back in the same way: drop it on a wall. [Bring what you have](importing.md) has the rest, Milanote too.
 
+## Without a mouse
+
+<kbd>Tab</kbd> goes from card to card, as one reads the wall, and a screen reader says what each is, what it is connected to
+and where you are. <kbd>Enter</kbd> opens a card to write in it, the arrows move it, and <kbd>Shift</kbd> <kbd>F10</kbd> (or
+the menu key) goes to everything that can be done with it; the arrows go along those, and <kbd>Esc</kbd> goes back to the card.
+<kbd>Esc</kbd> and then <kbd>Tab</kbd> leave the wall for the buttons around it. To read a wall from top to bottom, find
+"See as a page" with <kbd>/</kbd>.
+
 ## Every key
 
 | Key | | Key | |
