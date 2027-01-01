@@ -1,7 +1,7 @@
 {
   "name": "opentodo-wall",
   "displayName": "OpenTodo Wall",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Connect Claude to your own OpenTodo Wall: read your walls, and put notes, links, tasks and tables on them.",
   "author": {
     "name": "OpenTodo",
