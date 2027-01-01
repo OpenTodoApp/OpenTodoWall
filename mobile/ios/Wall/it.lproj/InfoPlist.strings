@@ -1,0 +1,4 @@
+"NSCameraUsageDescription" = "Wall scatta foto e video da mettere sui tuoi muri.";
+"NSMicrophoneUsageDescription" = "Wall registra la tua voce per metterla sui tuoi muri.";
+"NSSpeechRecognitionUsageDescription" = "Questo iPhone scrive quello che dici accanto alla registrazione. Nessun suono lascia il telefono per questo.";
+"NSLocalNetworkUsageDescription" = "Wall si collega al server che inserisci, che può essere su questa rete.";

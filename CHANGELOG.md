@@ -5,6 +5,9 @@ until 1.0, a new 0.x may need a step, and it is written here.
 
 ## Unreleased
 
+- **Apps for iPhone, iPad and Android,** native: walls by touch, without a network too, and a second to keep words, a photo, a
+  file or your voice, from the app, the share menu or a widget. They are in no store yet.
+
 ## 0.2.0 - 2027-01-01
 
 Update as you installed, and the walls stay as they are. There is one thing to look at: your server now has limits for pictures

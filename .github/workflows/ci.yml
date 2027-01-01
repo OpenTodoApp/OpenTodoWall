@@ -163,6 +163,50 @@ jobs:
           name: shots-${{ matrix.engine }}
           path: shots
           retention-days: 7
+  # The iPhone app needs Xcode, so a macOS runner. Those are scarce: the job runs only when a change can reach the app.
+  ios-changes:
+    name: iPhone app (does this change reach it?)
+    if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+    runs-on: ubuntu-latest
+    outputs:
+      ios: ${{ steps.diff.outputs.ios }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: diff
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          ios=false
+          git cat-file -e "$BASE^{commit}" 2>/dev/null || ios=true
+          [ $ios = true ] || ! git diff --name-only "$BASE...$HEAD" | grep -vE '\.md$' | grep -qE '^(mobile/(ios|contract|fonts)/|scripts/ios|\.github/workflows/ci\.yml$)' || ios=true
+          echo "ios=$ios" >>"$GITHUB_OUTPUT"
+  ios:
+    name: iPhone app (test, every screen)
+    needs: ios-changes
+    if: needs.ios-changes.outputs.ios == 'true'
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - run: brew install xcodegen
+      - run: scripts/ios.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: ios
+          path: |
+            mobile/ios/build/shots
+            mobile/ios/build/test.log
+          retention-days: 7
   specs:
     name: Specs
     runs-on: ubuntu-latest

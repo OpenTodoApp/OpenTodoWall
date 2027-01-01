@@ -27,6 +27,9 @@ screen instead.
   OpenTodo keeps the list of the person's apps; Wall puts itself on it and shows the others (`yourapps.go`).
 - **Agents and the command line** (`cmd/otw`) use the same tools (`internal/server/tools.go`), at `/mcp` and
   `/api/v1/tools/{name}`. Only routes with `.withToken()` take a token.
+- **The phone apps** (`mobile/`, its `README.md`) are native, with the engine written again in Swift and Kotlin. A change to
+  how text breaks, sizes, tidying, the page, finding or merging in `web/src` changes `mobile/contract/wall.json`
+  (`web/src/contract.test.ts`) and both engines.
 - **Sending in** ends at `/add` (`web/src/AddTo.tsx`), from the phone's share menu (`sw.js`) and `extension/`; nothing is
   added before the person presses Add.
 - **Bringing things over** (`web/src/bring/`): files (`files.ts`) and Milanote's boards (`milanote.ts`, read by

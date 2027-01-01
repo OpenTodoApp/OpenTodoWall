@@ -2,12 +2,20 @@
 
 Nothing is added by itself: Wall shows what arrived, you choose the wall, and press **Add**.
 
-## Android
+## The apps
+
+With the app for iPhone, iPad or Android, Wall is in the share menu of every other app, for pictures, films, files, links and
+text. Without a network they wait on the phone and go by themselves later. They land in the section **From the phone** of the
+wall you choose.
+
+The apps are in no store yet. [How to build them](https://github.com/OpenTodoApp/OpenTodoWall/blob/main/mobile/README.md).
+
+## Android, without the app
 
 Open Wall in Chrome and choose **Install** in its menu. From then on Wall is in the phone's share menu, for pictures, links and
 text from any app. This needs [https](server.md#https).
 
-On an iPhone or iPad, **Add to Home Screen** gives you the app, but Safari does not let web apps into the share menu. Paste
+Without the app on an iPhone or iPad, **Add to Home Screen** gives you the app, but Safari does not let web apps into the share menu. Paste
 instead.
 
 ## Browser extension
