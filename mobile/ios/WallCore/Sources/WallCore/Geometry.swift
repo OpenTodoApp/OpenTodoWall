@@ -35,6 +35,8 @@ public enum Metrics {
     public static let linkTop = 36.0
     /// A section is taken by this much of its top.
     public static let zoneTitle = 56.0
+    /// Around the words under a picture.
+    public static let caption = (x: 12.0, y: 9.0)
 }
 
 extension Card {
@@ -63,10 +65,15 @@ extension Card {
     /// How tall it is: as it was made, or as its text needs.
     public var height: Double {
         if type == .table { return TableText.layOut(text, w).height }
-        if !isWords { return h == 0 ? 120 : h }
+        if !isWords { return (h == 0 ? 120 : h) + captionHeight }
         let lines = heightOf(linesOf(words(), w - 2 * Metrics.pad.x, size: size))
         return lines + 2 * Metrics.pad.y + (headline == nil ? 0 : Metrics.linkTop - Metrics.pad.y)
     }
+
+    public var hasPicture: Bool { !picture.isEmpty && (type == .image || type == .file) }
+    public var captionLines: [TextLine] { linesOf(caption, w - 2 * Metrics.caption.x, size: "caption") }
+    /// How much taller a picture's card is than the picture.
+    public var captionHeight: Double { caption.isEmpty || !hasPicture ? 0 : heightOf(captionLines) + 2 * Metrics.caption.y }
 
     public var box: Box { Box(x: x, y: y, w: w, h: height) }
 

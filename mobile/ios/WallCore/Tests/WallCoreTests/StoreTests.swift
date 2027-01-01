@@ -94,15 +94,16 @@ final class StoreTests: XCTestCase {
         XCTAssertEqual([all().count, s.linesOf(wall).count], [6, 1])
         // Let go on another card, it lies on top of it.
         let below = s.card(ids[4])!
-        s.drop([ids[0]: below.box], on: wall)
+        let moved = s.card(ids[0])!
+        s.drop(s.held([moved], below.x - moved.x, below.y - moved.y, at: below.box.middle, on: wall), on: wall)
         XCTAssertGreaterThan(s.card(ids[0])!.z, below.z)
-        s.wrote(s.card(ids[2])!, "To buy\n[ ] milk\n[x] eggs\n", fresh: false)
+        s.wrote(ids[2], "To buy\n[ ] milk\n[x] eggs\n", before: s.card(ids[2])!.text, fresh: false)
         let tasks = s.makeTasks(s.card(ids[2])!)
         XCTAssertEqual(tasks.compactMap { s.card($0)?.text }, ["milk", "eggs"])
         XCTAssertEqual(s.card(ids[2])?.text, "To buy")
         s.tick(s.card(tasks[0])!, 0)
         XCTAssertEqual(s.card(tasks[0])?.done, true)
-        s.wrote(s.card(ids[3])!, "- ", fresh: false)
+        s.wrote(ids[3], "- ", before: s.card(ids[3])!.text, fresh: false)
         XCTAssertNil(s.card(ids[3]))
         let ink = s.draw([Point(x: 5, y: 5), Point(x: 30, y: 9), Point(x: 60, y: 45)], on: wall)!
         XCTAssertEqual(s.card(ink)?.size, "55 40")
@@ -112,6 +113,40 @@ final class StoreTests: XCTestCase {
         XCTAssertEqual(all().count, n + 2) // the section, and the one still in it
         s.remove([s.card(ink)!])
         XCTAssertEqual(all().count, n + 1)
+    }
+
+    func testColumns() async throws {
+        let s = try await Store.open(try Kept(":memory:"))
+        var wall = ""
+        s.edit { d in wall = d.add(.wall, ["title": .string("K"), "gone": .bool(false)]) }
+        let note: [String: Value] = ["type": .string("note"), "text": .string("one")]
+        let ids = s.place([note, note, note], on: wall, near: Point(x: 0, y: 0))
+        let column = s.placeColumn("To do", of: ids.compactMap { s.card($0) }, on: wall, near: Point(x: 0, y: 0))
+        func order() -> [String] { inside(s.card(column)!, s.cardsOf(wall)).sorted { $0.y < $1.y }.map(\.id) }
+        XCTAssertEqual(order(), ids)
+        XCTAssertEqual(Set(ids.map { s.card($0)!.w }), [270])
+        // The last one goes up, between the others.
+        let last = s.card(ids[2])!, second = s.card(ids[1])!
+        let by = second.y - last.y - 5
+        s.drop(s.held([last], 30, by, at: Point(x: last.x + 40, y: last.y + by + 10), on: wall), on: wall)
+        XCTAssertEqual(order(), [ids[0], ids[2], ids[1]])
+        s.undo()
+        XCTAssertEqual(order(), ids)
+        // A new one goes after the first.
+        let new = s.place([note], on: wall, near: Point(x: 0, y: 0), in: s.card(column), after: s.card(ids[0]))[0]
+        XCTAssertEqual(order(), [ids[0], new, ids[1], ids[2]])
+        // One that is written longer makes room, and what someone else wrote meanwhile stays.
+        let was = s.card(column)!.h
+        s.edit { $0.card(ids[0], ["text": .string("one\nfour")]) }
+        s.wrote(ids[0], "zero\none", before: "one", fresh: false)
+        XCTAssertEqual(s.card(ids[0])?.text, "zero\none\nfour")
+        XCTAssertGreaterThan(s.card(column)!.h, was)
+        // What is locked stays.
+        s.lock([s.card(new)!])
+        s.remove([s.card(new)!, s.card(ids[1])!])
+        XCTAssertEqual(order(), [ids[0], new, ids[2]])
+        s.turn(s.card(column)!)
+        XCTAssertEqual(s.card(column)?.isColumn, false)
     }
 
     func testFinds() async throws {

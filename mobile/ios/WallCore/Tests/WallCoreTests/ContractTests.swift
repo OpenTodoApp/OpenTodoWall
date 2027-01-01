@@ -32,12 +32,22 @@ final class ContractTests: XCTestCase {
         return c
     }
 
+    func runs(_ v: Any?) -> [Run] {
+        (v as! [[String]]).map { Run($0[0], bold: $0[1].contains("b"), italic: $0[1].contains("i"), strike: $0[1].contains("s"), url: $0[2].isEmpty ? nil : $0[2]) }
+    }
+    func cards(_ v: Any?) -> [Card] { (v as! [Any]).map { card($0) } }
+    func check(_ got: [Card], _ want: Any?, _ what: String, line: UInt = #line) {
+        let want = want as! [[Any]]
+        XCTAssertEqual(got.map(\.id), want.map { $0[0] as! String }, what, line: line)
+        for (c, w) in zip(got, want) { same([c.x, c.y, c.w, c.h], w.dropFirst().map(number), "\(what) \(c.id)", line: line) }
+    }
+
     func testWords() {
         for c in list(all["words"]) {
             let (text, width, size) = (c["text"] as! String, number(c["width"]), c["size"] as! String)
             let got = linesOf(text, width, size: size)
             let want = (c["lines"] as! [[Any]]).map {
-                TextLine(text: $0[0] as! String, style: Style(rawValue: $0[1] as! String)!, first: $0[2] as! Bool, source: $0[3] as! Int, y: number($0[4]), height: number($0[5]))
+                TextLine(text: $0[0] as! String, runs: runs($0[6]), style: Style(rawValue: $0[1] as! String)!, first: $0[2] as! Bool, source: $0[3] as! Int, y: number($0[4]), height: number($0[5]))
             }
             XCTAssertEqual(got, want, "\(text) in \(width) \(size)")
         }
@@ -57,6 +67,82 @@ final class ContractTests: XCTestCase {
             XCTAssertEqual(got.rest, c["rest"] as? String)
             XCTAssertEqual(got.tasks.map { "\($0.text) \($0.done)" }, list(c["tasks"]).map { "\($0["text"]!) \($0["done"] as! Bool)" })
         }
+    }
+
+    func testMarks() {
+        let m = all["marks"] as! [String: Any]
+        for c in list(m["runs"]) {
+            let line = c["line"] as! String
+            XCTAssertEqual(runsOf(line), runs(c["runs"]), line)
+            XCTAssertEqual(bare(line), c["bare"] as? String)
+            XCTAssertEqual(literal(line), c["literal"] as? String)
+        }
+        for (name, act) in [
+            ("marked", { $0.marked($1["mark"] as! String) }), ("links", { $0.linked($1["url"] as! String) }), ("begun", { $0.begun($1["as"] as! String) }),
+        ] as [(String, (Selected, [String: Any]) -> Selected)] {
+            for c in list(m[name]) {
+                func read(_ c: [String: Any]) -> Selected { Selected(c["text"] as! String, c["from"] as! Int, c["to"] as! Int) }
+                XCTAssertEqual(act(read(c), c), read(c["next"] as! [String: Any]), "\(name) \(c)")
+            }
+        }
+    }
+
+    func testColumns() {
+        let c = all["columns"] as! [String: Any]
+        for (i, step) in list(c["steps"]).enumerated() { check(settled(cards(c["cards"]), cards(step["after"])), step["settled"], "step \(i)") }
+    }
+
+    func testArranging() {
+        let a = all["arranging"] as! [String: Any]
+        let all = cards(a["cards"]), ids = a["chosen"] as! [String]
+        for (how, want) in a["to"] as! [String: [[Any]]] {
+            let got = aligned(all, all.filter { ids.contains($0.id) }, Align(rawValue: how)!)
+            XCTAssertEqual(got.map(\.id).sorted(), want.map { $0[0] as! String }.sorted(), how)
+            for w in want { same(got.first { $0.id == w[0] as! String }.map { [$0.at.x, $0.at.y] }!, [number(w[1]), number(w[2])], how) }
+        }
+    }
+
+    func testDrawing() {
+        let d = all["drawing"] as! [String: Any]
+        let points = (0..<7).map { Point(x: Double($0 * $0), y: Double($0)) }
+        XCTAssertEqual(thinned(points, apart: 6).map { [$0.x, $0.y] }, (d["thinned"] as! [Any]).map { numbers($0) })
+        for c in list(d["passes"]) {
+            let at = numbers(c["at"])
+            XCTAssertEqual(card(d["card"]).passes(Point(x: at[0], y: at[1]), reach: at[2]), c["yes"] as? Bool, "\(at)")
+        }
+    }
+
+    func testCrops() {
+        let c = all["crops"] as! [String: Any]
+        for o in list(c["of"]) {
+            var c = Card()
+            c.crop = o["crop"] as! String
+            same([c.part.x, c.part.y, c.part.w, c.part.h], numbers(o["part"]), c.crop)
+        }
+        for o in list(c["to"]) {
+            let got = Card().cropped(Box(x: 5, y: 6, w: 300, h: 200), box(o["part"])), want = o["card"] as! [String: Any]
+            same([got.x, got.y, got.w, got.h], ["x", "y", "w", "h"].map { number(want[$0]) })
+            XCTAssertEqual(got.crop, want["crop"] as? String)
+        }
+    }
+
+    func testTogether() {
+        for c in all["together"] as! [[String: String]] {
+            XCTAssertEqual(merge(c["before"]!, mine: c["mine"]!, theirs: c["theirs"]!), c["both"], "\(c)")
+        }
+    }
+
+    @MainActor func testRecent() throws {
+        let r = all["recent"] as! [String: Any]
+        let store = Store(kept: try Kept(":memory:"), clock: Clock(device: "dev"))
+        store.take(try JSONDecoder().decode([Change].self, from: JSONSerialization.data(withJSONObject: r["changes"]!)))
+        XCTAssertEqual(store.tops().map(\.id), r["tops"] as? [String])
+        for (inner, want) in [(false, r["outer"]), (true, r["inner"])] {
+            let want = want as! [[Any]], got = store.recent(inner: inner)
+            XCTAssertEqual(got.map(\.wall.id), want.map { $0[0] as! String })
+            XCTAssertEqual(got.map { Double($0.at) }, want.map { number($0[1]) })
+        }
+        XCTAssertEqual(Set(store.find("CAFFE").map { [$0.card.id, $0.text] }), Set(r["found"] as! [[String]]))
     }
 
     func testTables() {

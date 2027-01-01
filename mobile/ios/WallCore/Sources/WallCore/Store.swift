@@ -95,6 +95,7 @@ public final class Store {
     public func edit(join: Bool = false, _ make: (inout Draft) -> Void) {
         var draft = Draft()
         make(&draft)
+        settle(&draft)
         var last: [Write.Place: Int] = [:]
         for (i, w) in draft.writes.enumerated() { last[w.place] = i }
         var after = draft.writes.enumerated().filter { i, w in
@@ -123,6 +124,26 @@ public final class Store {
         if open == nil || !Store.isNothing(step) { undos.append(step) }
         if undos.count > 200 { undos.removeFirst() }
         write(after, step: step.id)
+    }
+
+    /// Keeps the columns in order: adds to a step the places of what is in them.
+    private func settle(_ d: inout Draft) {
+        var after: [String: Card] = [:]
+        for w in d.writes where w.kind == .card {
+            after[w.entity, default: state.cards[w.entity] ?? Card(id: w.entity)].take(w.field, w.value)
+        }
+        guard !after.isEmpty else { return }
+        let cards = after.values.sorted { $0.id < $1.id }
+        for wall in Set(cards.flatMap { [$0.wall, state.cards[$0.id]?.wall ?? $0.wall] }).sorted() {
+            let here = cards.compactMap { c -> Card? in
+                if c.wall == wall { return c }
+                guard state.cards[c.id]?.wall == wall else { return nil }
+                var left = c
+                left.gone = true
+                return left
+            }
+            for c in WallCore.settled(cardsOf(wall), here) { d.card(c.id, ["x": .number(c.x), "y": .number(c.y), "w": .number(c.w), "h": .number(c.h)]) }
+        }
     }
 
     public func undo() {
@@ -232,11 +253,34 @@ public final class Store {
     /// Whether a wall can be opened: it is there, and so are the walls it is in.
     public func isOpen(_ wall: String) -> Bool { trail(wall).allSatisfy { state.walls[$0]?.gone == false } }
 
-    /// The walls in no other wall, oldest first.
+    /// The walls in no other wall: the pinned ones, then the oldest first.
     public func tops() -> [Wall] {
         look()
-        return state.walls.values.filter { !$0.gone && doorsNow[$0.id] == nil }
-            .sorted { (state.at($0.id, "gone") ?? "", $0.id) < (state.at($1.id, "gone") ?? "", $1.id) }
+        return state.walls.values.filter { !$0.gone && doorsNow[$0.id] == nil }.sorted { a, b in
+            if a.pinned != b.pinned { return a.pinned }
+            return (state.at(a.id, "gone") ?? "", a.id) < (state.at(b.id, "gone") ?? "", b.id)
+        }
+    }
+
+    @ObservationIgnored private var workedAt = -1
+    @ObservationIgnored private var worked: [String: Int64] = [:]
+    /// The walls in no other wall, or with `inner` all that can be opened: the pinned ones, then the last ones worked on, each
+    /// with when that was. Work on a wall is work on the walls around it.
+    public func recent(inner: Bool = false) -> [(wall: Wall, at: Int64)] {
+        look()
+        if workedAt != version {
+            workedAt = version
+            worked = [:]
+            for (id, stamp) in state.latest() {
+                let on = state.walls[id] != nil ? id : state.cards[id]?.wall ?? state.lines[id]?.wall ?? ""
+                if !on.isEmpty { worked[on] = max(worked[on] ?? 0, timeOf(stamp)) }
+            }
+            for (id, at) in worked { for up in trail(id) { worked[up] = max(worked[up] ?? 0, at) } }
+        }
+        let all = inner ? state.walls.values.filter { isOpen($0.id) } : tops()
+        return all.map { ($0, worked[$0.id] ?? 0) }.sorted { a, b in
+            a.wall.pinned != b.wall.pinned ? a.wall.pinned : a.at != b.at ? a.at > b.at : a.wall.id < b.wall.id
+        }
     }
 
     /// The walls that were deleted, the last one first.
@@ -244,14 +288,5 @@ public final class Store {
         look()
         return state.walls.values.filter { $0.gone && !$0.title.isEmpty && doorsNow[$0.id] == nil }
             .sorted { (state.at($0.id, "gone") ?? "") > (state.at($1.id, "gone") ?? "") }
-    }
-
-    /// When something on a wall last changed, in milliseconds.
-    public func touched(_ wall: String) -> Int64 {
-        look()
-        let fields = ["text", "x", "gone", "done", "picture"]
-        return (onNow.cards[wall] ?? []).reduce(timeOf(state.at(wall, "title") ?? "")) { most, c in
-            fields.reduce(most) { max($0, timeOf(state.at(c.id, $1) ?? "")) }
-        }
     }
 }

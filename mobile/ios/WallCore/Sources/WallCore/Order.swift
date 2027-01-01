@@ -41,6 +41,16 @@ private func areaOf(_ cards: [Card]) -> Double { cards.reduce(0) { $0 + ($1.w + 
 /// drawings stay where the person put them, unless they are chosen.
 public func tidy(_ all: [Card], chosen: [Card], _ order: Order) -> [Card] {
     func fill(_ zone: Card, _ cards: [Card], _ x: Double, _ y: Double, _ w: Double) -> [Card] {
+        if zone.isColumn {
+            // By colour the order is another; as one reads, it is the one it has.
+            var z = zone
+            (z.x, z.y) = (x, y)
+            return settled([], [z] + (order == .colour ? pack(cards, order, x + side, y + title, column).cards : cards.map {
+                var c = $0
+                (c.x, c.y) = (c.x + x - zone.x, c.y + y - zone.y)
+                return c
+            }))
+        }
         let p = pack(cards, order, x + side, y + title, w - 2 * side)
         var z = zone
         (z.x, z.y, z.w, z.h) = (x, y, w, max(140, p.bottom - y + side))
@@ -68,7 +78,8 @@ public func tidy(_ all: [Card], chosen: [Card], _ order: Order) -> [Card] {
     }
     // The zones stand side by side, each as wide as what is in it asks for, in rows as long as the wall is wide.
     let at = bounds(rows.map(\.box))
-    let wide = lots.map { lot in
+    let wide = zip(rows, lots).map { zone, lot in
+        if zone.isColumn { return zone.w }
         let n = clamp(Double(lot.count).squareRoot().rounded(.up), 1, 6)
         return n * column + (n - 1) * gap + 2 * side
     }
@@ -138,7 +149,8 @@ extension Store {
             let ok = open[card.wall] ?? isOpen(card.wall)
             open[card.wall] = ok
             guard ok else { return nil }
-            let text = card.type == .wall ? title(card.to) : card.text.replacingOccurrences(of: "\t", with: "  ")
+            let text = card.type == .wall ? title(card.to)
+                : bare([card.text, card.caption].filter { !$0.isEmpty }.joined(separator: "\n")).replacingOccurrences(of: "\t", with: "  ")
             if let wanted, Colour.isNear(card.colors, wanted) { return Found(card: card, text: text) }
             guard color == nil, !words.isEmpty else { return nil }
             let all = plain("\(text) \(card.url) \(card.type == .palette ? card.colors.joined(separator: " ") : "")")

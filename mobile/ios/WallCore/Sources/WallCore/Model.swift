@@ -47,6 +47,8 @@ protocol Thing {
 public struct Wall: Thing, Equatable, Identifiable, Sendable {
     public let id: String
     public var title = ""
+    /// Kept before the others.
+    public var pinned = false
     public var gone = false
     public internal(set) var more: [String: Value] = [:]
 
@@ -54,6 +56,7 @@ public struct Wall: Thing, Equatable, Identifiable, Sendable {
     subscript(field: String) -> Value? {
         switch field {
         case "title": return .string(title)
+        case "pinned": return .bool(pinned)
         case "gone": return .bool(gone)
         default: return more[field]
         }
@@ -61,6 +64,7 @@ public struct Wall: Thing, Equatable, Identifiable, Sendable {
     mutating func take(_ field: String, _ value: Value) {
         switch field {
         case "title": set(&title, value.string)
+        case "pinned": set(&pinned, value.bool)
         case "gone": set(&gone, value.bool)
         default: more[field] = value
         }
@@ -77,19 +81,27 @@ public struct Card: Thing, Equatable, Identifiable, Sendable {
     /// 0 for a card as tall as its text.
     public var h = 0.0
     public var z = 0.0
+    /// Stays where it is, and as it is.
+    public var locked = false
     public var gone = false
     public var text = ""
-    /// The paper of a note: "", yellow, blue, green or pink.
+    /// The paper of a note: "", yellow, blue, green or pink. The colour of a drawing: Ink.colours.
     public var color = ""
     /// The hash of the picture's file.
     public var picture = ""
     /// What stands out in a picture, or a palette: #rrggbb.
     public var colors: [String] = []
+    /// The part of the picture that shows, as "x y w h" in parts of the whole, or "" for all of it. `h` is as tall as it.
+    public var crop = ""
+    /// The words under a picture.
+    public var caption = ""
     public var url = ""
     /// The wall a wall's card opens.
     public var to = ""
     /// A drawing, as an SVG path in a box of `size`.
     public var path = ""
+    /// What a drawing was made with: "", fine, broad or marker.
+    public var stroke = ""
     /// The hash of a file that is not a picture. `text` is its name.
     public var file = ""
     /// "big" for a headline; the box of a drawing, as "w h"; the bytes and the kind of a file, as "2400000 pdf".
@@ -105,8 +117,8 @@ public struct Card: Thing, Equatable, Identifiable, Sendable {
     public init(id: String = "") { self.id = id }
 
     static let names = [
-        "wall", "type", "x", "y", "w", "h", "z", "gone", "text", "color", "picture", "colors", "url", "to", "path", "file",
-        "size", "task", "done", "due",
+        "wall", "type", "x", "y", "w", "h", "z", "locked", "gone", "text", "color", "picture", "colors", "crop", "caption", "url", "to",
+        "path", "stroke", "file", "size", "task", "done", "due",
     ]
 
     subscript(field: String) -> Value? {
@@ -118,14 +130,18 @@ public struct Card: Thing, Equatable, Identifiable, Sendable {
         case "w": return .number(w)
         case "h": return .number(h)
         case "z": return .number(z)
+        case "locked": return .bool(locked)
         case "gone": return .bool(gone)
         case "text": return .string(text)
         case "color": return .string(color)
         case "picture": return .string(picture)
         case "colors": return .strings(colors)
+        case "crop": return .string(crop)
+        case "caption": return .string(caption)
         case "url": return .string(url)
         case "to": return .string(to)
         case "path": return .string(path)
+        case "stroke": return .string(stroke)
         case "file": return .string(file)
         case "size": return .string(size)
         case "task": return .string(task)
@@ -144,14 +160,18 @@ public struct Card: Thing, Equatable, Identifiable, Sendable {
         case "w": if let v = value.number, v > 0 { w = v }
         case "h": set(&h, value.number)
         case "z": set(&z, value.number)
+        case "locked": set(&locked, value.bool)
         case "gone": set(&gone, value.bool)
         case "text": set(&text, value.string)
         case "color": set(&color, value.string)
         case "picture": set(&picture, value.string)
         case "colors": if let v = value.strings, v.allSatisfy(isColor) { colors = v }
+        case "crop": set(&crop, value.string)
+        case "caption": set(&caption, value.string)
         case "url": set(&url, value.string)
         case "to": set(&to, value.string)
         case "path": set(&path, value.string)
+        case "stroke": set(&stroke, value.string)
         case "file": set(&file, value.string)
         case "size": set(&size, value.string)
         case "task": set(&task, value.string)
@@ -283,6 +303,11 @@ public final class Merged {
     /// Gives changes that already hold a new stamp (Sync.restamp).
     func restamp(_ changes: [Change]) {
         for c in changes { stamps[c.entity, default: [:]][c.field] = c.at }
+    }
+
+    /// When each thing was last changed: the stamp. To pin a wall is no work on it.
+    func latest() -> [String: String] {
+        stamps.mapValues { fields in fields.reduce("") { $1.key == "pinned" ? $0 : max($0, $1.value) } }
     }
 
     public func at(_ entity: String, _ field: String) -> String? { stamps[entity]?[field] }

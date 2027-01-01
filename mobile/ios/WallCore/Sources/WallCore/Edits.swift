@@ -15,9 +15,12 @@ extension Store {
         return all.filter { ids.contains($0.id) }
     }
 
-    /// Puts new cards on a wall where there is room, nearest to a point, and returns their ids.
+    /// Puts new cards on a wall where there is room, nearest to a point, and returns their ids. In a column they go to its end,
+    /// or after one of its cards.
     @discardableResult
-    public func place(_ cards: [[String: Value]], on wall: String, near: Point, exactly: Bool = false) -> [String] {
+    public func place(
+        _ cards: [[String: Value]], on wall: String, near: Point, exactly: Bool = false, in column: Card? = nil, after: Card? = nil
+    ) -> [String] {
         guard !cards.isEmpty else { return [] }
         let made = cards.map { fields in
             var c = Card()
@@ -39,6 +42,21 @@ extension Store {
             ? Point(x: near.x - all.w / 2, y: near.y - min(all.h / 2, 200)) : freeSpot(all.w, max(all.h, 100), near: near, among: cardsOf(wall))
         let z = top(wall)
         var ids: [String] = []
+        if let column = column ?? (exactly ? columnAt(cardsOf(wall), near) : nil) {
+            let end = exactly ? near.y : min(column.box.bottom, after?.box.bottom ?? .infinity) - 1
+            edit { d in
+                for (i, c) in made.enumerated() {
+                    // Just above where they go: the column puts them in order.
+                    let next = c.wide(column.w - 2 * Column.edge)
+                    let y = end - next.height / 2 + Double(i - made.count) / 100
+                    ids.append(d.add(.card, cards[i].merging([
+                        "wall": .string(wall), "gone": .bool(false), "z": .number(z + 1 + Double(i)), "w": .number(next.w), "h": .number(next.h),
+                        "x": .number(column.x + Column.edge), "y": .number(y),
+                    ]) { _, b in b }))
+                }
+            }
+            return ids
+        }
         edit { d in
             for (i, fields) in cards.enumerated() {
                 var fields = fields
@@ -86,27 +104,94 @@ extension Store {
         return id
     }
 
+    /// A column of some cards, or an empty one.
+    public func placeColumn(_ title: String, of cards: [Card], on wall: String, near: Point) -> String {
+        let cards = cards.filter { $0.type != .zone }.ordered(reading(60))
+        let r = bounds(cards.map(\.box))
+        let at = cards.isEmpty ? freeSpot(Column.width, Column.least, near: near, among: cardsOf(wall))
+            : Point(x: r.x - Column.edge, y: r.y - Column.title)
+        var zone = Card(id: newID())
+        (zone.type, zone.size, zone.wall, zone.text) = (.zone, Column.size, wall, title)
+        (zone.x, zone.y, zone.w, zone.h) = (rounded(at.x), rounded(at.y), Column.width, Column.least)
+        edit { d in
+            d.add(.card, id: zone.id, zone.fields)
+            for (i, c) in stacked(zone, cards).dropFirst().enumerated() {
+                let y = zone.y + Column.title + Double(i) / 100 - c.height / 2
+                d.card(c.id, ["x": .number(c.x), "w": .number(c.w), "h": .number(c.h), "y": .number(y)])
+            }
+        }
+        return zone.id
+    }
+
+    /// Makes a column of a section, or a section of a column.
+    public func turn(_ zone: Card) {
+        edit { d in
+            d.card(zone.id, zone.isColumn ? ["size": .string("")]
+                : ["size": .string(Column.size), "w": .number(zone.w > 460 ? Column.width : zone.w)])
+        }
+    }
+
+    /// Cards that are held, as they would be if they were let go: over a column they are as wide as it.
+    public func held(_ cards: [Card], _ dx: Double, _ dy: Double, at p: Point, on wall: String) -> [Card] {
+        let into = cards.contains { $0.type == .zone } ? nil : columnAt(cardsOf(wall), p)
+        return cards.map { c in
+            var next = c
+            (next.x, next.y) = (c.x + dx, c.y + dy)
+            guard let into else { return next }
+            let mid = clamp(next.box.middle.y, into.y + 1, into.y + into.h - 1)
+            next = next.wide(into.w - 2 * Column.edge)
+            (next.x, next.y) = (into.x + Column.edge, mid - next.height / 2)
+            return next
+        }
+    }
+
     /// Leaves cards where they were let go. What is put on another card lies on top of it.
-    public func drop(_ moved: [String: Box], on wall: String) {
-        let all = cardsOf(wall)
-        let rest = all.filter { moved[$0.id] == nil && $0.type != .zone }
+    public func drop(_ lands: [Card], on wall: String) {
+        let ids = Set(lands.map(\.id))
+        let rest = cardsOf(wall).filter { !ids.contains($0.id) && $0.type != .zone }
         let z = top(wall) + 1
         edit { d in
-            for c in all {
-                guard let r = moved[c.id] else { continue }
-                var fields: [String: Value] = ["x": .number(rounded(r.x)), "y": .number(rounded(r.y))]
+            for c in lands {
+                let r = c.box
+                var fields: [String: Value] = ["x": .number(rounded(r.x)), "y": .number(rounded(r.y)), "w": .number(c.w), "h": .number(c.h)]
                 if c.type != .zone, rest.contains(where: { $0.z >= c.z && $0.box.meets(r) }) { fields["z"] = .number(z) }
                 d.card(c.id, fields)
             }
         }
     }
 
+    // MARK: Arranging
+
+    /// Lines cards up, or spreads them evenly.
+    public func align(_ cards: [Card], _ how: Align, on wall: String) {
+        edit { d in for (id, p) in aligned(cardsOf(wall), cards, how) { d.card(id, ["x": .number(p.x), "y": .number(p.y)]) } }
+    }
+
+    /// Puts cards on top of the others, or under them.
+    public func layer(_ cards: [Card], front: Bool, on wall: String) {
+        let least = cardsOf(wall).reduce(0) { min($0, $1.z) } - Double(cards.count), z = front ? top(wall) + 1 : least
+        edit { d in for (i, c) in cards.sorted(by: { $0.z < $1.z }).enumerated() { d.card(c.id, ["z": .number(z + Double(i))]) } }
+    }
+
+    /// Keeps cards where they are, or lets them go.
+    public func lock(_ cards: [Card]) {
+        let locked = !cards.allSatisfy(\.locked)
+        edit { d in for c in cards { d.card(c.id, ["locked": .bool(locked)]) } }
+    }
+
+    /// The paper of notes, or the colour of drawings.
+    public func colour(_ cards: [Card], _ type: CardType, _ color: String) {
+        edit { d in for c in cards where c.type == type && !c.locked { d.card(c.id, ["color": .string(color)]) } }
+    }
+
     /// How a card is when its corner is pulled: pictures and drawings keep their shape; text finds its own height.
     public static func resized(_ c: Card, _ dx: Double, _ dy: Double) -> Box {
         var r = c.box
         r.w = max(c.type == .ink ? 16 : 90, r.w + dx)
-        if c.type == .image || c.type == .ink || (c.type == .file && !c.picture.isEmpty) {
-            r.h = c.height * r.w / c.w
+        if c.type == .image || c.type == .ink || c.hasPicture {
+            var n = c
+            (n.w, n.h) = (r.w, (c.h == 0 ? 120 : c.h) * r.w / c.w)
+            r.h = n.height
         } else if c.h == 0 || c.isWords {
             var n = c
             n.w = rounded(r.w)
@@ -120,7 +205,7 @@ extension Store {
     public func resize(_ c: Card, to r: Box) {
         edit { d in
             d.card(c.id, ["w": .number(rounded(r.w))])
-            if c.h != 0 { d.card(c.id, ["h": .number(rounded(r.h))]) }
+            if c.h != 0 { d.card(c.id, ["h": .number(rounded(c.hasPicture ? c.h * r.w / c.w : r.h))]) }
         }
     }
 
@@ -132,7 +217,7 @@ extension Store {
     /// Takes cards and a line away; the wall behind a wall's card goes with it.
     public func remove(_ cards: [Card], line: String? = nil) {
         edit { d in
-            for c in cards {
+            for c in cards where !c.locked {
                 d.card(c.id, ["gone": .bool(true)])
                 if c.type == .wall { d.wall(c.to, ["gone": .bool(true)]) }
             }
@@ -183,15 +268,23 @@ extension Store {
 
     /// Puts a wall, or what is chosen on it, in order.
     public func tidy(_ wall: String, chosen: [Card] = [], _ order: Order = .reading) {
-        let next = WallCore.tidy(cardsOf(wall), chosen: chosen, order)
+        let next = WallCore.tidy(cardsOf(wall).filter { !$0.locked }, chosen: chosen.filter { !$0.locked }, order)
         edit { d in
             for c in next { d.card(c.id, ["x": .number(c.x), "y": .number(c.y), "w": .number(c.w), "h": .number(c.h)]) }
         }
     }
 
+    /// Shows another part of a picture: a box in the whole one, as large as that is on the wall.
+    public func crop(_ c: Card, to part: Box) {
+        let n = c.cropped(c.whole, part)
+        edit { d in
+            d.card(c.id, ["x": .number(n.x), "y": .number(n.y), "w": .number(n.w), "h": .number(n.h), "crop": .string(n.crop)])
+        }
+    }
+
     /// Draws a line of a pen, as a card of its own.
     @discardableResult
-    public func draw(_ points: [Point], on wall: String) -> String? {
+    public func draw(_ points: [Point], color: String = "", stroke: String = "", on wall: String) -> String? {
         guard points.count > 2 else { return nil }
         let r = bounds(points.map { Box(x: $0.x, y: $0.y, w: 0, h: 0) })
         let (w, h) = (max(8, rounded(r.w)), max(8, rounded(r.h)))
@@ -199,7 +292,7 @@ extension Store {
         var id: String?
         edit { d in
             id = d.add(.card, [
-                "type": .string("ink"), "wall": .string(wall), "gone": .bool(false), "x": .number(rounded(r.x)), "y": .number(rounded(r.y)),
+                "type": .string("ink"), "color": .string(color), "stroke": .string(stroke), "wall": .string(wall), "gone": .bool(false), "x": .number(rounded(r.x)), "y": .number(rounded(r.y)),
                 "w": .number(w), "h": .number(h), "size": .string("\(Int(w)) \(Int(h))"), "z": .number(z),
                 "path": .string(smooth(points.map { Point(x: $0.x - r.x, y: $0.y - r.y) })),
             ])
@@ -212,20 +305,30 @@ extension Store {
         edit { d in d.card(card.id, card.type == .task ? ["done": .bool(!card.done)] : ["text": .string(toggleLine(card.text, source))]) }
     }
 
-    /// Keeps what was written on a card; a note left empty goes away. `fresh` when it was just made: one undo takes it back.
-    public func wrote(_ card: Card, _ text: String, fresh: Bool) {
+    /// What is written on a card: its name, the words under a picture, or its words.
+    public func words(of c: Card) -> String { c.type == .wall ? title(c.to) : c.hasPicture ? c.caption : c.text }
+
+    /// Keeps what was written on a card, which said `before`; a note left empty goes away. What someone else wrote meanwhile
+    /// stays. `fresh` when it was just made: one undo takes it back.
+    public func wrote(_ id: String, _ text: String, before: String, fresh: Bool) {
+        guard let card = card(id) else { return }
         let text = String(trimEnd(text).prefix(100_000))
         let isEmpty = trim(markOf(text).map { String(text.dropFirst($0.count)) } ?? (["-", "#", "*", "[ ]"].contains(text) ? "" : text)).isEmpty
+        if text == trimEnd(before), !isEmpty { return }
         edit(join: fresh) { d in
-            if isEmpty {
-                if card.type == .note || card.type == .table || (card.type == .task && card.task.isEmpty) { d.card(card.id, ["gone": .bool(true)]) }
+            if card.hasPicture {
+                d.card(id, ["caption": .string(String(trim(text).prefix(2000)))])
+            } else if isEmpty {
+                if card.type == .note || card.type == .table || (card.type == .task && card.task.isEmpty) { d.card(id, ["gone": .bool(true)]) }
             } else if card.type == .wall {
                 d.wall(card.to, ["title": .string(trim(text))])
             } else if card.type == .task {
                 let line = text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
-                d.card(card.id, ["text": .string(String(line.prefix(500)))])
+                d.card(id, ["text": .string(String(line.prefix(500)))])
+            } else if card.type == .note || card.type == .table {
+                d.card(id, ["text": .string(merge(trimEnd(before), mine: text, theirs: trimEnd(card.text)))])
             } else {
-                d.card(card.id, ["text": .string(text)])
+                d.card(id, ["text": .string(text)])
             }
         }
     }
@@ -267,7 +370,7 @@ extension Store {
         edit { d in
             id = d.add(.card, [
                 "type": .string("palette"), "wall": .string(c.wall), "colors": .strings(c.colors), "gone": .bool(false), "z": .number(z),
-                "x": .number(c.x), "y": .number(c.y + c.h + 14), "w": .number(c.w), "h": .number(100),
+                "x": .number(c.x), "y": .number(c.y + c.height + 14), "w": .number(c.w), "h": .number(100),
             ])
         }
         return id

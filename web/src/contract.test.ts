@@ -2,12 +2,21 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { expect, it, vi } from 'vitest'
 import { hueOf, isNear, standOut } from './board/colour'
 import { curve, headed, heightOfCard, inside, lens, rectOf, smooth, snap, wordsOf, type Rect } from './board/geometry'
+import { ALIGNS, aligned } from './board/arrange'
+import { COLUMN, settled } from './board/columns'
+import { cropOf, cropped } from './board/crop'
+import { passes, thinned } from './board/ink'
+import { bare, begin, BOLD, ITALIC, link, literal, mark, runsOf, STRIKE, type Run } from './board/inline'
 import { asMarkdown, layOut, naturalWidth, pastedTable, rowsOf, textOf } from './board/table'
 import { linesOf, nextLine, tasksIn, toggleLine } from './board/text'
 import { tidy } from './board/tidy'
 import { aboutLine } from './data/files'
-import { State, type Card, type Change } from './data/model'
-import { byWall } from './data/store'
+import { Clock } from './data/clock'
+import type { DB } from './data/db'
+import { merge } from './data/merge'
+import { newCard, State, type Card, type Change } from './data/model'
+import { byWall, Store } from './data/store'
+import { find } from './find'
 import { partsOf } from './Page'
 
 // The iPhone and the Android app lay words out, merge changes and tidy walls by themselves, and must do it as the app
@@ -28,11 +37,7 @@ vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
     }) as unknown as RenderingContext,
 )
 
-const card = (id: string, more: Partial<Card> = {}): Card => ({
-  ...{ id, wall: 'w', type: 'note', x: 0, y: 0, w: 260, h: 0, z: 0, gone: false, text: '', color: '', picture: '' },
-  ...{ colors: [], url: '', to: '', path: '', size: '', task: '', done: false, due: '', file: '' },
-  ...more,
-})
+const card = (id: string, more: Partial<Card> = {}): Card => ({ ...newCard(id), wall: 'w', ...more })
 const round = (v: number) => Math.round(v * 1000) / 1000
 const box = (r: Rect) => [r.x, r.y, r.w, r.h].map(round)
 
@@ -44,16 +49,20 @@ const texts = [
   '木の上に大きな鳥がいる。 한국어 문장도 있습니다 カタカナ',
   'emoji 👩‍👩‍👧 and accents è é ü, https://example.com/a/very/long/address?with=many&parts=1',
   '[X] upper\n* star\n#no heading\n-no item\n\u00a0space that does not break\u00a0here',
+  '- **bold words that go** on *in italics and* ~~struck~~ with [a name of two words](https://example.com/a_(b)) and https://example.com/x_y.',
+  '# A **bold** headline\n[x] __done__ and _leaning_',
 ]
+const said = (runs: Run[]) =>
+  runs.map((r) => [r.text, `${r.bold ? 'b' : ''}${r.italic ? 'i' : ''}${r.strike ? 's' : ''}`, r.url ?? ''])
 const table =
   'Name\tPrice\tNotes\nBrass lamp\t€ 120\tfrom the market in the square, if it is still there\nChair\t45.50\t'
 
 const words = () =>
   texts.flatMap((text) =>
     [120, 230, 410].flatMap((width) =>
-      ['', 'big'].map((size) => ({
+      ['', 'big', 'caption'].map((size) => ({
         ...{ text, width, size },
-        lines: linesOf(text, width, size).map((l) => [l.text, l.style, l.first, l.source, l.y, l.height]),
+        lines: linesOf(text, width, size).map((l) => [l.text, l.style, l.first, l.source, l.y, l.height, said(l.runs)]),
       })),
     ),
   )
@@ -68,6 +77,56 @@ const writing = () => ({
   ].map(([text, at]) => ({ text, at, next: nextLine(text as string, at as number) })),
   ticked: [0, 1, 2].map((line) => ({ text: '[ ] a\n[X] b\nc', line, ticked: toggleLine('[ ] a\n[X] b\nc', line) })),
   tasks: ['For Monday\n[ ] one\n[x] two\n[ ]  \n- three', 'none'].map((text) => ({ text, ...tasksIn(text) })),
+})
+
+const lines = [
+  '***both*** and **bold *leaning* inside** it',
+  'snake_case_name and 2 * 3 * 4, ** not ** this',
+  'a**b**c but a*b*c and a_b_c',
+  '\\*kept\\* \\[so\\] a\\b **open',
+  '[a **bold** name](mailto:someone@example.com) [no](ftp://x) [](https://example.com)',
+  'https://a.example/?q=1&b=(2). xhttps://no.example "https://b.example/~x~"',
+  '~~a~~b~~ *a **b* c** __d _e_ f__',
+  'l’*été* _é_è',
+  '',
+]
+const marks = () => ({
+  runs: lines.map((line) => ({ line, runs: said(runsOf(line)), bare: bare(line), literal: literal(line) })),
+  marked: [
+    ['one two', 5, 5, BOLD],
+    ['one **two**', 6, 9, BOLD],
+    ['one **two**', 9, 9, BOLD],
+    ['one **two**', 4, 11, BOLD],
+    ['one **two**', 6, 9, ITALIC],
+    ['one ***two***', 7, 10, ITALIC],
+    ['- one\n[ ] two\n', 0, 14, STRIKE],
+    ['- ~~one~~\n[ ] ~~two~~', 0, 21, STRIKE],
+    ['# one', 0, 5, BOLD],
+    ['one  two ', 3, 9, BOLD],
+    ['', 0, 0, BOLD],
+  ].map(([text, from, to, m]) => ({
+    ...{ text, from, to, mark: m },
+    next: mark({ text: text as string, from: from as number, to: to as number }, m as string),
+  })),
+  links: [
+    ['see here', 4, 8, ''],
+    ['see here', 4, 8, 'https://example.com'],
+    ['https://example.com', 0, 19, ''],
+    ['see ', 4, 4, ''],
+  ].map(([text, from, to, url]) => ({
+    ...{ text, from, to, url },
+    next: link({ text: text as string, from: from as number, to: to as number }, url as string),
+  })),
+  begun: [
+    ['one\ntwo', 5, 5, '- '],
+    ['one\n- two', 7, 7, '- '],
+    ['- one\n# two\nthree', 2, 10, '[ ] '],
+    ['[x] one\n[ ] two', 0, 15, '[ ] '],
+    ['one', 0, 0, '# '],
+  ].map(([text, from, to, as]) => ({
+    ...{ text, from, to, as },
+    next: begin({ text: text as string, from: from as number, to: to as number }, as as string),
+  })),
 })
 
 const tables = () => ({
@@ -100,6 +159,9 @@ const cards = () =>
     card('g', { type: 'table', text: table, w: 480 }),
     card('h', { type: 'image', picture: 'p', h: 0 }),
     card('i', { size: 'big', text: '# Big', w: 640 }),
+    card('j', { type: 'image', picture: 'p', h: 180, caption: 'The **first** proof, as it came from the printer' }),
+    card('k', { type: 'file', text: 'Film', size: '95 mp4', file: 'f', picture: 'p', h: 180, caption: 'Said' }),
+    card('l', { type: 'file', text: 'Plan', size: '95 pdf', file: 'f', caption: 'Without a picture' }),
   ].map((c) => ({
     ...{ card: c, height: heightOfCard(c), head: headed(c), words: wordsOf(c) },
     about: c.type === 'file' ? aboutLine(c) : '',
@@ -149,9 +211,15 @@ const wall = (zones: boolean): Card[] => [
     return card(`c${i}`, { ...at, type: 'image', w: 180 + i * 4, h: 90 + ((i * 31) % 200), colors: [color] })
   }),
 ]
+/** The same, where the first section is a column. */
+const columned = (): Card[] => {
+  const all = wall(true).map((c) => (c.id === 'z1' ? { ...c, size: COLUMN, w: 314 } : c))
+  const next = settled(wall(true), new Map([['z1', all[0]!]]))
+  return all.map((c) => next.get(c.id) ?? c)
+}
 const places = (list: Card[]) => list.map((c) => [c.id, c.x, c.y, c.w, c.h])
 const order = () => ({
-  walls: [wall(false), wall(true)].map((all) => ({
+  walls: [wall(false), wall(true), columned()].map((all) => ({
     cards: all,
     inside: all.filter((c) => c.type === 'zone').map((z) => inside(z, all).map((c) => c.id)),
     tidied: {
@@ -163,6 +231,84 @@ const order = () => ({
     page: partsOf(all).map((p) => ({ zone: p.zone?.id ?? null, blocks: p.blocks.map((b) => b.map((c) => c.id)) })),
   })),
 })
+
+const columns = () => {
+  const all = columned()
+  const [zone, ...rest] = all
+  const mine = inside(zone!, rest)
+  const other = rest.find((c) => !mine.includes(c) && c.type === 'image')!
+  const steps: Card[][] = [
+    [{ ...mine[2]!, y: mine[0]!.y - 20 }],
+    [{ ...mine[0]!, x: 2000 }],
+    [{ ...mine[0]!, text: `${texts[1]} ${texts[1]}` }],
+    [{ ...mine[1]!, gone: true }],
+    [{ ...other, x: zone!.x + 10, y: mine[1]!.y }],
+    [{ ...zone!, w: 420 }],
+    [{ ...zone!, x: 900 }, ...mine.map((c) => ({ ...c, x: c.x + 880 }))],
+    [{ ...zone!, size: '' }],
+    [card('new', { type: 'palette', h: 100, x: zone!.x + 22, y: mine[1]!.y - 60 })],
+  ]
+  return {
+    cards: all,
+    steps: steps.map((after) => ({
+      after,
+      settled: places([...settled(all, new Map(after.map((c) => [c.id, c]))).values()]),
+    })),
+  }
+}
+
+const arranging = () => {
+  const all = wall(true)
+  return {
+    cards: all,
+    chosen: ['z1', 'c0', 'c13', 'c17', 'c22'],
+    to: Object.fromEntries(
+      ALIGNS.map((how) => {
+        const chosen = all.filter((c) => ['z1', 'c0', 'c13', 'c17', 'c22'].includes(c.id))
+        return [how, [...aligned(all, chosen, how)].map(([id, p]) => [id, p.x, p.y])]
+      }),
+    ),
+  }
+}
+
+const drawing = () => {
+  const drawn = card('i', { type: 'ink', x: 100, y: 50, w: 200, h: 80, size: '100 40', path: 'M0 0Q50 0 50 20L100 40' })
+  const points = [0, 1, 2, 3, 4, 5, 6].map((i) => ({ x: i * i, y: i }))
+  return {
+    thinned: thinned(points, 6).map((p) => [p.x, p.y]),
+    card: drawn,
+    passes: [
+      [100, 50, 4],
+      [200, 60, 4],
+      [200, 44, 4],
+      [300, 130, 1],
+      [150, 110, 9],
+      [307, 130, 4],
+    ].map(([x, y, reach]) => ({ at: [x, y, reach], yes: passes(drawn, { x: x!, y: y! }, reach!) })),
+  }
+}
+
+const crops = () => ({
+  of: ['', '0.1 0.2 0.5 0.6', '0 0 1 1.0005', '0.5 0 0.6 1', '0 0 0.01 1', 'a b c d', '0.1 0.2 0.5'].map((crop) => ({
+    crop,
+    part: box(cropOf({ crop })),
+  })),
+  to: [
+    { x: 10, y: 20, w: 100, h: 50 },
+    { x: 0, y: 0, w: 300, h: 199.5 },
+  ].map((part) => ({ part: box(part), card: cropped({ x: 5, y: 6, w: 300, h: 200 }, part) })),
+})
+
+const together = () =>
+  [
+    ['a\nb\nc', 'a\nB\nc', 'a\nb\nc\nd'],
+    ['a\nb\nc', 'a\nmine\nc', 'a\ntheirs\nc'],
+    ['a', 'a', 'b'],
+    ['a', 'b', 'a'],
+    ['', 'mine', 'theirs'],
+    ['a\nb\nc\nd', 'd\na\nb', 'a\nc\nd\ne'],
+    ['a\nb', 'b', 'a\nb\nc'],
+  ].map(([before, mine, theirs]) => ({ before, mine, theirs, both: merge(before!, mine!, theirs!) }))
 
 const COLOURS = ['#8c3422', '#054372', '#8a8f98', '#e0c9a8', '#101010', '#4b8f82']
 const colours = () => ({
@@ -226,11 +372,39 @@ const merging = () => {
   }
 }
 
+const recent = () => {
+  const at = (s: number) => `${String(1_800_000_000_000 + s * 1000).padStart(13, '0')}-0000-dev`
+  const made = (kind: string, entity: string, fields: Record<string, unknown>, s: number) =>
+    Object.entries(fields).map(
+      ([field, value]) => ({ id: entity + field, kind, entity, field, value, at: at(s), step: 's' }) as Change,
+    )
+  const changes = [
+    ...made('wall', 'w1', { title: 'One', gone: false }, 1),
+    ...made('wall', 'w2', { title: 'Two', gone: false }, 2),
+    ...made('wall', 'w3', { title: 'Three', gone: false }, 3),
+    ...made('wall', 'w4', { title: 'Inside one', gone: false }, 4),
+    ...made('card', 'door', { wall: 'w1', type: 'wall', to: 'w4', gone: false }, 4),
+    ...made('card', 'c1', { wall: 'w4', text: 'A **Caffè**\nhere', gone: false }, 9),
+    ...made('card', 'c2', { wall: 'w3', type: 'image', picture: 'p', caption: 'un *caffè*', gone: true }, 5),
+    ...made('card', 'c3', { wall: 'w2', type: 'image', picture: 'p', caption: 'un *caffè*', gone: false }, 5),
+    ...made('wall', 'w3', { pinned: true }, 99),
+  ]
+  const store = new Store({ name: '' } as DB, new Clock('dev'))
+  store.take(changes)
+  const told = (inner: boolean) => store.recent(inner).map((r) => [r.wall.id, r.at])
+  return {
+    ...{ changes, tops: store.tops().map((w) => w.id), outer: told(false), inner: told(true) },
+    found: find(store, 'CAFFE').map((f) => [f.card.id, f.text]),
+  }
+}
+
 it('is what the phone apps are held to', () => {
   const now = `${JSON.stringify(
     {
       ...{ words: words(), writing: writing(), tables: tables(), cards: cards(), geometry: geometry() },
       ...{ order: order(), colours: colours(), merging: merging() },
+      ...{ marks: marks(), columns: columns(), arranging: arranging(), drawing: drawing(), crops: crops() },
+      ...{ together: together(), recent: recent() },
       rect: box(rectOf(card('a', { x: 3, text: 'a' }))),
     },
     null,

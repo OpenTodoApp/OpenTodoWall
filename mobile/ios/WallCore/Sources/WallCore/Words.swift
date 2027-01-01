@@ -7,6 +7,8 @@ public enum Style: String, Sendable { case text, heading, item, todo, done, smal
 
 public struct TextLine: Equatable, Sendable {
     public var text: String
+    /// The same words, in parts that look the same.
+    public var runs: [Run]
     public var style: Style
     /// The first line of what the person wrote as one, where a bullet or a box goes; `source` is that line's number.
     public var first: Bool
@@ -28,13 +30,23 @@ public struct Look: Hashable, Sendable {
     public init(size: Double, weight: Double, height: Double, indent: Double = 0, above: Double = 0, spacing: Double = 0) {
         (self.size, self.weight, self.height, self.indent, self.above, self.spacing) = (size, weight, height, indent, above, spacing)
     }
+
+    /// The same look for words in bold.
+    public var bold: Look {
+        var b = self
+        b.weight = weight < 600 ? 680 : min(900, weight + 170)
+        return b
+    }
 }
 
 public enum Looks {
     static let text = Look(size: 15, weight: 400, height: 22)
-    public static func of(_ style: Style, big: Bool = false) -> Look {
+    /// `size` is that of a card, or "caption" for the words under a picture.
+    public static func of(_ style: Style, size: String = "") -> Look {
+        let big = size == "big"
         switch style {
-        case .text: return big ? Look(size: 20, weight: 400, height: 30, above: 4) : text
+        case .text:
+            return big ? Look(size: 20, weight: 400, height: 30, above: 4) : size == "caption" ? Look(size: 13, weight: 400, height: 19) : text
         case .heading:
             return big
                 ? Look(size: 72, weight: 720, height: 72, above: 12, spacing: -3.4)
@@ -69,7 +81,7 @@ public enum Measure {
 /// Before a line the app adds to what was written, such as the day of a task. Nobody types it.
 let small = "\u{1f}"
 
-private let space: Set<Unicode.Scalar> = {
+let space: Set<Unicode.Scalar> = {
     var all: Set<Unicode.Scalar> = ["\t", "\n", "\u{b}", "\u{c}", "\r", " ", "\u{a0}", "\u{1680}", "\u{2028}", "\u{2029}", "\u{202f}", "\u{205f}", "\u{3000}", "\u{feff}"]
     for v in 0x2000...0x200a { all.insert(Unicode.Scalar(v)!) }
     return all
@@ -84,18 +96,18 @@ private func isAlone(_ c: Unicode.Scalar) -> Bool {
 }
 
 /// Words, spaces, and single characters of the scripts above.
-private func pieces(_ s: Substring.UnicodeScalarView) -> [String] {
-    var all: [String] = []
-    var i = s.startIndex
-    while i < s.endIndex {
+private func pieces(_ s: [Unicode.Scalar]) -> [Range<Int>] {
+    var all: [Range<Int>] = []
+    var i = 0
+    while i < s.count {
         let start = i
         let blank = space.contains(s[i])
         let alone = !blank && isAlone(s[i])
-        i = s.index(after: i)
+        i += 1
         if !alone {
-            while i < s.endIndex, space.contains(s[i]) == blank, blank || !isAlone(s[i]) { i = s.index(after: i) }
+            while i < s.count, space.contains(s[i]) == blank, blank || !isAlone(s[i]) { i += 1 }
         }
-        all.append(String(s[start..<i]))
+        all.append(start..<i)
     }
     return all
 }
@@ -137,42 +149,71 @@ func breakLines(_ text: String, _ width: Double, _ looks: (Style) -> Look) -> [T
         let (style, words) = styleOf(line)
         let look = looks(style)
         let room = max(20, width - look.indent)
+        let runs = style == .small ? [Run(words)] : runsOf(words)
+        let parts = runs.map { Array($0.text.unicodeScalars) }
+        let all = Array(parts.joined())
+        let isPlain = runs.count == 1 && !runs[0].bold
+        func part(_ r: ArraySlice<Unicode.Scalar>) -> String {
+            var s = String.UnicodeScalarView()
+            s.append(contentsOf: r)
+            return String(s)
+        }
+        /// The runs from one letter to another.
+        func cut(_ a: Int, _ b: Int) -> [Run] {
+            if isPlain, a == 0, b == all.count { return runs }
+            var at = 0
+            var some: [Run] = []
+            for (run, letters) in zip(runs, parts) {
+                let (from, to) = (max(0, a - at), min(letters.count, b - at))
+                at += letters.count
+                guard from < to else { continue }
+                var run = run
+                run.text = part(letters[from..<to])
+                some.append(run)
+            }
+            return some
+        }
+        func wide(_ a: Int, _ b: Int) -> Double {
+            isPlain ? Measure.of(part(all[a..<b]), look) : cut(a, b).reduce(0) { $0 + Measure.of($1.text, $1.bold ? look.bold : look) }
+        }
         var first = true
-        var now = ""
-        var used = 0.0
+        // The line so far: its letters, and how wide they are.
+        var (from, to, used) = (0, 0, 0.0)
         if !lines.isEmpty { y += look.above }
         func end() {
-            lines.append(TextLine(text: trimEnd(now), style: style, first: first, source: source, y: y, height: look.height))
+            var last = to
+            while last > from, space.contains(all[last - 1]) { last -= 1 }
+            lines.append(TextLine(
+                text: part(all[from..<last]), runs: cut(from, last), style: style, first: first, source: source, y: y, height: look.height))
             y += look.height
             first = false
-            now = ""
+            from = to
             used = 0
         }
-        for var piece in pieces(Substring(words).unicodeScalars) {
-            let blank = space.contains(piece.unicodeScalars.first!)
-            if blank, now.isEmpty, !first { continue } // a line does not start with the space it was broken at
-            var w = Measure.of(piece, look)
-            if !blank, used + w > room, !now.isEmpty { end() }
+        for piece in pieces(all) {
+            var at = piece.lowerBound
+            let till = piece.upperBound
+            let blank = space.contains(all[at])
+            if blank, from == to, !first { // a line does not start with the space it was broken at
+                (from, to) = (till, till)
+                continue
+            }
+            var w = wide(at, till)
+            if !blank, used + w > room, to > from { end() }
             // A word longer than a line breaks where the line ends.
             while !blank, w > room {
-                let letters = Array(piece.unicodeScalars)
-                func part(_ r: ArraySlice<Unicode.Scalar>) -> String {
-                    var s = String.UnicodeScalarView()
-                    s.append(contentsOf: r)
-                    return String(s)
-                }
-                var n = 1
-                while n < letters.count, Measure.of(part(letters[..<(n + 1)]), look) <= room { n += 1 }
-                if n >= letters.count { break }
-                now = part(letters[..<n])
+                var next = at + 1
+                while next < till, wide(at, next + 1) <= room { next += 1 }
+                if next >= till { break }
+                to = next
                 end()
-                piece = part(letters[n...])
-                w = Measure.of(piece, look)
+                at = to
+                w = wide(at, till)
             }
-            now += piece
+            to = till
             used += w
         }
-        if !now.isEmpty || first { end() }
+        if to > from || first { end() }
     }
     return lines
 }
@@ -201,14 +242,13 @@ final class Memory<Key: Hashable, Answer>: @unchecked Sendable {
 private struct Asked: Hashable {
     var text: String
     var width: Double
-    var big: Bool
+    var size: String
 }
 private let laid = Memory<Asked, [TextLine]>(most: 5000)
 
 /// The lines of a text in a width, remembered.
 public func linesOf(_ text: String, _ width: Double, size: String = "") -> [TextLine] {
-    let big = size == "big"
-    return laid.of(Asked(text: text, width: width, big: big)) { breakLines(text, width) { Looks.of($0, big: big) } }
+    laid.of(Asked(text: text, width: width, size: size)) { breakLines(text, width) { Looks.of($0, size: size) } }
 }
 
 func heightOf(_ lines: [TextLine]) -> Double { lines.last.map { $0.y + $0.height } ?? 0 }
