@@ -32,6 +32,8 @@ public struct Status: Codable, Sendable {
 public struct Page: Codable, Sendable {
     public var changes: [Change]
     public var more: Bool
+    /// The server does not have the last change this device took from it: it went back to a backup.
+    public var again: Bool?
 }
 
 /// Someone who looks at a wall right now.
@@ -204,7 +206,9 @@ public final class API: @unchecked Sendable {
         return said.key
     }
 
-    func changes(after: Int64) async throws -> Page { try await get("/changes?after=\(after)") }
+    func changes(after: Int64, last: String) async throws -> Page {
+        try await get("/changes?after=\(after)" + (last.isEmpty ? "" : "&last=\(last)"))
+    }
     func send(_ changes: [Change]) async throws { try await post("/changes", ["changes": changes]) }
 
     struct Here: Codable {

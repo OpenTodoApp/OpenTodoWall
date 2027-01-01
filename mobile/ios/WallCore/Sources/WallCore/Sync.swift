@@ -18,6 +18,8 @@ public final class Sync {
     /// This window, among those of everyone who is here.
     @ObservationIgnored public let window = newID()
     @ObservationIgnored private var seq: Int64 = 0
+    /// The change at that place, by which the server tells whether it is still the one this device knows.
+    @ObservationIgnored private var last = ""
     @ObservationIgnored private var running: Task<Void, Never>?
     @ObservationIgnored private var again = false
     @ObservationIgnored private var retry: Task<Void, Never>?
@@ -38,6 +40,7 @@ public final class Sync {
         stopped = false
         await files.use(api)
         seq = Int64(((try? await store.kept.about("seq")) ?? nil) ?? "") ?? 0
+        last = ((try? await store.kept.about("last")) ?? nil) ?? ""
         store.onWrite = { [weak self] in Task { await self?.run() } }
         listen()
         await run()
@@ -155,10 +158,15 @@ public final class Sync {
     private func pull() async throws {
         var more = true
         while more {
-            let page = try await api.changes(after: seq)
-            if let last = page.changes.last?.seq {
-                try await store.kept.keep(page.changes, mine: false, seq: last)
-                seq = last
+            let page = try await api.changes(after: seq, last: last)
+            if page.again == true, seq > 0 {
+                try await store.kept.again()
+                (seq, last, again) = (0, "", true)
+                continue
+            }
+            if let end = page.changes.last, let place = end.seq {
+                try await store.kept.keep(page.changes, mine: false, seq: place)
+                (seq, last) = (place, end.id)
                 store.take(page.changes)
             }
             more = page.more

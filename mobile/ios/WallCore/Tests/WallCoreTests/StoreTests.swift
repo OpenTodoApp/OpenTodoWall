@@ -172,4 +172,20 @@ final class StoreTests: XCTestCase {
         XCTAssertEqual(ServerAddress.parse("http://example.com"), .needsHttps(suggestion: "https://example.com"))
         XCTAssertEqual(ServerAddress.parse("a b"), .invalid)
     }
+
+    /// After the server went back to a backup, all that holds here waits for it again, under the same ids.
+    func testSendsAgain() async throws {
+        let kept = try Kept(":memory:")
+        let a = Change(id: "one", kind: "wall", entity: "w", field: "title", value: .string("A"), at: "0000000000001-0000-x", step: "s")
+        var b = a
+        (b.id, b.at, b.value) = ("two", "0000000000002-0000-x", .string("B"))
+        try await kept.keep([a, b], mine: false, seq: 7)
+        let last = try await kept.about("last")
+        XCTAssertEqual(last, "two")
+        try await kept.again()
+        let waits = try await kept.outbox(10).map(\.change)
+        XCTAssertEqual(waits, [b])
+        let seq = try await kept.about("seq")
+        XCTAssertEqual(seq, "0")
+    }
 }

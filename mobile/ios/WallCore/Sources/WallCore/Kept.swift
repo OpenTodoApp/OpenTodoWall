@@ -33,7 +33,7 @@ public actor Kept {
             db,
             """
             PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;
-            CREATE TABLE IF NOT EXISTS held (entity TEXT, field TEXT, kind TEXT, value TEXT, at TEXT, PRIMARY KEY (entity, field)) WITHOUT ROWID;
+            CREATE TABLE IF NOT EXISTS held (entity TEXT, field TEXT, kind TEXT, value TEXT, at TEXT, id TEXT, step TEXT, PRIMARY KEY (entity, field)) WITHOUT ROWID;
             CREATE TABLE IF NOT EXISTS outbox (n INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT, kind TEXT, entity TEXT, field TEXT, value TEXT, at TEXT, step TEXT);
             CREATE TABLE IF NOT EXISTS waiting (hash TEXT PRIMARY KEY, picture INTEGER) WITHOUT ROWID;
             CREATE TABLE IF NOT EXISTS about (name TEXT PRIMARY KEY, value TEXT) WITHOUT ROWID;
@@ -89,16 +89,16 @@ public actor Kept {
 
     func held() throws -> [Change] {
         var all: [Change] = []
-        try run("SELECT kind, entity, field, value, at FROM held") {
-            all.append(Change(id: "", kind: text($0, 0), entity: text($0, 1), field: text($0, 2), value: Value(json: text($0, 3)), at: text($0, 4), step: ""))
+        try run("SELECT kind, entity, field, value, at, id, step FROM held") {
+            all.append(Change(id: text($0, 5), kind: text($0, 0), entity: text($0, 1), field: text($0, 2), value: Value(json: text($0, 3)), at: text($0, 4), step: text($0, 6)))
         }
         return all
     }
 
     private func hold(_ c: Change) throws {
         try run(
-            "INSERT INTO held (entity, field, kind, value, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO UPDATE SET value = excluded.value, at = excluded.at WHERE excluded.at > at",
-            [.text(c.entity), .text(c.field), .text(c.kind), .text(c.value.json), .text(c.at)])
+            "INSERT INTO held (entity, field, kind, value, at, id, step) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO UPDATE SET value = excluded.value, at = excluded.at, id = excluded.id, step = excluded.step WHERE excluded.at > at",
+            [.text(c.entity), .text(c.field), .text(c.kind), .text(c.value.json), .text(c.at), .text(c.id), .text(c.step)])
     }
 
     /// Keeps changes; those made here also wait for the server.
@@ -112,7 +112,23 @@ public actor Kept {
                         [.text(c.id), .text(c.kind), .text(c.entity), .text(c.field), .text(c.value.json), .text(c.at), .text(c.step)])
                 }
             }
-            if let seq { try setAbout("seq", String(seq)) }
+            if let seq {
+                try setAbout("seq", String(seq))
+                try setAbout("last", changes.last?.id ?? "")
+            }
+        }
+    }
+
+    /// The server went back to a backup: everything that holds here waits for it again, and its changes are asked for from the
+    /// first.
+    func again() throws {
+        try whole {
+            try run("""
+                INSERT INTO outbox (id, kind, entity, field, value, at, step)
+                SELECT id, kind, entity, field, value, at, step FROM held WHERE id NOT IN (SELECT id FROM outbox) ORDER BY at
+                """)
+            try setAbout("seq", "0")
+            try setAbout("last", "")
         }
     }
 

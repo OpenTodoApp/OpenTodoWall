@@ -118,8 +118,11 @@ final class BoardView: UIView, UIGestureRecognizerDelegate, UITextViewDelegate, 
         addInteraction(UIDropInteraction(delegate: self))
         registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (v: BoardView, _) in v.recolour() }
         NotificationCenter.default.addObserver(self, selector: #selector(keys), name: UIResponder.keyboardWillChangeFrameNotification, object: nil)
+        // The system may close the app while it is away, with the words in an open field.
+        NotificationCenter.default.addObserver(self, selector: #selector(away), name: UIApplication.willResignActiveNotification, object: nil)
         desk.session.pictures.onLoad[ObjectIdentifier(self)] = { [weak self] in self?.ask() }
     }
+    @objc private func away() { finish() }
     required init?(coder: NSCoder) { fatalError() }
 
     /// The wall is no longer on the screen.

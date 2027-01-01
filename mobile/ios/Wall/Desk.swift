@@ -13,7 +13,7 @@ final class Desk {
     private(set) var line: String?
     var pen = false { didSet { if pen { select([]) } } }
     /// The card being written in place, and whether it was just made.
-    private(set) var writing: (id: String, fresh: Bool)?
+    private(set) var writing: (id: String, was: String, fresh: Bool)?
     /// What is asked for in a dialog: the name of a section, a wall or a line, or a link.
     var naming: Naming?
     enum Naming: Equatable { case card(String), line(String), newWall, newZone, newLink }
@@ -90,7 +90,7 @@ final class Desk {
     }
 
     func begin(_ id: String, fresh: Bool) {
-        writing = (id, fresh)
+        writing = (id, store.card(id)?.text ?? "", fresh)
         select([id])
         board?.write(id)
     }
@@ -98,7 +98,8 @@ final class Desk {
     func wrote(_ text: String) {
         guard let w = writing else { return }
         writing = nil
-        if let c = store.card(w.id) { store.wrote(c, text, fresh: w.fresh) }
+        // Opened and left as it was, it takes back nothing another device wrote meanwhile.
+        if let c = store.card(w.id), w.fresh || text != w.was { store.wrote(c, text, fresh: w.fresh) }
         changed()
     }
 
