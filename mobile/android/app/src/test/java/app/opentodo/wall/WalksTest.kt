@@ -14,6 +14,8 @@ import android.widget.FrameLayout
 import android.widget.TextView
 import android.view.inspector.WindowInspector
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -267,6 +269,15 @@ class WalksTest {
         assertEquals(true, cards().first { it.type == "ink" }.locked)
         press(named(R.string.undo))
         joined()
+        press(hasTestTag("wall menu"))
+        press(text(R.string.colour_and_symbol))
+        press(named(R.string.sign_plane))
+        press(named(R.string.teal))
+        idle(600)
+        shot("55-look")
+        assertEquals("plane" to "teal", store.state.walls.getValue(wall).let { it.icon to it.color })
+        rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.Dismiss))[0].performSemanticsAction(SemanticsActions.Dismiss)
+        idle(600)
         pictures()
     }
 

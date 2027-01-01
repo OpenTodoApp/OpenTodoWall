@@ -202,7 +202,8 @@ class Store(val kept: Kept, val clock: Clock, private val scope: CoroutineScope,
 
     /** A copy of a wall with all that is on it, the walls in it too; what was said about it stays with the first. */
     fun copyWall(d: Draft, wall: String, title: String? = null, seen: List<String> = emptyList()): String {
-        val copy = d.add(Kind.wall, mapOf("title" to (title ?: title(wall)), "gone" to false))
+        val look = state.walls[wall]?.let { mapOf("icon" to it.icon, "color" to it.color).filterValues { v -> v.isNotEmpty() } } ?: emptyMap()
+        val copy = d.add(Kind.wall, look + mapOf("title" to (title ?: title(wall)), "gone" to false))
         val now = HashMap<String, String>()
         for (c in cardsOf(wall)) {
             val fields = HashMap(c.like)

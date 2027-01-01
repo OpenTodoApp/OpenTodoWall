@@ -66,6 +66,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import app.opentodo.wall.core.badge
 import app.opentodo.wall.core.Align
 import app.opentodo.wall.core.Ink
 import app.opentodo.wall.core.Mark
@@ -262,15 +263,19 @@ private fun Above(
         Box(Modifier.weight(1f)) {
             Floating {
                 Row(Modifier.clip(round).clickable(role = Role.Button) { menu = true }.heightIn(min = 52.dp).padding(horizontal = 14.dp).testTag("wall menu"), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+                    session.version
+                    BadgeMark(store.state.walls[desk.wall].badge, 24.dp)
                     Text(Words.title(context, store.title(desk.wall)), Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
                     if (session.state == Sync.State.offline || session.state == Sync.State.signedOut) Symbol(Words.sync(session.state).second, size = 16.dp, tint = colours.muted.color)
                     Symbol(R.drawable.ic_down, size = 14.dp, tint = colours.muted.color)
                 }
             }
+            var isLooking by remember { mutableStateOf(false) }
+            if (isLooking) LookSheet(session, desk.wall) { isLooking = false }
             fun pick(act: () -> Unit): () -> Unit = { menu = false; act() }
             DropdownMenu(menu, { menu = false }) {
                 val up = store.trail(desk.wall).dropLast(1)
-                for (id in up) DropdownMenuItem({ Text(Words.title(context, store.title(id))) }, pick { if (isPage) desk.went(id) else desk.board?.visit(id) }, leadingIcon = { Symbol(R.drawable.ic_up) })
+                for (id in up) DropdownMenuItem({ Text(Words.title(context, store.title(id))) }, pick { if (isPage) desk.went(id) else desk.board?.visit(id) }, leadingIcon = { BadgeMark(store.state.walls[id].badge, 24.dp) })
                 if (up.isNotEmpty()) HorizontalDivider()
                 if (isPage) Choice(R.string.see_as_a_wall, R.drawable.ic_wall, act = pick { page(false) }) else {
                     Choice(R.string.see_as_a_page, R.drawable.ic_page, act = pick { page(true) })
@@ -282,6 +287,7 @@ private fun Above(
                 Choice(R.string.comments, R.drawable.ic_comment, act = pick(said))
                 HorizontalDivider()
                 Choice(R.string.rename, R.drawable.ic_pencil, act = pick { desk.naming = Desk.Naming.Here })
+                Choice(R.string.colour_and_symbol, R.drawable.ic_palette, act = pick { isLooking = true })
                 Choice(R.string.open_in_the_browser, R.drawable.ic_globe, act = pick { browse(context, "${session.api.origin}/w/${desk.wall}") })
                 if (store.door(desk.wall) == null) Choice(R.string.delete_this_wall, R.drawable.ic_trash, isDanger = true, act = pick(delete))
                 HorizontalDivider()

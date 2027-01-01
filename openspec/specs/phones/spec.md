@@ -99,6 +99,15 @@ Cards that are copied or cut SHALL go on any wall, with the lines between them, 
 - **WHEN** the person copies words or a picture in another app after copying cards
 - **THEN** paste adds the words or the picture
 
+### Requirement: How a wall is known
+
+Each wall SHALL show its symbol on its colour beside its name, wherever walls are listed, on its card and over the wall itself, as the web app does. The person SHALL choose both from the menu of the wall.
+
+#### Scenario: Chosen on the phone
+
+- **WHEN** the person gives a wall a symbol and a colour on the phone
+- **THEN** the web app shows the same
+
 ### Requirement: Drawing
 
 The person SHALL draw with a finger or a pen, in the colours and widths of the web app, and take drawings away with a rubber. Once a pen was used, a finger SHALL move the wall while the person draws. A touch of the pen SHALL leave a dot. When the person is done, what they drew SHALL be chosen.

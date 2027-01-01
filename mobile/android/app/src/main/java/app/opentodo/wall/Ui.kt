@@ -213,6 +213,7 @@ fun Over(title: String, close: () -> Unit, end: @Composable RowScope.() -> Unit 
 fun PlaceRow(p: Destination.Place, isChosen: Boolean = false, choose: () -> Unit) {
     val c = LocalContext.current
     Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = choose).heightIn(min = 56.dp).padding(horizontal = 24.dp, vertical = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+        BadgeMark(p.badge, 32.dp)
         Column(Modifier.weight(1f)) {
             Text(Words.title(c, p.title), style = MaterialTheme.typography.bodyLarge)
             if (p.path.isNotEmpty()) Text(p.path.joinToString(" › ") { Words.title(c, it) }, color = colours.muted.color, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)

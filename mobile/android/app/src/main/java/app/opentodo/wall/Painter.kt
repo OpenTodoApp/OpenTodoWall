@@ -13,6 +13,7 @@ import android.graphics.Shader
 import android.text.format.DateFormat
 import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.vector.PathParser
+import app.opentodo.wall.core.Badge
 import app.opentodo.wall.core.Box
 import app.opentodo.wall.core.Card
 import app.opentodo.wall.core.Colour
@@ -31,6 +32,7 @@ import app.opentodo.wall.core.TableText
 import app.opentodo.wall.core.TextLine
 import app.opentodo.wall.core.Type as Kinds
 import app.opentodo.wall.core.about
+import app.opentodo.wall.core.badge
 import app.opentodo.wall.core.bounds
 import app.opentodo.wall.core.box
 import app.opentodo.wall.core.captionHeight
@@ -53,7 +55,7 @@ import kotlin.math.sin
 
 /** A wall and the walls in it at one moment, to be painted on any thread. */
 class Sight private constructor() {
-    class Sheet(val title: String, val cards: List<Card>, val lines: List<Line>) {
+    class Sheet(val title: String, val badge: Badge, val cards: List<Card>, val lines: List<Line>) {
         /** Where each of the cards is, in the same order. */
         val boxes = cards.map { it.box }
         val content = bounds(boxes)
@@ -68,7 +70,7 @@ class Sight private constructor() {
         fun put(id: String, depth: Int) {
             if (id in sheets) return
             val cards = store.cardsOf(id)
-            sheets[id] = Sheet(store.title(id), cards, store.linesOf(id))
+            sheets[id] = Sheet(store.title(id), store.state.walls[id].badge, cards, store.linesOf(id))
             if (depth < 3) for (c in cards) if (c.type == Kinds.wall) put(c.to, depth + 1)
         }
         put(wall, 0)
@@ -340,7 +342,8 @@ class Painter(
         val sheet = sight.sheets[c.to] ?: return
         clipped(r, 10.0) {
             rect(Box(r.x, r.y, r.w, Metrics.HEAD), colours.surface)
-            write(sheet.title, r.x + 14, r.y + Metrics.HEAD / 2, 15.0, colours.text, 620.0)
+            write(sheet.title, r.x + 42, r.y + Metrics.HEAD / 2, 15.0, colours.text, 620.0)
+            Badges.paint(g, sheet.badge, r.x + 12, r.y + (Metrics.HEAD - 22) / 2, 22.0)
             rect(Box(r.x, r.y + Metrics.HEAD, r.w, 1.0), colours.line)
             if (depth < 2 && sheet.cards.isNotEmpty()) {
                 val to = Lens(r, sheet.content)

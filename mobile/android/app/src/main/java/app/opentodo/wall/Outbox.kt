@@ -6,6 +6,7 @@ import android.app.job.JobScheduler
 import android.app.job.JobService
 import android.content.ComponentName
 import android.content.Context
+import app.opentodo.wall.core.Badge
 import app.opentodo.wall.core.Api
 import app.opentodo.wall.core.Caught
 import app.opentodo.wall.core.Hash
@@ -24,7 +25,7 @@ import kotlinx.coroutines.withContext
 /** Where what is caught goes: the walls to choose from, as the app last saw them. For the share menu and the widgets. */
 class Destination(val origin: String, val walls: List<Place>, val last: String?, val mostFile: Long, val mostPicture: Long) {
     /** `path` is the names of the walls it is in, the outermost first. */
-    data class Place(val id: String, val title: String, val path: List<String>)
+    data class Place(val id: String, val title: String, val path: List<String>, val badge: Badge)
 
     val chosen get() = walls.firstOrNull { it.id == last } ?: walls.firstOrNull()
 
@@ -33,7 +34,7 @@ class Destination(val origin: String, val walls: List<Place>, val last: String?,
         fun now(c: Context): Destination? = try {
             val m = Json.map(file(c).readText())
             Destination(
-                m["origin"] as String, (m["walls"] as List<*>).map { (it as Map<*, *>).let { p -> Place(p["id"] as String, p["title"] as String, (p["path"] as List<*>).map { s -> s as String }) } },
+                m["origin"] as String, (m["walls"] as List<*>).map { (it as Map<*, *>).let { p -> Place(p["id"] as String, p["title"] as String, (p["path"] as List<*>).map { s -> s as String }, Badge.of(p["id"] as String, p["icon"] as? String ?: "", p["color"] as? String ?: "")) } },
                 m["last"] as? String, (m["mostFile"] as Double).toLong(), (m["mostPicture"] as Double).toLong(),
             )
         } catch (_: Exception) {
@@ -44,7 +45,7 @@ class Destination(val origin: String, val walls: List<Place>, val last: String?,
             if (d == null) { file(c).delete(); return }
             val part = File(c.filesDir, "destination.part")
             part.writeText(Json.write(mapOf(
-                "origin" to d.origin, "walls" to d.walls.map { mapOf("id" to it.id, "title" to it.title, "path" to it.path) }, "last" to d.last,
+                "origin" to d.origin, "walls" to d.walls.map { mapOf("id" to it.id, "title" to it.title, "path" to it.path, "icon" to it.badge.sign, "color" to it.badge.colour) }, "last" to d.last,
                 "mostFile" to d.mostFile.toDouble(), "mostPicture" to d.mostPicture.toDouble(),
             )))
             part.renameTo(file(c))

@@ -50,14 +50,25 @@ interface Thing {
 data class Wall(
     override val id: String, val title: String = "",
     /** Kept before the others. */
-    val pinned: Boolean = false, override val gone: Boolean = false, override val more: Map<String, Any?> = emptyMap(),
+    val pinned: Boolean = false,
+    /** Its symbol and its colour, by the names in Badge; "" for those it has by itself. */
+    val icon: String = "", val color: String = "", override val gone: Boolean = false, override val more: Map<String, Any?> = emptyMap(),
 ) : Thing {
-    override fun get(field: String): Any? = when (field) { "title" -> title "pinned" -> pinned "gone" -> gone else -> more[field] }
+    override fun get(field: String): Any? = when (field) {
+        "title" -> title
+        "pinned" -> pinned
+        "icon" -> icon
+        "color" -> color
+        "gone" -> gone
+        else -> more[field]
+    }
 
     /** With a value, unless it has the wrong shape. */
     fun take(field: String, v: Any?): Wall = when (field) {
         "title" -> if (v is String) copy(title = v) else this
         "pinned" -> if (v is Boolean) copy(pinned = v) else this
+        "icon" -> if (v is String) copy(icon = v) else this
+        "color" -> if (v is String) copy(color = v) else this
         "gone" -> if (v is Boolean) copy(gone = v) else this
         else -> copy(more = more + (field to v))
     }

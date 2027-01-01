@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import app.opentodo.wall.core.badge
 import app.opentodo.wall.core.Api
 import app.opentodo.wall.core.Box
 import app.opentodo.wall.core.Card
@@ -293,7 +294,7 @@ class Session private constructor(
         fun put(wall: String, path: List<String>) {
             if (wall in all || wall in without || store.state.walls[wall]?.gone != false) return
             val title = store.title(wall)
-            all[wall] = Destination.Place(wall, title, path)
+            all[wall] = Destination.Place(wall, title, path, store.state.walls[wall].badge)
             for (card in store.cardsOf(wall)) if (card.type == Kinds.wall) put(card.to, path + title)
         }
         for ((w, _) in store.recent()) put(w.id, emptyList())

@@ -125,6 +125,16 @@ class ContractTest {
         assertEquals((r["found"] as List<Any?>).toSet(), store.find("CAFFE").map { listOf(it.card.id, it.text) }.toSet())
     }
 
+    @Test fun badges() {
+        val b = map(all["badges"])
+        assertEquals(b["colours"], Badge.colours.map { (name, ends) -> listOf(name, ends.first, ends.second) })
+        assertEquals(b["signs"], Badge.signs.map { (name, path) -> listOf(name, path) })
+        for (w in list(b["walls"])) {
+            val want = map(w["badge"])
+            assertEquals(Badge(want["sign"] as String, want["colour"] as String), Badge.of(w["id"] as String, w["icon"] as String, w["color"] as String))
+        }
+    }
+
     @Test fun tables() {
         val t = map(all["tables"])
         for (c in list(t["laid"])) {

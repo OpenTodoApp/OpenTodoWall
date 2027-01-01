@@ -74,6 +74,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.opentodo.wall.core.badge
 import app.opentodo.wall.core.Kind
 import app.opentodo.wall.core.land
 import java.io.File
@@ -178,6 +179,7 @@ fun CaptureSheet(session: Session, way: Way, wall: String?, put: ((List<Map<Stri
                 TextButton(close) { Text(stringResource(R.string.cancel), color = colours.muted.color) }
                 Box(Modifier.weight(1f), Alignment.Center) {
                     if (put == null) TextButton({ isChoosing = true }) {
+                        chosen?.let { BadgeMark(store.state.walls[it].badge, 22.dp, Modifier.padding(end = 8.dp)) }
                         Text(chosen?.let { Words.title(context, store.title(it)) } ?: stringResource(R.string.my_wall), Modifier.weight(1f, fill = false), colours.text.color, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Symbol(R.drawable.ic_down, Modifier.padding(start = 6.dp), 14.dp, colours.muted.color)
                     }

@@ -90,6 +90,7 @@ import app.opentodo.wall.core.Kind
 import app.opentodo.wall.core.Sync
 import app.opentodo.wall.core.Type as Kinds
 import app.opentodo.wall.core.Wall
+import app.opentodo.wall.core.badge
 import app.opentodo.wall.core.box
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -131,6 +132,7 @@ private fun Walls(model: AppModel, session: Session, open: (Asked.Wall) -> Unit,
     var showsAccount by rememberSaveable { mutableStateOf(false) }
     var isNew by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf<Wall?>(null) }
+    var looking by remember { mutableStateOf<Wall?>(null) }
     var deleting by remember { mutableStateOf<Wall?>(null) }
     var isPulled by remember { mutableStateOf(false) }
     fun stop() { isFinding = false; query = ""; color = null }
@@ -162,7 +164,7 @@ private fun Walls(model: AppModel, session: Session, open: (Asked.Wall) -> Unit,
                             }
                         }
                         items(walls, { it.first.id }) { (w, at) ->
-                            Tile(session, w, at, Modifier.animateItem(), { open(Asked.Wall(w.id)) }, { renaming = w }, {
+                            Tile(session, w, at, Modifier.animateItem(), { open(Asked.Wall(w.id)) }, { renaming = w }, { looking = w }, {
                                 store.edit { d -> store.copyWall(d, w.id, if (w.title.isEmpty()) "" else context.getString(R.string.a_copy, w.title)) }
                             }, { deleting = w })
                         }
@@ -178,6 +180,7 @@ private fun Walls(model: AppModel, session: Session, open: (Asked.Wall) -> Unit,
         store.edit { id = it.add(Kind.wall, mapOf("title" to name, "gone" to false)) }
         open(Asked.Wall(id))
     }
+    looking?.let { w -> LookSheet(session, w.id) { looking = null } }
     renaming?.let { w -> AskName(stringResource(R.string.name_of_the_wall), w.title, stringResource(R.string.save), close = { renaming = null }) { name -> store.edit { it.wall(w.id, "title" to name) } } }
     deleting?.let { w ->
         AskFirst(stringResource(R.string.delete_this_wall_ask), stringResource(R.string.it_stays_in_account), stringResource(R.string.delete), { deleting = null }) { store.edit { it.wall(w.id, "gone" to true) } }
@@ -223,7 +226,7 @@ private fun Notices(model: AppModel, session: Session) = Column(verticalArrangem
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun Tile(session: Session, w: Wall, at: Long, modifier: Modifier, open: () -> Unit, rename: () -> Unit, duplicate: () -> Unit, delete: () -> Unit) {
+private fun Tile(session: Session, w: Wall, at: Long, modifier: Modifier, open: () -> Unit, rename: () -> Unit, look: () -> Unit, duplicate: () -> Unit, delete: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val shape = RoundedCornerShape(16.dp)
@@ -232,19 +235,26 @@ private fun Tile(session: Session, w: Wall, at: Long, modifier: Modifier, open: 
             Modifier.clip(shape).combinedClickable(onLongClickLabel = stringResource(R.string.more), onLongClick = { menu = true }, onClick = open),
             Arrangement.spacedBy(8.dp),
         ) {
-            WallPicture(session, w.id, Modifier.fillMaxWidth().aspectRatio(1.18f).clip(shape).border(1.dp, colours.line.color, shape))
-            Column(Modifier.padding(start = 4.dp, bottom = 4.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (w.pinned) Icon(painterResource(R.drawable.ic_star), stringResource(R.string.pinned), Modifier.size(14.dp), colours.muted.color)
+            Box(contentAlignment = Alignment.Center) {
+                WallPicture(session, w.id, Modifier.fillMaxWidth().aspectRatio(1.18f).clip(shape).border(1.dp, colours.line.color, shape))
+                if (session.store.cardsOf(w.id).isEmpty()) BadgeMark(w.badge, 48.dp)
+            }
+            Row(Modifier.padding(start = 4.dp, bottom = 4.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+                BadgeMark(w.badge, 28.dp)
+                Column {
                     Text(Words.title(context, w.title), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (w.pinned) Icon(painterResource(R.drawable.ic_star), stringResource(R.string.pinned), Modifier.size(13.dp), colours.muted.color)
+                        Text(Words.ago(context, at), maxLines = 1, color = colours.muted.color, style = MaterialTheme.typography.bodySmall)
+                    }
                 }
-                Text(Words.ago(context, at), maxLines = 1, color = colours.muted.color, style = MaterialTheme.typography.bodySmall)
             }
         }
         DropdownMenu(menu, { menu = false }) {
             Choice(if (w.pinned) R.string.unpin else R.string.pin, R.drawable.ic_star) { menu = false; session.store.edit { it.wall(w.id, "pinned" to !w.pinned) } }
             Choice(R.string.rename, R.drawable.ic_pencil) { menu = false; rename() }
-            Choice(R.string.duplicate, R.drawable.ic_copy) { menu = false; duplicate() }
+            Choice(R.string.colour_and_symbol, R.drawable.ic_palette) { menu = false; look() }
+            Choice(R.string.duplicate, R.drawable.ic_double) { menu = false; duplicate() }
             Choice(R.string.delete, R.drawable.ic_trash, isDanger = true) { menu = false; delete() }
         }
     }
