@@ -116,6 +116,7 @@ func New(c Config) *Server {
 	s.handle("POST /api/v1/demo", public("a visitor of the public demo gets a sandbox; not found on any other server"), s.demo)
 	s.accountRoutes()
 	s.wallRoutes()
+	s.roomRoutes()
 	s.familyRoutes()
 	s.agentRoutes()
 	s.guestRoutes()

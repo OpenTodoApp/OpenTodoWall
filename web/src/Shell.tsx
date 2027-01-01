@@ -19,7 +19,8 @@ import { isColumn } from './board/columns'
 import { asCsv, naturalWidth, pastedTable } from './board/table'
 import { had } from './bring/pictures'
 import { countOf, fill, put, type Plan, type PlannedWall } from './bring/plan'
-import { about, MOST } from './data/files'
+import { about, MB } from './data/files'
+import { TooHeavy } from './data/pictures'
 import { asCanvas, asPages, asPdf, asPicture, fileName, save } from './export'
 import type { Store } from './data/store'
 import { Find, isOn, type Command } from './Find'
@@ -49,10 +50,6 @@ import { WallMenu } from './WallMenu'
 import { badgeOf } from './ui/badge'
 import { Badge, Button, Icon } from './ui/ui'
 
-/** The largest picture the demo takes (internal/server/demo.go). */
-const DEMO_PICTURE = 10 << 20
-/** The largest picture the server takes. */
-const PICTURE = 40 << 20
 const PHONE = '(max-width: 760px)'
 const usePhone = () =>
   useSyncExternalStore(
@@ -186,7 +183,7 @@ export function Shell({
       p.tell()
     }
     sync.onLost = (hash) => {
-      const c = [...store.state.cards.values()].find((o) => o.file === hash || o.picture === hash)
+      const c = [...store.state.cards.values()].find((o) => [o.file, o.picture, o.original].includes(hash))
       if (c) setToast({ text: t.notSent(c.text || t.picture) })
     }
     sync.onHeard = () => p.again()
@@ -412,8 +409,7 @@ export function Shell({
         if (board.wall !== onto) board.open(onto)
         return void board.add([{ ...only, key: undefined } as Partial<Card>], at)
       }
-      const most = session.demo ? DEMO_PICTURE : Infinity
-      const { found, missing } = await had(plan, pictures, most, (n, of) =>
+      const { found, missing } = await had(plan, pictures, (n, of) =>
         setToast({ text: t.bringing(n, of), stays: true }),
       )
       if (onto && board.wall !== onto) board.open(onto)
@@ -428,7 +424,7 @@ export function Shell({
       const { title } = plan.walls.get(plan.first)!
       setToast({ text: t.brought(title, countOf(plan).cards, missing, plan.left), undo: true })
     },
-    [board, store, pictures, session.demo],
+    [board, store, pictures],
   )
   const addFiles = useCallback(
     async (list: File[], at?: { x: number; y: number }, from = '', aside = false) => {
@@ -444,29 +440,29 @@ export function Shell({
       const cards: Partial<Card>[] = []
       let failed = ''
       for (const f of list) {
-        const most = session.demo ? DEMO_PICTURE : f.type.startsWith('image/') ? PICTURE : MOST
-        if (f.size > most) {
-          failed = t.tooHeavy(f.name, most >> 20, session.demo)
+        const isPicture = f.type.startsWith('image/')
+        const heavy = (most: number) => t.tooHeavy(f.name, most / MB, session.demo)
+        if (!isPicture && f.size > pictures.limits.file) {
+          failed = heavy(pictures.limits.file)
           continue
         }
         try {
-          if (!f.type.startsWith('image/')) {
+          if (!isPicture) {
             cards.push({ ...(await pictures.addFile(f)), url: from })
             continue
           }
-          const { picture, w, h, colors } = await pictures.add(f)
+          const { w, h, ...file } = await pictures.add(f, true)
           const wide = Math.round(Math.min(320, w))
           cards.push({
             type: 'image',
-            picture,
-            colors,
+            ...file,
             w: wide,
             h: Math.round((h * wide) / w),
             url: from,
             text: f.name.replace(/\.\w+$/, '').replace(/^image$/, ''),
           })
-        } catch {
-          failed = t.notOpened(f.name)
+        } catch (e) {
+          failed = e instanceof TooHeavy ? heavy(pictures.limits.picture) : t.notOpened(f.name)
         }
       }
       setToast(failed ? { text: failed } : null)
@@ -1080,7 +1076,7 @@ export function Shell({
                 <button type="button" onClick={onSignIn}>
                   {t.sync[state]}
                 </button>
-              ) : state === 'offline' || state === 'full' ? (
+              ) : state === 'offline' || state === 'full' || state === 'no room' ? (
                 t.sync[state]
               ) : (
                 <span className="only-read">{t.sync[state]}</span>
@@ -1651,8 +1647,10 @@ export function Shell({
             me={me}
             onMe={(now) => {
               setMe(now)
+              if (now.limits) pictures.limits = now.limits
               void db.setAbout('me', now)
             }}
+            onRoomier={() => sync.roomier()}
             version={session.version}
             demo={session.demo}
             links={links}

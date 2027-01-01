@@ -107,6 +107,30 @@ A section MAY be a column: its cards SHALL stand one under the other, as wide as
 - **WHEN** the person writes another line in a card of a column
 - **THEN** the cards under it move down while they write
 
+### Requirement: Heavy pictures
+
+A picture longer than 2560 pixels, or heavier than 2 MB, SHALL be made light on the device before it is sent: at most 2560 pixels on its longest side, see-through where it was. The wall SHALL show one of 640 pixels, and the light one where it is shown larger. A picture that moves SHALL stay as it is, up to 10 MB. Where the owner keeps originals, the file as it was SHALL be kept beside the light one, up to the largest file, and be what is downloaded; a guest's SHALL NOT.
+
+#### Scenario: A photo of a camera
+
+- **WHEN** the person adds a photo of 60 MB
+- **THEN** it is on the wall, sharp when seen large, and the server keeps a few MB at most
+
+#### Scenario: A light picture
+
+- **WHEN** the person adds a picture of 1 MB and 1600 pixels
+- **THEN** it is kept as it is, to the byte
+
+#### Scenario: A heavy GIF
+
+- **WHEN** the person adds a GIF of more than 10 MB
+- **THEN** the app says that it is too heavy, and it is not sent
+
+#### Scenario: The original
+
+- **WHEN** the owner keeps originals, adds a heavy photo and presses Download
+- **THEN** they get the very file they added
+
 ### Requirement: Pictures up close
 
 A picture SHALL be cropped on the wall, with the whole of it around the frame, and the file SHALL stay whole: cropping again shows all of it. A picture MAY have words under it, which its card grows for. Pressing the space bar, or twice on a picture, SHALL show it as large as the window, in the part that was kept, with the other pictures of the wall one step away in reading order.
@@ -203,7 +227,7 @@ One undo SHALL take back one thing the person did, however many cards it touched
 
 ### Requirement: Files
 
-A file that is not a picture SHALL be a card with its name, kind and size, and a film a picture of itself. Films and recordings SHALL play over the wall, a PDF SHALL open beside it, and any other file SHALL be saved. The server SHALL tell the kind from the content, and SHALL let a browser show only kinds that run nothing as a page of Wall. A file SHALL be at most 200 MB, 10 MB in the demo, and the app SHALL say so before it sends one.
+A file that is not a picture SHALL be a card with its name, kind and size, and a film a picture of itself. Films and recordings SHALL play over the wall, a PDF SHALL open beside it, and any other file SHALL be saved. The server SHALL tell the kind from the content, and SHALL let a browser show only kinds that run nothing as a page of Wall. A file SHALL be at most as large as the owner chose (`settings`), 10 MB in the demo, and the app SHALL say so before it sends one.
 
 #### Scenario: A film
 

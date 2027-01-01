@@ -132,3 +132,9 @@ func (s *Store) OpenPicture(hash string, small bool) (*os.File, error) {
 	}
 	return f, err
 }
+
+// Used is how many bytes the pictures and files take. The small versions are not counted: they are a few hundredths.
+func (s *Store) Used(ctx context.Context) (used int64, err error) {
+	err = s.rd.QueryRowContext(ctx, "SELECT COALESCE(SUM(size), 0) FROM pictures").Scan(&used)
+	return used, err
+}

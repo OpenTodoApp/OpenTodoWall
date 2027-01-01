@@ -29,6 +29,7 @@ app: build
 	PLAYWRIGHT="$${PLAYWRIGHT:-$$(npm root -g)/playwright}" node scripts/e2e/safe.mjs
 	PLAYWRIGHT="$${PLAYWRIGHT:-$$(npm root -g)/playwright}" node scripts/e2e/keys.mjs
 	PLAYWRIGHT="$${PLAYWRIGHT:-$$(npm root -g)/playwright}" node scripts/e2e/tray.mjs
+	PLAYWRIGHT="$${PLAYWRIGHT:-$$(npm root -g)/playwright}" node scripts/e2e/heavy.mjs
 
 # Moves and zooms a wall of 1,000 cards, on a computer and on a phone four times slower. Not in CI: its runners share
 # their processors, so a time measured there means little.

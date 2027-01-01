@@ -2299,6 +2299,7 @@ const INSIDE = [
   'text',
   'color',
   'picture',
+  'original',
   'colors',
   'crop',
   'caption',

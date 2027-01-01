@@ -7,11 +7,20 @@ until 1.0, a new 0.x may need a step, and it is written here.
 
 ## 0.2.0 - 2027-01-01
 
-Update as you installed: nothing else to do, and the walls stay as they are. Keep a [backup](https://github.com/OpenTodoApp/OpenTodoWall/blob/main/docs/server.md#backups) if you may want
-to go back, because 0.1.0 does not open the data of 0.2.0.
+Update as you installed, and the walls stay as they are. There is one thing to look at: your server now has limits for pictures
+and files, which you can raise in **Settings → Pictures and files**. Keep a
+[backup](https://github.com/OpenTodoApp/OpenTodoWall/blob/main/docs/server.md#backups) if you may want to go back, because 0.1.0
+does not open the data of 0.2.0.
 
 ### New
 
+- **Heavy photos are made light:** a photo of a camera becomes about 1 MB on your device before it is sent, and stays sharp on a
+  large screen. Your server no longer fills up with originals. To keep those too, to download, choose **The original too** in
+  **Settings → Pictures and files**.
+- **Limits for your server,** in the same place, with the space in use: 10 GB for all pictures and files, 50 MB for one file
+  (it was 200), both yours to change. A picture may have 10 MB (it was 40), which only one that moves, such as a GIF, can reach.
+  **What is on your server already stays as it is,** also when it is over these limits. If you have more than 10 GB there, or
+  add files of more than 50 MB, raise the limits after you update.
 - **Unsorted:** a tray beside each wall, for what has no place yet. Write, paste or drop things in it and drag them on the wall
   later, or drag cards off the wall into it. Press the tray at the top, or <kbd>U</kbd>.
 - **Your own templates:** save any wall as a template from the menu of its symbol. New walls begin from it, and **All walls**

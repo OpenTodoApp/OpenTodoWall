@@ -73,7 +73,8 @@ type person struct {
 	Email string `json:"email"`
 	Name  string `json:"name"`
 	// Welcome says that the welcome was not closed yet, on any device.
-	Welcome bool `json:"welcome,omitempty"`
+	Welcome bool   `json:"welcome,omitempty"`
+	Limits  limits `json:"limits"`
 }
 
 func personOf(o *store.Owner) person { return person{ID: o.ID, Email: o.Email, Name: o.Name} }
@@ -85,6 +86,10 @@ func (s *Server) owner(ctx context.Context, o *store.Owner) (person, error) {
 	if errors.Is(err, store.ErrNotFound) {
 		p.Welcome, err = !s.Demo, nil
 	}
+	if err != nil {
+		return p, err
+	}
+	p.Limits, err = s.limits(ctx)
 	return p, err
 }
 

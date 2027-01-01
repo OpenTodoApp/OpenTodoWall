@@ -20,17 +20,12 @@ const (
 	maxValue   = 128 << 10 // of one field: a long note, or a long drawing
 	maxSync    = 4 << 20
 	maxPage    = 5000 // changes in one answer
-	maxPicture = 40 << 20
 	maxSmall   = 1 << 20
 	// aheadMost is how far ahead a device's clock may be: a change from the far future would win for ever.
 	aheadMost = 5 * time.Minute
 )
 
 func (s *Server) wallRoutes() {
-	picture := int64(maxPicture)
-	if s.Demo {
-		picture = demoPicture
-	}
 	s.handle("GET /api/v1/changes", signedIn, s.changes)
 	s.handle("POST /api/v1/changes", signedIn.upTo(maxSync), s.addChanges)
 	s.handle("GET /api/v1/news", signedIn, s.newsStream)
@@ -39,7 +34,7 @@ func (s *Server) wallRoutes() {
 	s.handle("GET /api/v1/pictures/{hash}", signedIn, s.picture)
 	s.handle("POST /api/v1/fetch-picture", signedIn, s.fetchPicture)
 	s.handle("POST /api/v1/fetch-page", signedIn, s.fetchPage)
-	s.handle("PUT /api/v1/pictures/{hash}", signedIn.upTo(picture), s.addPicture)
+	s.handle("PUT /api/v1/pictures/{hash}", signedIn.upTo(maxPicture), s.addPicture)
 	s.handle("PUT /api/v1/pictures/{hash}/small", signedIn.upTo(maxSmall), s.addSmall)
 	s.fileRoutes()
 }
@@ -48,7 +43,7 @@ func (s *Server) wallRoutes() {
 // web/src/data/model.ts.
 var schema = map[string]map[string]bool{
 	"wall": fields("title", "gone", "pinned", "icon", "color", "template"),
-	"card": fields("wall", "type", "x", "y", "w", "h", "z", "gone", "text", "color", "picture", "colors", "url", "to", "path", "size", "task", "done", "due", "file", "crop", "caption", "locked", "stroke", "aside"),
+	"card": fields("wall", "type", "x", "y", "w", "h", "z", "gone", "text", "color", "picture", "colors", "url", "to", "path", "size", "task", "done", "due", "file", "crop", "caption", "locked", "stroke", "aside", "original"),
 	"line": fields("wall", "a", "b", "text", "color", "style", "ends", "gone"),
 	// guest is the server's to say; when is the time it was written, in milliseconds.
 	"comment": fields("wall", "card", "text", "by", "when", "done", "gone", "guest"),
@@ -316,7 +311,7 @@ func (s *Server) addPicture(w http.ResponseWriter, r *http.Request, _ *visitor) 
 	if err != nil {
 		return err
 	}
-	return s.keepFile(w, r, kind, body)
+	return s.keepFile(w, r, kind, false, body)
 }
 
 var errFetch = &failure{http.StatusBadGateway, "fetch", "The picture could not be fetched from its page."}
@@ -333,7 +328,7 @@ func (s *Server) fetchPicture(w http.ResponseWriter, r *http.Request, _ *visitor
 	if err := read(r, &in); err != nil {
 		return err
 	}
-	status, data, err := s.Out.Get(r.Context(), in.URL, maxPicture)
+	status, data, err := s.Out.Get(r.Context(), in.URL, maxFetched)
 	if err != nil || status != http.StatusOK {
 		return errFetch
 	}

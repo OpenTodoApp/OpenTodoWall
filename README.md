@@ -74,7 +74,7 @@ Tasks from [OpenTodo](https://github.com/OpenTodoApp/OpenTodo), to tick in eithe
 ## And also
 
 - **A head start.** Begin from a template: moodboard, brief, storyboard, brainstorm, project plan or decision, or save your own.
-- **Files and tables.** PDFs, films and recordings, up to 200 MB each. Paste cells from a spreadsheet and they are a table.
+- **Files and tables.** PDFs, films and recordings, up to 50 MB each, or more if you choose. Paste cells from a spreadsheet and they are a table.
 - **No network, no problem.** Everything opens and changes offline, and meets your other devices later.
 - **Fast.** 1,000 cards move and zoom smoothly. [Measure it yourself](scripts/e2e/speed.mjs).
 - **Claude can use it.** There is [a plugin for Claude Code](docs/agents.md). Other agents can too, and you from a terminal.
