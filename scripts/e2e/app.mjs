@@ -702,6 +702,11 @@ try {
   check('JSON Canvas comes with its pictures and the walls inside', zipName === 'My wall.zip' && ['My wall.canvas', 'Kitchen.canvas', 'pictures/'].every((n) => zip.includes(n)))
   const [picName, pic] = await take('Picture (PNG)')
   check('the wall is saved as a picture', picName === 'My wall.png' && pic.length > 20_000, pic.length)
+  const [pdfName, pdf] = await take('PDF')
+  check('a PDF has a page for each wall, and the way from one to the other', pdfName === 'My wall.pdf' && /\/Type\/Pages\/Count [2-9]/.test(pdf.toString('latin1')) && pdf.includes('/Dest['), pdf.length)
+  const [pagesName, pages] = await take('Markdown')
+  check('Markdown comes with its pictures', pagesName === 'My wall.zip' && ['My wall.md', 'Kitchen.md', 'pictures/'].every((n) => pages.includes(n)))
+  if (shots) (await import('node:fs')).writeFileSync(`${shots}/export.pdf`, pdf)
   if (shots) (await import('node:fs')).writeFileSync(`${shots}/export.zip`, zip), (await import('node:fs')).writeFileSync(`${shots}/export.png`, pic)
 
   // Leaving

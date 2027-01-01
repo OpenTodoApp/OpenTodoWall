@@ -39,6 +39,7 @@ import { partsOf } from './parts'
 import { Shelf, SHELF } from './Shelf'
 import { Side } from './Side'
 import { selection } from './spoken'
+import { inTheme } from './theme'
 import { Time } from './Time'
 import { ICONS, groups, SETTINGS, Settings, type SectionId } from './settings/Settings'
 import { Welcome } from './Welcome'
@@ -620,11 +621,7 @@ export function Shell({
         const { blob, kind } = await asPages(wall, source, pictures)
         save(blob, `${fileName(title)}.${kind}`)
       } else if (what === 'pdf') {
-        const light = document.createElement('div')
-        light.className = 'on-paper'
-        stage.current!.append(light)
-        const colours = coloursOf(light)
-        light.remove()
+        const colours = inTheme('light', () => coloursOf(stage.current!))
         save(await asPdf(wall, source, pictures, colours), `${fileName(title)}.pdf`)
       } else save(await asPicture(wall, source, pictures, coloursOf(stage.current!)), `${fileName(title)}.png`)
     } catch {

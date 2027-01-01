@@ -34,6 +34,16 @@ export function setTheme(to: Theme = chosen) {
   for (const f of told) f()
 }
 
+/** Reads something of the page as it is in another theme, before anyone sees it. */
+export function inTheme<T>(to: Theme, read: () => T): T {
+  document.documentElement.dataset.theme = to
+  try {
+    return read()
+  } finally {
+    document.documentElement.dataset.theme = chosen
+  }
+}
+
 /** Calls f when light becomes dark, or the other way, for what is drawn and not styled. */
 export function onTheme(f: () => void): () => void {
   const m = night()

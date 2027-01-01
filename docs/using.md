@@ -121,7 +121,11 @@ Signing out deletes the walls from that device, and asks first when something ha
 
 ## Take it away
 
-**Share → Picture (PNG)** saves the wall as one picture. **Share → JSON Canvas (.zip)** saves it with the walls inside it and
+**Share → PDF** saves the wall as it looks, and each wall inside it on a page of its own: words can be found and copied, links and
+walls open. **Share → Picture (PNG)** is one picture. **Share → Markdown** is the words, section by section, with the pictures
+beside them: for an email, a document or an AI.
+
+**Share → JSON Canvas (.zip)** saves it with the walls inside it and
 all their pictures, as [JSON Canvas](https://jsoncanvas.org). Unpack it into an Obsidian vault and the walls open there.
 
 That file comes back in the same way: drop it on a wall. [Bring what you have](importing.md) has the rest, Milanote too.

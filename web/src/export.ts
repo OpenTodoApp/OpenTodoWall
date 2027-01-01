@@ -184,13 +184,9 @@ const inMarkdown = (text: string) => text.replaceAll(SMALL, '').replace(/^\[( |x
 /** A wall and the walls in it as Markdown, a page for each, read section by section: one file when there is nothing else. */
 export async function asPages(wall: string, source: Source, pictures: Pictures): Promise<{ blob: Blob; kind: string }> {
   const to = keeper(source, pictures)
-  /** An address as Markdown takes it, with its spaces. */
-  const at = (file: string) =>
-    file
-      .split('/')
-      .map(encodeURIComponent)
-      .join('/')
-      .replace(/[()]/g, (c) => (c === '(' ? '%28' : '%29'))
+  /** An address as Markdown takes it: a space or a bracket in it would end it. */
+  const closed = (url: string) => url.replace(/[()\s]/g, (c) => `%${c.charCodeAt(0).toString(16)}`)
+  const at = (file: string) => closed(file.split('/').map(encodeURIComponent).join('/'))
   const said = async (c: Card): Promise<string> => {
     switch (c.type) {
       case 'image':
@@ -202,7 +198,7 @@ export async function asPages(wall: string, source: Source, pictures: Pictures):
       case 'wall':
         return `[${source.title(c.to)}](${at(`${to.nameOf(c.to)}.md`)})`
       case 'link':
-        return c.text ? `[${bare(c.text).replace(/[\n[\]]/g, ' ')}](${c.url})` : `<${c.url}>`
+        return c.text ? `[${bare(c.text).replace(/[\n[\]]/g, ' ')}](${closed(c.url)})` : `<${c.url}>`
       case 'palette':
         return c.colors.map((o) => `\`${o}\``).join(' ')
       case 'table':
