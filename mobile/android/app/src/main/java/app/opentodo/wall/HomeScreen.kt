@@ -69,6 +69,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -147,7 +148,7 @@ private fun Walls(model: AppModel, session: Session, open: (Asked.Wall) -> Unit,
                 } else {
                     val walls = store.tops()
                     LazyVerticalGrid(
-                        GridCells.Adaptive(158.dp), Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 100.dp),
+                        GridCells.Adaptive(if (LocalConfiguration.current.screenWidthDp < 700) 158.dp else 230.dp), Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 100.dp),
                         horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(20.dp),
                     ) {
                         item(span = { GridItemSpan(maxLineSpan) }) { Notices(model, session) }

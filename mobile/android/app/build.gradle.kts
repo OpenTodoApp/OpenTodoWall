@@ -77,7 +77,8 @@ android {
     lint {
         warningsAsErrors = false
         abortOnError = true
-        disable += setOf("GradleDependency", "OldTargetApi")
+        // The words asked from the context are those said once, when something happens: a phone that changes language starts anew.
+        disable += setOf("GradleDependency", "OldTargetApi", "UseKtx", "LocalContextGetResourceValueCall")
         error += setOf("ContentDescription", "ClickableViewAccessibility", "LabelFor", "KeyboardInaccessibleWidget", "MissingTranslation")
     }
     testOptions {

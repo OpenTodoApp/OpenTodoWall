@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # The phone apps against real servers: one nobody has set up, and a demo. Needs Go, and Swift for the iPhone's engine.
-#   scripts/try-phones.sh ios|android          the engines
-#   SHOTS=<folder> LOOK=night scripts/try-phones.sh walks     through Android's screens, without a phone
+#   scripts/try-phones.sh ios        the engine
+#   scripts/try-phones.sh android    the engine, and a walk through every screen without a phone. SHOTS=<folder> keeps pictures,
+#                                    LOOK=it-w411dp-h891dp-night-440dpi is another phone, ONLY='*Walks*' some of the tests
 set -euo pipefail
 cd "$(dirname "$0")/.."
 work=$(mktemp -d)
@@ -17,14 +18,18 @@ serve() { # <name> <port> <demo>
   cat "$work/$1.log"; exit 1
 }
 serve fresh "$port" false
-WALL_TEST_CODE=$(grep -oE '[A-Z0-9]{4}(-[A-Z0-9]{4})+' "$work/fresh.log" | head -1)
+code() { grep -oE '[A-Z0-9]{4}(-[A-Z0-9]{4})+' "$work/$1.log" | head -1; }
+WALL_TEST_CODE=$(code fresh)
 export WALL_TEST_CODE
 fresh="http://127.0.0.1:$port"
 case "$1" in
   ios) WALL_TEST_SERVER=$fresh swift test --package-path mobile/ios/WallCore ;;
-  android) (cd mobile/android && WALL_TEST_SERVER=$fresh ./gradlew --console=plain :app:testDebugUnitTest --tests '*LiveTest*') ;;
-  walks)
+  android)
+    # Two servers that nobody has set up: one for the engine, one for the screens.
     serve demo $((port + 1)) true
-    (cd mobile/android && WALL_TEST_FRESH=$fresh WALL_TEST_DEMO="http://127.0.0.1:$((port + 1))" ./gradlew --console=plain :app:testDebugUnitTest --tests "${ONLY:-*WalksTest*}")
+    serve other $((port + 2)) false
+    WALL_TEST_CODE2=$(code other)
+    export WALL_TEST_CODE2 WALL_TEST_SERVER=$fresh WALL_TEST_FRESH="http://127.0.0.1:$((port + 2))" WALL_TEST_DEMO="http://127.0.0.1:$((port + 1))"
+    (cd mobile/android && ./gradlew --console=plain :app:testDebugUnitTest ${ONLY:+--tests "$ONLY"})
     ;;
 esac

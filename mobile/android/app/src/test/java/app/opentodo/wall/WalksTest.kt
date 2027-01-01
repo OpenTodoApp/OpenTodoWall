@@ -1,5 +1,6 @@
 package app.opentodo.wall
 
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.HardwareRenderer
 import android.graphics.PixelFormat
@@ -9,6 +10,8 @@ import android.media.ImageReader
 import android.os.Looper
 import android.view.View
 import android.view.WindowManager
+import android.widget.FrameLayout
+import android.widget.TextView
 import android.view.inspector.WindowInspector
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -17,7 +20,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.isRoot
-import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
@@ -30,6 +33,7 @@ import java.io.File
 import java.time.Duration
 import javax.crypto.KeyGenerator
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assume.assumeNotNull
 import org.junit.Before
 import org.junit.Rule
@@ -49,6 +53,8 @@ class WalksTest {
     private var activity: ActivityScenario<MainActivity>? = null
 
     @Before fun key() {
+        // What draws learns Java's buffers here, on a quiet thread: the first of several at once would stop the tests.
+        Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888).copyPixelsFromBuffer(java.nio.ByteBuffer.allocateDirect(4))
         val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
         Secrets.key = { key }
     }
@@ -186,13 +192,60 @@ class WalksTest {
         shot("15-account")
     }
 
+    /** Another app shares some words; the widgets show a wall. */
+    @Test fun shared() {
+        val server = System.getenv("WALL_TEST_DEMO")
+        assumeNotNull(server)
+        begin(server!!)
+        press(text(R.string.go_on))
+        see(hasText("Festival Marea"), 30)
+        idle(6000)
+        val app = RuntimeEnvironment.getApplication() as WallApp
+        activity!!.moveToState(Lifecycle.State.CREATED)
+        val sent = Intent(Intent.ACTION_SEND).setClass(app, ShareActivity::class.java).setType("text/plain")
+            .putExtra(Intent.EXTRA_SUBJECT, "The tide tables").putExtra(Intent.EXTRA_TEXT, "https://example.com/tides")
+        ActivityScenario.launch<ShareActivity>(sent).use {
+            see(hasText("The tide tables"))
+            idle(600)
+            shot("30-share")
+            press(text(R.string.add))
+        }
+        assertEquals(1, Outbox.waiting(app).first)
+        activity!!.moveToState(Lifecycle.State.RESUMED)
+        val session = (app.model.phase as AppModel.Phase.Walls).session
+        val until = System.nanoTime() + 20_000_000_000
+        while (session.store.state.cards.values.none { it.url == "https://example.com/tides" }) {
+            check(System.nanoTime() < until) {
+                "what was shared never came back: ${Outbox.waiting(app)} ${session.state} ${Secrets(app)[Secrets.KEY]?.length} ${app.model.waiting}"
+            }
+            idle(100)
+        }
+        assertEquals(0, Outbox.waiting(app).first)
+
+        val screen = FrameLayout(app).apply { setBackgroundColor(0xff7a8fa6.toInt()) }
+        val d = app.resources.displayMetrics.density
+        val wall = WallWidget.view(app, 1).apply(app, screen)
+        val capture = CaptureWidget.view(app).apply(app, screen)
+        screen.addView(wall, FrameLayout.LayoutParams((280 * d).toInt(), (200 * d).toInt()).apply { setMargins((20 * d).toInt(), (20 * d).toInt(), 0, 0) })
+        screen.addView(capture, FrameLayout.LayoutParams((280 * d).toInt(), (56 * d).toInt()).apply { setMargins((20 * d).toInt(), (240 * d).toInt(), 0, 0) })
+        val (w, h) = (320 * d).toInt() to (320 * d).toInt()
+        screen.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY))
+        screen.layout(0, 0, w, h)
+        assertEquals("Festival Marea", wall.findViewById<TextView>(R.id.name).text.toString())
+        shots?.let { folder ->
+            val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            screen.draw(android.graphics.Canvas(b))
+            File(folder, "31-widgets.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 90, it) }
+        }
+    }
+
     @Test fun firstOwner() {
         val server = System.getenv("WALL_TEST_FRESH")
         assumeNotNull(server)
         begin(server!!)
         press(text(R.string.go_on))
         see(hasTestTag("code"))
-        rule.onNode(hasTestTag("code")).performTextInput(System.getenv("WALL_TEST_CODE") ?: "")
+        rule.onNode(hasTestTag("code")).performTextInput(System.getenv("WALL_TEST_CODE2") ?: "")
         rule.onNode(hasTestTag("name")).performTextInput("Ada")
         rule.onNode(hasTestTag("email")).performTextInput("ada@example.com")
         rule.onNode(hasTestTag("password")).performTextInput("correct horse battery")

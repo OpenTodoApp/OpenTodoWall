@@ -112,12 +112,14 @@ class WidgetActivity : ComponentActivity() {
 
 /** The ways to keep something, on the home screen. */
 class CaptureWidget : AppWidgetProvider() {
-    override fun onUpdate(c: Context, all: AppWidgetManager, ids: IntArray) {
-        val v = RemoteViews(c.packageName, R.layout.widget_capture)
-        for ((n, pair) in listOf(R.id.text to Way.text, R.id.photo to Way.photo, R.id.camera to Way.camera, R.id.voice to Way.voice).withIndex()) {
-            v.setOnClickPendingIntent(pair.first, Widgets.press(c, 1000 + n, Asked.capture(c, pair.second)))
+    override fun onUpdate(c: Context, all: AppWidgetManager, ids: IntArray) = all.updateAppWidget(ids, view(c))
+
+    companion object {
+        fun view(c: Context) = RemoteViews(c.packageName, R.layout.widget_capture).apply {
+            for ((n, pair) in listOf(R.id.text to Way.text, R.id.photo to Way.photo, R.id.camera to Way.camera, R.id.voice to Way.voice).withIndex()) {
+                setOnClickPendingIntent(pair.first, Widgets.press(c, 1000 + n, Asked.capture(c, pair.second)))
+            }
         }
-        all.updateAppWidget(ids, v)
     }
 }
 

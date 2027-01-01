@@ -91,6 +91,7 @@ class AppModel(private val c: Context) {
     private val prefs = c.getSharedPreferences("wall", Context.MODE_PRIVATE)
     private val home = File(c.filesDir, "walls")
     private var opening: Job? = null
+    private var asking: Job? = null
     private var isSeen = false
 
     /** The server used last, to offer it again. */
@@ -116,6 +117,7 @@ class AppModel(private val c: Context) {
         }
         phase = Phase.Walls(session)
         session.begin()
+        key(session.api)
         look()
         return true
     }
@@ -133,15 +135,24 @@ class AppModel(private val c: Context) {
         )
         secrets[Secrets.SESSION] = api.cookie
         prefs.edit().putString("origin", api.origin).putString("session", Json.write(k)).apply()
+        if (!same) secrets[Secrets.KEY] = null
         open(k, api.cookie ?: "")
-        try { secrets[Secrets.KEY] = api.phoneKey() } catch (_: Refusal) {}
-        Errands.ask(c)
+    }
+
+    /** The key for what adds without the app; asked again until the server gives it. In the app's own time: the screen that asked may be gone. */
+    private fun key(api: Api) {
+        if (asking?.isActive == true || secrets[Secrets.KEY] != null) return
+        asking = scope.launch {
+            try { secrets[Secrets.KEY] = api.phoneKey() } catch (_: Refusal) { return@launch }
+            Errands.ask(c)
+        }
     }
 
     /** Signs out and takes everything off the phone. */
     suspend fun leave() {
         val s = (phase as? Phase.Walls)?.session ?: return
         phase = Phase.Setup
+        asking?.cancel()
         s.end()
         try {
             s.api.signOut()
@@ -171,6 +182,7 @@ class AppModel(private val c: Context) {
         val s = (phase as? Phase.Walls)?.session ?: return
         if (now) {
             s.begin()
+            key(s.api)
             scope.launch { if (waiting.first > 0 || Outbox.waiting(c).first > 0) { Outbox.send(c); look(); s.sync.run() } }
             look()
         } else {
