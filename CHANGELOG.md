@@ -31,6 +31,8 @@ until 1.0, a new 0.x may need a step, and it is written here.
   the same time, both stay. On a device without room left, changes go straight to the server.
 - **A slow or silent server** no longer keeps Wall from opening: after a moment it opens with what is on the device.
 - **After going back to a backup** the server gets back from your devices what the copy did not have.
+- **Very large walls:** a wall of 10,000 cards is there in about 2 seconds the first time a device opens it, and moving a
+  card on it is smooth. Before, it took from 14 to 24 seconds.
 - **A task ticked right after it was written** on a wall stays ticked; the tick was taken back before.
 - **On a phone** the note you write stays above the keyboard, and iOS no longer zooms into it.
 

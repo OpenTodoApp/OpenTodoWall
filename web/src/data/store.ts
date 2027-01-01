@@ -85,11 +85,14 @@ export class Store {
   static async open(db: DB): Promise<Store> {
     // Each window has a clock of its own: two of one device never give the same stamp.
     const store = new Store(db, new Clock(newID()))
+    store.take(await db.held())
+    // Another window may have written over what one did and has not sent.
+    store.take(await db.outbox(1_000_000))
     for (const [name, changes] of leftBy(db.name)) {
-      await db.keep(changes, true)
+      store.take(changes)
+      await db.keep(changes, true, store.holds)
       localStorage.removeItem(name)
     }
-    store.take(await db.held())
     return store
   }
 
@@ -116,6 +119,9 @@ export class Store {
     this.version++
     for (const l of this.listeners) l()
   }
+
+  /** Whether a change is the latest of its field. */
+  holds = (c: Change) => this.state.at(c.entity, c.field) === c.at
 
   /** Takes in changes from elsewhere. */
   take(changes: Change[]) {
@@ -205,7 +211,7 @@ export class Store {
       if (!now.length) return
       const was = this.broken
       try {
-        await this.db.keep(now, true)
+        await this.db.keep(now, true, this.holds)
         this.kept(now)
       } catch {
         this.broken = true
