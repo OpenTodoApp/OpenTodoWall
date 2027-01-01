@@ -1,0 +1,45 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_bar"
+    android:gravity="center_vertical"
+    android:minHeight="52dp"
+    android:orientation="horizontal"
+    android:paddingHorizontal="8dp">
+    <TextView
+        android:id="@+id/text"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:gravity="center_vertical"
+        android:maxLines="1"
+        android:paddingStart="12dp"
+        android:paddingEnd="4dp"
+        android:text="@string/keep_something"
+        android:textColor="@color/muted"
+        android:textSize="15sp" />
+    <ImageButton
+        android:id="@+id/photo"
+        android:layout_width="48dp"
+        android:layout_height="match_parent"
+        android:background="?android:attr/selectableItemBackgroundBorderless"
+        android:contentDescription="@string/photo"
+        android:src="@drawable/ic_image"
+        android:tint="@color/text" />
+    <ImageButton
+        android:id="@+id/camera"
+        android:layout_width="48dp"
+        android:layout_height="match_parent"
+        android:background="?android:attr/selectableItemBackgroundBorderless"
+        android:contentDescription="@string/camera"
+        android:src="@drawable/ic_camera"
+        android:tint="@color/text" />
+    <ImageButton
+        android:id="@+id/voice"
+        android:layout_width="48dp"
+        android:layout_height="match_parent"
+        android:background="?android:attr/selectableItemBackgroundBorderless"
+        android:contentDescription="@string/voice"
+        android:src="@drawable/ic_mic"
+        android:tint="@color/text" />
+</LinearLayout>

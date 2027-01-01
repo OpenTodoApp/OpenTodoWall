@@ -1,0 +1,8 @@
+<!-- web/public/icon.svg, without its square. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="48dp" android:height="48dp" android:viewportWidth="1410" android:viewportHeight="1410">
+    <group android:translateX="-261" android:translateY="-261">
+        <path android:pathData="M645 362h763a162 162 0 0 1 162 162v762" android:strokeColor="#20C997" android:strokeWidth="161" />
+        <path android:pathData="M362 645v763a162 162 0 0 0 162 162h762" android:strokeColor="#EEF1F7" android:strokeWidth="161" />
+        <path android:fillColor="#12B886" android:pathData="M710 690h160a60 60 0 0 1 60 60v440a60 60 0 0 1-60 60h-160a60 60 0 0 1-60-60v-440a60 60 0 0 1 60-60zM1070 690h160a60 60 0 0 1 60 60v100a60 60 0 0 1-60 60h-160a60 60 0 0 1-60-60v-100a60 60 0 0 1 60-60zM1070 990h160a60 60 0 0 1 60 60v140a60 60 0 0 1-60 60h-160a60 60 0 0 1-60-60v-140a60 60 0 0 1 60-60z" />
+    </group>
+</vector>

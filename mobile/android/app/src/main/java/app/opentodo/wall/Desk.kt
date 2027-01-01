@@ -1,0 +1,195 @@
+package app.opentodo.wall
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import app.opentodo.wall.core.Box
+import app.opentodo.wall.core.Card
+import app.opentodo.wall.core.Kind
+import app.opentodo.wall.core.Order
+import app.opentodo.wall.core.Point
+import app.opentodo.wall.core.Store
+import app.opentodo.wall.core.Type as Kinds
+import app.opentodo.wall.core.carried
+import app.opentodo.wall.core.duplicate
+import app.opentodo.wall.core.makeTasks
+import app.opentodo.wall.core.move
+import app.opentodo.wall.core.palette
+import app.opentodo.wall.core.place
+import app.opentodo.wall.core.remove
+import app.opentodo.wall.core.tidyUp
+import app.opentodo.wall.core.wrote
+
+/**
+ * What is going on at a wall: where one is, what is chosen, what is being written. The board changes it, and what is around the
+ * board shows it.
+ */
+class Desk(val session: Session, wall: String) {
+    val store: Store get() = session.store
+    var wall by mutableStateOf(wall)
+        private set
+    var selected by mutableStateOf(emptySet<String>())
+        private set
+    var line by mutableStateOf<String?>(null)
+        private set
+    var pen by mutableStateOf(false)
+        private set
+
+    /** The card being written in place, what it said, and whether it was just made. */
+    class Writing(val id: String, val was: String, val fresh: Boolean)
+    var writing by mutableStateOf<Writing?>(null)
+        private set
+
+    /** What is asked for in a dialog: the name of a section, a wall or a line, or a link. */
+    sealed class Naming {
+        data class OfCard(val id: String) : Naming()
+        data class OfLine(val id: String) : Naming()
+        object Here : Naming()
+        object NewWall : Naming()
+        object NewZone : Naming()
+        object NewLink : Naming()
+    }
+    var naming by mutableStateOf<Naming?>(null)
+
+    /** The table open to be written, the picture or file open, and the card whose comments are read. */
+    var table by mutableStateOf<Card?>(null)
+    var open by mutableStateOf<Card?>(null)
+    var talking by mutableStateOf<Card?>(null)
+
+    /** The cards found by a search; the others step back. */
+    var found by mutableStateOf<Set<String>?>(null)
+        private set
+
+    var board: BoardView? = null
+
+    val chosen: List<Card> get() = selected.let { some -> if (some.isEmpty()) emptyList() else store.cardsOf(wall).filter { it.id in some } }
+
+    fun select(ids: Set<String>, line: String? = null) {
+        if (ids == selected && line == this.line) return
+        selected = ids
+        this.line = line
+        board?.invalidate()
+    }
+    fun draw(on: Boolean) {
+        pen = on
+        if (on) select(emptySet())
+    }
+    fun show(ids: Set<String>?) {
+        if (ids == found) return
+        found = ids
+        board?.show(ids)
+    }
+
+    /** Another wall is shown. */
+    fun went(to: String) {
+        wall = to
+        selected = emptySet()
+        line = null
+        pen = false
+        session.look(to)
+    }
+
+    /** What went away on another device is no longer chosen. */
+    fun changed() {
+        val here = store.cardsOf(wall).map { it.id }.toSet()
+        if (!here.containsAll(selected)) select(selected intersect here)
+        if (line != null && store.linesOf(wall).none { it.id == line }) select(selected)
+        if (writing != null && writing?.id !in here) board?.finish()
+    }
+
+    private val near get() = board?.centre ?: Point(0.0, 0.0)
+
+    enum class New { note, todo, heading, task }
+    fun write(kind: New, at: Point? = null) {
+        val card = when (kind) {
+            New.note -> mapOf("type" to Kinds.note, "w" to 280.0)
+            New.todo -> mapOf("type" to Kinds.note, "w" to 280.0, "text" to "[ ] ")
+            New.heading -> mapOf("type" to Kinds.note, "w" to 640.0, "text" to "# ", "size" to "big")
+            New.task -> mapOf("type" to Kinds.task, "w" to 280.0)
+        }
+        store.place(listOf(card), wall, at?.let { Point(it.x + 130, it.y + 20) } ?: near, exactly = at != null).firstOrNull()?.let { begin(it, fresh = true) }
+    }
+
+    fun put(cards: List<Map<String, Any?>>, at: Point? = null) {
+        if (cards.isEmpty()) return
+        val ids = store.place(cards, wall, at ?: near, exactly = at != null)
+        select(ids.toSet())
+        board?.reveal(ids)
+        board?.feel(Feel.done)
+    }
+
+    fun newTable() {
+        val ids = store.place(listOf(mapOf("type" to Kinds.table, "text" to "\t\t\n\t\t\n\t\t", "w" to 480.0)), wall, near)
+        select(ids.toSet())
+        table = ids.firstOrNull()?.let(store::card)
+    }
+
+    /** Opens a card: its words, the wall behind it, the picture up close. */
+    fun enter(c: Card) {
+        when (c.type) {
+            Kinds.wall -> board?.visit(c.to)
+            Kinds.image, Kinds.file -> open = c
+            Kinds.zone -> naming = Naming.OfCard(c.id)
+            Kinds.table -> table = c
+            Kinds.note, Kinds.task, Kinds.link -> begin(c.id, fresh = false)
+        }
+    }
+
+    fun begin(id: String, fresh: Boolean) {
+        writing = Writing(id, store.card(id)?.text ?: "", fresh)
+        select(setOf(id))
+        board?.write(id)
+    }
+
+    /** The board closed the field: these are the words in it. */
+    fun wrote(text: String) {
+        val w = writing ?: return
+        writing = null
+        // Opened and left as it was, it takes back nothing another device wrote meanwhile.
+        store.card(w.id)?.let { if (w.fresh || text != w.was) store.wrote(it, text, w.fresh) }
+        changed()
+    }
+
+    fun remove() {
+        store.remove(chosen, line)
+        select(emptySet())
+        board?.feel(Feel.tick)
+    }
+    fun duplicate() {
+        val ids = store.duplicate(store.carried(chosen, wall), wall)
+        select(ids.toSet())
+        board?.reveal(ids)
+    }
+    fun paper(color: String) {
+        val some = chosen
+        store.edit { d -> for (c in some) if (c.type == Kinds.note) d.card(c.id, "color" to color) }
+    }
+    fun tidy(order: Order = Order.reading) {
+        val some = chosen
+        board?.glide { store.tidyUp(wall, some, order) }
+        if (some.isEmpty()) board?.fit()
+        board?.feel(Feel.done)
+    }
+    fun undo() = back { store.undo() }
+    fun redo() = back { store.redo() }
+    private fun back(what: () -> Unit) {
+        board?.finish()
+        board?.glide(what) ?: what()
+        board?.feel(Feel.tick)
+    }
+    fun makeTasks() { chosen.firstOrNull()?.let { select(store.makeTasks(it).toSet()) } }
+    fun palette() {
+        val id = chosen.firstOrNull()?.let(store::palette) ?: return
+        select(setOf(id))
+        board?.reveal(listOf(id))
+    }
+    fun move(to: String) {
+        store.move(chosen, wall, to)
+        select(emptySet())
+        board?.feel(Feel.done)
+    }
+    fun rename(c: Card, name: String) = store.edit { if (c.type == Kinds.wall) it.wall(c.to, "title" to name) else it.card(c.id, "text" to name) }
+}
+
+/** What the hand feels. */
+enum class Feel { select, tick, lift, done }
