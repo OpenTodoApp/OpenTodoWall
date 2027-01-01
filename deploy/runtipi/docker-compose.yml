@@ -9,7 +9,7 @@ services:
     volumes:
       - ${APP_DATA_DIR}/data:/data
   opentodowall:
-    image: ghcr.io/opentodoapp/opentodowall:0.1.0
+    image: ghcr.io/opentodoapp/opentodowall:0.2.0
     restart: unless-stopped
     depends_on:
       opentodowall-init:
