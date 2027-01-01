@@ -408,6 +408,14 @@ try {
 
   await page.getByRole('button', { name: 'Tidy up', exact: true }).hover()
   check('a button under the mouse says its name and its key', (await page.locator('.tip').textContent()) === 'Tidy upT')
+  // In a narrow window the tools have no room for their words.
+  await page.mouse.move(640, 300)
+  await page.setViewportSize({ width: 1000, height: 800 })
+  const upload = page.locator('.tools').getByRole('button', { name: 'Upload' })
+  await upload.hover()
+  await page.waitForTimeout(500)
+  check('and so does one whose words are hidden', !(await upload.locator('.label').isVisible()) && (await page.locator('.tip').textContent()) === 'Upload')
+  await page.setViewportSize({ width: 1280, height: 800 })
   await page.mouse.move(640, 300)
 
   // Searching
