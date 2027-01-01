@@ -5,6 +5,9 @@ until 1.0, a new 0.x may need a step, and it is written here.
 
 ## Unreleased
 
+- **Free up space:** pictures and files that only deleted cards still show can go for good, from **Settings → Pictures and
+  files**. You see each one and how much room it gives back first, and nothing added in the last seven days goes.
+
 ## 0.2.0 - 2027-01-01
 
 Update as you installed, and the walls stay as they are. There is one thing to look at: your server now has limits for pictures
