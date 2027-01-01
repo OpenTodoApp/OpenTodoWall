@@ -69,6 +69,7 @@ final class AppModel {
     }
     #endif
 
+    @ObservationIgnored private var asking = false
     private func open(_ k: Kept, _ cookie: String) async -> Bool {
         let folder = AppModel.home.appendingPathComponent(k.folder)
         do {
@@ -95,12 +96,23 @@ final class AppModel {
         if case .walls(let old) = phase { old.end() }
         // The same person on the same server finds what the phone could not send yet.
         let same = kept.map { $0.origin == api.origin && $0.person.id == person.id && !demo } ?? false
-        if !same { try? FileManager.default.removeItem(at: AppModel.home) }
+        if !same {
+            try? FileManager.default.removeItem(at: AppModel.home)
+            Keychain[Keychain.key] = nil
+        }
         let k = Kept(origin: api.origin, person: person, demo: demo, folder: same ? kept!.folder : newID())
         Keychain[Keychain.session] = api.cookie
         AppModel.defaults.set(api.origin, forKey: "origin")
         kept = k
         _ = await open(k, api.cookie ?? "")
+        await key(api)
+    }
+
+    /// The key for what adds without the app; asked again until the server gives it.
+    private func key(_ api: API) async {
+        if Keychain[Keychain.key] != nil || asking { return }
+        asking = true
+        defer { asking = false }
         if let key = try? await api.phoneKey() { Keychain[Keychain.key] = key }
         again()
     }
@@ -142,6 +154,7 @@ final class AppModel {
         case .active:
             if let kind = AppLink.asked() { asked = .capture(Capture.Kind(rawValue: kind) ?? .text) }
             s.begin()
+            Task { await key(s.api) }
             again()
             look()
         case .background: s.rest()
