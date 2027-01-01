@@ -109,6 +109,12 @@ func TestAccount(t *testing.T) {
 	r.want(r.call("POST", "/api/v1/password", `{"old":"wrong","new":"another long one"}`), 401, "wrong_sign_in")
 	r.want(r.call("POST", "/api/v1/password", `{"old":"correct horse","new":"another long one"}`), 204, "")
 	r.want(r.call("POST", "/api/v1/signin", `{"email":"ADA@example.com","password":"another long one"}`), 200, "Ada")
+	r.want(r.call("POST", "/api/v1/me", `{"name":" Ada L. "}`), 200, `"name":"Ada L."`)
+	r.want(r.call("POST", "/api/v1/me", `{"email":"ada@example.org"}`), 401, "wrong_sign_in")
+	r.want(r.call("POST", "/api/v1/me", `{"email":"ada","password":"another long one"}`), 400, "email")
+	r.want(r.call("GET", "/api/v1/status", ""), 200, `"email":"ada@example.com"`)
+	r.want(r.call("POST", "/api/v1/me", `{"email":"ada@example.org","password":"another long one"}`), 200, "Ada L.")
+	r.want(r.call("POST", "/api/v1/signin", `{"email":"ada@example.org","password":"another long one"}`), 200, "Ada L.")
 	r.want(r.call("POST", "/api/v1/signout", ""), 204, "")
 	r.want(r.call("GET", "/api/v1/changes", ""), 401, "signed_out")
 }

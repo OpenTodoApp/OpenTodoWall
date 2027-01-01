@@ -13,6 +13,10 @@ export type FileOf = (
   path: string,
 ) => { wall: string } | { picture: string } | { words: string } | { ink: string } | { file: string } | null
 
+/** The colour of a line: the six of the format, and those that Wall writes. */
+const LINES: Record<string, string> = { 1: 'red', 2: 'orange', 3: 'orange', 4: 'green', 5: 'blue', 6: 'purple' }
+const inkOf = (color: string) => LINES[color] ?? INKS.find((name) => name && HEX[name] === color) ?? ''
+
 /** A JSON Canvas (jsoncanvas.org), as Obsidian writes and as Wall exports. */
 export function canvasWall(json: string, title: string, fileOf: FileOf): PlannedWall {
   const said = JSON.parse(json) as { nodes?: unknown; edges?: unknown }
@@ -31,7 +35,19 @@ export function canvasWall(json: string, title: string, fileOf: FileOf): Planned
     const paper = color ? (PRESETS[color] ?? (/^#[0-9a-f]{6}$/i.test(color) ? paperOf(color) : '')) : ''
     wall.pieces.push({ ...at, ...pieceOf(n, paper, fileOf) })
   }
-  for (const e of list(said.edges)) wall.lines.push({ a: text(e.fromNode), b: text(e.toNode), text: text(e.label) })
+  for (const e of list(said.edges)) {
+    const [from, to] = [e.fromEnd === 'arrow', e.toEnd !== 'none']
+    // An arrow only at the beginning is a line that goes the other way.
+    const [a, b] = from && !to ? [e.toNode, e.fromNode] : [e.fromNode, e.toNode]
+    wall.lines.push({
+      a: text(a),
+      b: text(b),
+      text: text(e.label),
+      color: inkOf(text(e.color)),
+      style: e.style === 'dashed' ? 'dashed' : '',
+      ends: from === to ? (from ? 'both' : 'none') : '',
+    })
+  }
   return wall
 }
 

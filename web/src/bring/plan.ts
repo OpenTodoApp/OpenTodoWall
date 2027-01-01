@@ -1,7 +1,7 @@
 import { COLUMN, EDGE, GAP, TITLE } from '../board/columns'
 import { heightOfCard, inside, isWords, rectOf } from '../board/geometry'
 import type { Added } from '../data/pictures'
-import type { Card } from '../data/model'
+import type { Card, Line } from '../data/model'
 import type { Draft, Store } from '../data/store'
 
 /** A card to be made. */
@@ -15,8 +15,11 @@ export interface Piece extends Partial<Omit<Card, 'id' | 'wall'>> {
 
 export interface PlannedWall {
   title: string
+  /** Its symbol and its colour, when it has them. */
+  icon?: string
+  color?: string
   pieces: Piece[]
-  lines: { a: string; b: string; text: string }[]
+  lines: ({ a: string; b: string; text: string } & Partial<Pick<Line, 'color' | 'style' | 'ends'>>)[]
 }
 
 /** What another app's files say, before anything is written: walls with their cards, one of them the first. */
@@ -83,16 +86,17 @@ export function put(store: Store, plan: Plan, had: Had, place?: { wall: string }
 function write(d: Draft, wall: string, all: Made[], lines: PlannedWall['lines']) {
   const made = new Map<string, string>()
   laidOut(all).forEach(({ card: { id: _, ...c }, key }, i) => made.set(key, d.add('card', { ...c, wall, z: i })))
-  for (const l of lines) {
-    const [a, b] = [made.get(l.a), made.get(l.b)]
-    if (a && b && a !== b) d.add('line', { wall, a, b, text: l.text })
+  for (const { a: from, b: to, ...l } of lines) {
+    const [a, b] = [made.get(from), made.get(to)]
+    const looks = Object.fromEntries(Object.entries(l).filter(([k, v]) => v || k === 'text'))
+    if (a && b && a !== b) d.add('line', { wall, a, b, ...looks })
   }
 }
 
 /** Puts what is planned on a wall that is there and empty, with its name unless the person gave it one. */
-export function fill(store: Store, wall: string, { title, pieces, lines }: PlannedWall, rename: boolean) {
+export function fill(store: Store, wall: string, { title, icon, color, pieces, lines }: PlannedWall, rename: boolean) {
   store.edit((d) => {
-    if (rename) d.wall(wall, { title })
+    if (rename) d.wall(wall, { title, ...(icon && { icon }), ...(color && { color }) })
     write(d, wall, pieces.map(planned), lines)
   })
 }

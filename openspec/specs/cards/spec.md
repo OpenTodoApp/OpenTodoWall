@@ -62,7 +62,7 @@ What lies in a section SHALL move with it.
 
 ### Requirement: Columns
 
-A section MAY be a column: its cards SHALL stand one under the other, as wide as it, and it SHALL be as tall as they need. A card dropped, written or pasted in it SHALL take the place it is dropped at, or the one after the card selected, and the others SHALL make room while it is held over them. Growing, shrinking, moving or deleting a card SHALL move those under it, in the same step. A section SHALL become a column and a column a section, with its cards.
+A section MAY be a column: its cards SHALL stand one under the other, as wide as it, and it SHALL be as tall as they need. A card dropped, written or pasted in it SHALL take the place it is dropped at, or the one after the card selected, and the others SHALL make room while it is held over them. Growing, shrinking, moving or deleting a card SHALL move those under it, in the same step. A section SHALL become a column and a column a section, with its cards. A drawing over a column SHALL stay where it was drawn, and move only with the column.
 
 #### Scenario: Another order
 
@@ -92,6 +92,36 @@ A picture SHALL be cropped on the wall, with the whole of it around the frame, a
 
 - **WHEN** a picture is shown large and the person presses the right arrow, or swipes
 - **THEN** the next one is shown, and closing it leaves that one selected on the wall
+
+### Requirement: Copying and moving
+
+Cards chosen SHALL be copied or cut and pasted on the same wall, another one, or another tab, with the lines between them, what is in their sections and the walls inside them, in the places they have to one another. What is cut and pasted SHALL be the same cards, with their history and comments. For any other app they SHALL be words. Cards SHALL also move to another wall when they are dropped on its card, or when it is chosen by its name. A wall SHALL never go in itself or in one it holds.
+
+What is copied SHALL name cards of this Wall and nothing else, so that a page cannot write cards through the clipboard.
+
+#### Scenario: To another wall
+
+- **WHEN** the person copies two notes with a line between them, opens another wall and pastes
+- **THEN** two new notes are there with their line, and one undo takes them away
+
+#### Scenario: Dropped on a wall
+
+- **WHEN** the person drags a card over the card of a wall and lets go
+- **THEN** that wall shows that it takes it, the card goes there under what it holds, and one undo brings it back
+
+### Requirement: The menu where the pointer is
+
+The secondary button of a mouse, or a finger that stays, SHALL open a menu with what can be done there: with the cards selected, with the card under it, which is then selected, or with the wall. What is added from it SHALL go where it was asked for. It SHALL hold only what can be done now, with its key, and every thing in it SHALL also be found elsewhere.
+
+#### Scenario: A note right there
+
+- **WHEN** the person asks for the menu on the empty wall and chooses "Note"
+- **THEN** the note is written at that place, or beside it when there is no room
+
+#### Scenario: On a phone
+
+- **WHEN** a finger stays on a card for half a second
+- **THEN** the card is selected and its menu opens; a finger that moves drags the wall as before
 
 ### Requirement: Arranging
 
@@ -124,6 +154,15 @@ Tidying SHALL put the chosen cards, or the whole wall, in columns where none lie
 
 - **WHEN** the person undoes it
 - **THEN** every card is back where it was
+
+### Requirement: Lines
+
+A line between two cards SHALL have a name, one of the colours of the pens, be whole or dashed, and have an arrow at its end, at both or at none; it SHALL be turned the other way. It SHALL look the same on the wall, in a small wall, in a picture and on a copy. JSON Canvas SHALL carry its colour and arrows both ways.
+
+#### Scenario: A weak tie
+
+- **WHEN** the person selects a line, makes it red and dashed and takes its arrows away
+- **THEN** it is so on every device, and each step is undone on its own
 
 ### Requirement: Undo
 

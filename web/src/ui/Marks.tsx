@@ -12,7 +12,8 @@ const MARKS = [
   ['bullets', '', (s: Selected) => begin(s, '- ')],
   ['list', '', (s: Selected) => begin(s, '[ ] ')],
 ] as const
-const MOD = /Mac|iP/.test(navigator.platform) ? '⌘' : 'Ctrl+'
+/** The key that goes with others, as this computer calls it. */
+export const MOD = /Mac|iP/.test(navigator.platform) ? '⌘' : 'Ctrl+'
 
 /** The marks for the note that is being written, wherever that is. */
 export const Marks = () =>
@@ -21,7 +22,7 @@ export const Marks = () =>
       key={name}
       icon={name}
       label={t.marks[name]}
-      title={key ? `${t.marks[name]} ${MOD}${key}` : t.marks[name]}
+      shortcut={key ? MOD + key : undefined}
       // The field keeps the keyboard.
       onPointerDown={(e) => e.preventDefault()}
       onClick={() => {

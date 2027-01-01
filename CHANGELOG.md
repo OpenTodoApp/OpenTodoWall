@@ -7,13 +7,22 @@ until 1.0, a new 0.x may need a step, and it is written here.
 
 - **Apps for iPhone, iPad and Android,** native: walls by touch, without a network too, and a second to keep words, a photo, a
   file or your voice, from the app, the share menu or a widget. They are in no store yet.
+- **A new look,** in every screen: each tool has its name under it, all the walls show large covers, and who signs in finds a
+  wall of paintings. On a phone **More** has what was missing: tables, headlines, columns and sections.
+- **A symbol and a colour for each wall:** press the symbol beside its name. Pinning, duplicating and deleting are there too, and
+  not at the side any more.
+- **Presenting** shows the wall in the middle from the start, also when the list of the walls was open.
 - **Columns:** sections that keep their cards one under the other. Drag a card in and the others make room; a note that
-  grows moves those under it. Columns from Milanote stay columns.
+  grows moves those under it, and you can draw over them. Columns from Milanote stay columns.
 - **Bold, italic, struck-through words and links** in notes, with <kbd>⌘B</kbd>, <kbd>⌘I</kbd>, <kbd>⌘⇧X</kbd> and
   <kbd>⌘K</kbd> or the bar over the note. Paste an address on a word to link it. What you copy from a page, and what comes
   from Milanote and Markdown, keeps its look.
 - **Pictures up close:** press <kbd>Space</kbd> to see one as large as the window, and go through the others with the
   arrows. Crop a picture on the wall, without losing the rest of it. Write a caption under it.
+- **Copy, cut and paste cards** between walls and tabs, with their lines, sections and the walls inside them; in another app
+  they are text. Drop cards on a wall to move them there, or choose it by its name (**Move to a wall**).
+- **A menu where the pointer is:** the right button, or a finger that stays, on a card or on the wall.
+- **Lines** have colours, dashes, and an arrow at one end, at both or at none. Obsidian reads and writes them too.
 - **Arrange:** line cards up, give them the same room, put them in front or behind (<kbd>]</kbd> and <kbd>[</kbd>), and lock
   one so that it stays: a background, a floor plan.
 - **A better pen:** six colours, three widths, a highlighter and an eraser (<kbd>E</kbd>); with <kbd>Shift</kbd> the line is
@@ -22,11 +31,19 @@ until 1.0, a new 0.x may need a step, and it is written here.
   duplicate or delete them from there. Opened again, Wall goes on where you left it.
 - **One field for everything** (<kbd>⌘K</kbd> or <kbd>/</kbd>): go to a wall by its name, do anything the app does, or find a
   card.
-- Cards come and go softly, a wall goes on for a moment after your finger, and the tools name their keys when you rest on
-  them. All of it is still if your device asks for less motion.
+- **Every button says its name** and its key as soon as the mouse rests on it. **Tidy up** has a broom: it looked like a wall.
+- A note, a table or a section begun while a wall is shown as a page can be written at once. In a narrow window it came
+  without its text field.
+- **PDF and Markdown:** share a wall as a PDF with words that can be found and links that open, or as its words with the
+  pictures beside them.
+- **Settings** have a page of their own, as in OpenTodo and Read: change your name, address and password, choose the language,
+  and light or dark for each device. <kbd>?</kbd> shows every key.
+- Cards come and go softly, and a wall goes on for a moment after your finger. All of it is still if your device asks for
+  less motion.
 - Drag a card to the edge of the window and the wall moves on. Cards glide to their places.
 - **Packages for Debian, Ubuntu and Fedora,** with a service, and a button that deploys to Render.
 - **Dokploy's template** works on the address Dokploy gives it, which has no https until you turn it on.
+- **Links you share** have a limit for words too, 100 MB, so that nobody can fill your server with them.
 - **Safari and Firefox:** every change is now tried in the engines of both. Pictures can be added in a private window of
   Safari, and a pinch on a Mac's trackpad zooms the wall there instead of the page.
 - **Nothing you write gets lost:** closing the page in the middle of a note keeps it. When two people write in one note at
@@ -34,7 +51,12 @@ until 1.0, a new 0.x may need a step, and it is written here.
 - **A slow or silent server** no longer keeps Wall from opening: after a moment it opens with what is on the device.
 - **Undoing a duplicate** takes the copy away; before, a card duplicated stayed.
 - **After going back to a backup** the server gets back from your devices what the copy did not have.
+- **Very large walls:** a wall of 10,000 cards is there in about 2 seconds the first time a device opens it, and moving a
+  card on it is smooth. Before, it took from 14 to 24 seconds.
 - **A task ticked right after it was written** on a wall stays ticked; the tick was taken back before.
+- **Without a mouse, and with a screen reader:** <kbd>Tab</kbd> goes from card to card and each is said, with what it is
+  connected to; <kbd>Shift</kbd> <kbd>F10</kbd> goes to what can be done with it, and <kbd>Esc</kbd> then <kbd>Tab</kbd> leave
+  the wall. Any wall can be read as a page on a computer too: find it with <kbd>/</kbd>.
 - **On a phone** a wall read as a page no longer jumps while you scroll, which could make a tap miss its box.
 - **On a phone** the note you write stays above the keyboard, and iOS no longer zooms into it.
 

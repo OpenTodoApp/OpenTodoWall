@@ -49,6 +49,15 @@ Changing the password SHALL need the one now, and SHALL sign out every other dev
 - **WHEN** someone without a session asks to change it
 - **THEN** the answer is 401 `signed_out`
 
+### Requirement: Changing the name and the address
+
+The owner SHALL be able to change their name, and the email address they sign in with. Another address SHALL take the password, and count as an attempt to sign in.
+
+#### Scenario: Another address without the password
+
+- **WHEN** someone at a device left open gives another address and a wrong password
+- **THEN** the answer is 401 `wrong_sign_in` and the address stays
+
 ### Requirement: Signing out leaves nothing behind
 
 Signing out SHALL delete the walls and pictures kept on the device. When some changes have not reached the server, the app SHALL say so first.
@@ -60,7 +69,7 @@ Signing out SHALL delete the walls and pictures kept on the device. When some ch
 
 ### Requirement: Welcome
 
-The first time the owner opens Wall, a dialog SHALL welcome them with links to Buy Me a Coffee, GitHub Sponsors and the source on GitHub, each opening a new tab and loading nothing from there. Closing it SHALL be kept on the server, so that no device shows it again. It SHALL not be shown to guests or in the demo. The two links to support Wall SHALL stay in About.
+The first time the owner opens Wall, a dialog SHALL welcome them with links to Buy Me a Coffee, GitHub Sponsors and the source on GitHub, each opening a new tab and loading nothing from there. Closing it SHALL be kept on the server, so that no device shows it again. It SHALL not be shown to guests or in the demo. The two links to support Wall SHALL stay in Settings, under About.
 
 #### Scenario: A second device
 

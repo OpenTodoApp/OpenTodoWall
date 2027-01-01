@@ -85,11 +85,14 @@ export class Store {
   static async open(db: DB): Promise<Store> {
     // Each window has a clock of its own: two of one device never give the same stamp.
     const store = new Store(db, new Clock(newID()))
+    store.take(await db.held())
+    // Another window may have written over what one did and has not sent.
+    store.take(await db.outbox(1_000_000))
     for (const [name, changes] of leftBy(db.name)) {
-      await db.keep(changes, true)
+      store.take(changes)
+      await db.keep(changes, true, store.holds)
       localStorage.removeItem(name)
     }
-    store.take(await db.held())
     return store
   }
 
@@ -116,6 +119,9 @@ export class Store {
     this.version++
     for (const l of this.listeners) l()
   }
+
+  /** Whether a change is the latest of its field. */
+  holds = (c: Change) => this.state.at(c.entity, c.field) === c.at
 
   /** Takes in changes from elsewhere. */
   take(changes: Change[]) {
@@ -205,7 +211,7 @@ export class Store {
       if (!now.length) return
       const was = this.broken
       try {
-        await this.db.keep(now, true)
+        await this.db.keep(now, true, this.holds)
         this.kept(now)
       } catch {
         this.broken = true
@@ -234,18 +240,31 @@ export class Store {
     return this.saving
   }
 
+  /** What a card like this one is made with: what it says, without what a card has anyway. */
+  like({ id: _, gone: _gone, locked: _locked, ...c }: Card): Partial<Card> {
+    const plain = newCard('') as unknown as Record<string, Value>
+    const always = ['type', 'x', 'y', 'w', 'h', 'z']
+    return Object.fromEntries(Object.entries(c).filter(([k, v]) => always.includes(k) || !same(plain[k], v)))
+  }
+
+  /** What a line like this one is made with, but for where it goes. */
+  likeLine({ text, color, style, ends }: Line): Partial<Line> {
+    return { text, ...(color && { color }), ...(style && { style }), ...(ends && { ends }) }
+  }
+
   /** A copy of a wall with all that is on it, the walls in it too; what was said about it stays with the first. */
   copyWall(d: Draft, wall: string, title = this.state.walls.get(wall)?.title ?? '', seen: string[] = []): string {
-    const copy = d.add('wall', { title })
+    const { icon = '', color = '' } = this.state.walls.get(wall) ?? {}
+    const copy = d.add('wall', { title, ...(icon && { icon }), ...(color && { color }) })
     const now = new Map<string, string>()
-    for (const { id, ...c } of this.cardsOf(wall)) {
+    for (const c of this.cardsOf(wall)) {
       if (c.type === 'wall' && (seen.includes(c.to) || c.to === wall)) continue
       const to = c.type === 'wall' ? this.copyWall(d, c.to, undefined, [...seen, wall]) : c.to
-      now.set(id, d.add('card', { ...c, wall: copy, to }))
+      now.set(c.id, d.add('card', { ...this.like(c), wall: copy, ...(to && { to }) }))
     }
     for (const l of this.linesOf(wall)) {
       const [a, b] = [now.get(l.a), now.get(l.b)]
-      if (a && b) d.add('line', { wall: copy, a, b, text: l.text })
+      if (a && b) d.add('line', { ...this.likeLine(l), wall: copy, a, b })
     }
     return copy
   }

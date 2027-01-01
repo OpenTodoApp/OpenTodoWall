@@ -1,6 +1,7 @@
 import { about, aboutLine } from '../data/files'
 import type { Card } from '../data/model'
 import type { Pictures } from '../data/pictures'
+import { BADGES } from '../ui/badge'
 import { icon } from '../ui/icons'
 import { isDark } from './colour'
 import { cropOf, partStyle } from './crop'
@@ -43,7 +44,11 @@ export function fill(el: HTMLElement, c: Card, pictures: Pictures, source: Sourc
       return
     }
     case 'wall':
-      el.replaceChildren(make('h3', 'door', source.title(c.to)), document.createElement('canvas'))
+      {
+        const head = make('h3', 'door')
+        head.append(...doorWords(source, c.to))
+        el.replaceChildren(head, document.createElement('canvas'))
+      }
       return
     case 'link': {
       const a = make('a', 'site', headed(c)!) as HTMLAnchorElement
@@ -180,6 +185,15 @@ function linked(text: string): (string | HTMLElement)[] {
     a.rel = 'noopener noreferrer'
     return a
   })
+}
+
+/** What the card of a wall says of it, over what is in it. */
+export function doorWords(source: Source, wall: string) {
+  const { sign, colour } = source.badge(wall)
+  const badge = make('span', 'badge')
+  badge.style.background = `linear-gradient(${BADGES[colour].join()})`
+  badge.append(icon(sign))
+  return [badge, source.title(wall)]
 }
 
 function make(tag: string, name: string, text = ''): HTMLElement {

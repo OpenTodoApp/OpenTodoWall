@@ -13,6 +13,9 @@ const LEAST = 130
 
 export const isColumn = (c: Card | undefined) => c?.type === 'zone' && c.size === COLUMN
 
+/** What a column puts in order: a drawing lies over it, where it was drawn. */
+export const inOrder = (c: Card) => c.type !== 'zone' && c.type !== 'ink'
+
 const middle = (c: Card) => {
   const r = rectOf(c)
   return { x: r.x + r.w / 2, y: r.y + r.h / 2 }
@@ -36,14 +39,16 @@ export function stacked(zone: Card, cards: Card[]): { zone: Card; cards: Card[] 
  * answer every card that then has another place. A card is in the column it was in, unless it was moved; one that was
  * moved is where its middle is. */
 export function settled(before: Card[], after: Map<string, Card>): Map<string, Card> {
+  const made = new Map<string, Card>()
+  // Most walls have none, and a large one is not gone through for it.
+  if (!before.some(isColumn) && ![...after.values()].some(isColumn)) return made
   const was = new Map(before.map((c) => [c.id, c]))
   const now = new Map(was)
   for (const [id, c] of after) now.set(id, c)
-  const made = new Map<string, Card>()
   const zones = [...now.values()].filter((c) => isColumn(c) && !c.gone)
   if (!zones.length) return made
   const taken = new Set<string>()
-  const all = [...now.values()].filter((c) => c.type !== 'zone' && !c.gone)
+  const all = [...now.values()].filter((c) => inOrder(c) && !c.gone)
   for (const zone of zones) {
     const old = was.get(zone.id)
     const box = rectOf(zone)
@@ -63,7 +68,7 @@ export function settled(before: Card[], after: Map<string, Card>): Map<string, C
     }
     for (const c of after.values()) {
       const o = was.get(c.id)
-      if (c.gone && o && old && holds(rectOf(old), middle(o))) touched = true
+      if (c.gone && inOrder(c) && o && old && holds(rectOf(old), middle(o))) touched = true
     }
     if (!touched) continue
     // What becomes a column is read as it stood: in rows.
@@ -82,6 +87,7 @@ export function settled(before: Card[], after: Map<string, Card>): Map<string, C
 export function columnOf(cards: Card[], at: Card | { x: number; y: number }): Card | undefined {
   const p = 'id' in at ? middle(at) : at
   if ('id' in at && at.type === 'zone') return isColumn(at) ? at : undefined
+  if ('id' in at && at.type === 'ink') return undefined
   return cards.find((c) => isColumn(c) && holds(rectOf(c), p))
 }
 

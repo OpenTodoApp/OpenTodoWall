@@ -54,5 +54,5 @@ adds itself.
 
 Ask on [Discord](https://discord.gg/mmSsuCRduD) or in the
 [discussions](https://github.com/OpenTodoApp/OpenTodo/discussions), or [report a problem](https://github.com/OpenTodoApp/OpenTodoWall/issues/new/choose)
-with the version from **About**. Never paste a token, a password or a link that opens a wall. Is it about security?
+with the version from **Settings › About**. Never paste a token, a password or a link that opens a wall. Is it about security?
 [Report it privately](../SECURITY.md).

@@ -95,5 +95,5 @@ It prints your email address and a new password, and signs out every device.
 
 ## Stop using it
 
-[Save your walls](using.md#take-it-away), disconnect OpenTodo and Read in Account, then `docker compose down`. With `-v` it also
+[Save your walls](using.md#take-it-away), disconnect OpenTodo and Read in Settings, then `docker compose down`. With `-v` it also
 deletes all the data, for good.

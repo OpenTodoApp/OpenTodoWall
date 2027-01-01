@@ -79,16 +79,13 @@ export class DB {
     return answer<Held[]>(this.tx(['held'], 'readonly').objectStore('held').getAll())
   }
 
-  /** Keeps changes; those made here also wait for the server. */
-  async keep(changes: Change[], mine: boolean, upTo?: { seq: number; last: string }) {
+  /** Keeps changes; those made here also wait for the server. `holds` says which are the latest of their field: asking the
+   * database for each would take longer than all the rest. */
+  async keep(changes: Change[], mine: boolean, holds: (c: Change) => boolean, upTo?: { seq: number; last: string }) {
     const tx = this.tx(['held', 'outbox', 'about'])
     const held = tx.objectStore('held')
     for (const c of changes) {
-      const key = `${c.entity} ${c.field}`
-      const r = held.get(key) as IDBRequest<Held | undefined>
-      r.onsuccess = () => {
-        if (!r.result || r.result.at < c.at) held.put({ ...c, key })
-      }
+      if (holds(c)) held.put({ ...c, key: `${c.entity} ${c.field}` })
       if (mine) tx.objectStore('outbox').add(c)
     }
     if (upTo) for (const [name, value] of Object.entries(upTo)) tx.objectStore('about').put({ name, value })

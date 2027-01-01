@@ -19,7 +19,7 @@ const (
 	maxChanges = 500       // in one request
 	maxValue   = 128 << 10 // of one field: a long note, or a long drawing
 	maxSync    = 4 << 20
-	maxPage    = 2000 // changes in one answer
+	maxPage    = 5000 // changes in one answer
 	maxPicture = 40 << 20
 	maxSmall   = 1 << 20
 	// aheadMost is how far ahead a device's clock may be: a change from the far future would win for ever.
@@ -46,9 +46,9 @@ func (s *Server) wallRoutes() {
 // schema is what can be written: the fields of each kind of thing. Only ever added to; the app's half is
 // web/src/data/model.ts.
 var schema = map[string]map[string]bool{
-	"wall": fields("title", "gone", "pinned"),
+	"wall": fields("title", "gone", "pinned", "icon", "color"),
 	"card": fields("wall", "type", "x", "y", "w", "h", "z", "gone", "text", "color", "picture", "colors", "url", "to", "path", "size", "task", "done", "due", "file", "crop", "caption", "locked", "stroke"),
-	"line": fields("wall", "a", "b", "text", "gone"),
+	"line": fields("wall", "a", "b", "text", "color", "style", "ends", "gone"),
 	// guest is the server's to say; when is the time it was written, in milliseconds.
 	"comment": fields("wall", "card", "text", "by", "when", "done", "gone", "guest"),
 }
@@ -166,7 +166,7 @@ func (s *Server) changes(w http.ResponseWriter, r *http.Request, _ *visitor) err
 	if again {
 		page["again"] = true
 	}
-	s.answer(w, http.StatusOK, page)
+	s.answerSmall(w, r, page)
 	return nil
 }
 
@@ -179,7 +179,7 @@ func (s *Server) history(w http.ResponseWriter, r *http.Request, _ *visitor) err
 	if err != nil {
 		return err
 	}
-	s.answer(w, http.StatusOK, map[string]any{"changes": list, "more": more})
+	s.answerSmall(w, r, map[string]any{"changes": list, "more": more})
 	return nil
 }
 
@@ -211,6 +211,11 @@ func (n *news) tell() {
 // else is here and what they look at.
 func (s *Server) newsStream(w http.ResponseWriter, r *http.Request, v *visitor) error {
 	out := http.NewResponseController(w)
+	gone, ok := s.listens(v)
+	if !ok {
+		return errCrowded
+	}
+	defer gone()
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("X-Accel-Buffering", "no")
 	key, leave, err := s.comes(r, v)

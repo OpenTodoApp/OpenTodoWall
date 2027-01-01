@@ -1,6 +1,6 @@
 import type { Card } from '../data/model'
 import { hueOf } from './colour'
-import { isColumn, settled } from './columns'
+import { inOrder, isColumn, settled } from './columns'
 import { bounds, clamp, heightOfCard, inside, reading, rectOf, type Rect } from './geometry'
 
 export type Order = 'reading' | 'colour'
@@ -39,8 +39,11 @@ const areaOf = (cards: Card[]) => cards.reduce((sum, c) => sum + (c.w + GAP) * (
 /** The same cards, in order. With a selection only it moves: a zone keeps its place and tidies what is in it. Headlines
  * and drawings stay where the person put them, unless they are chosen. */
 export function tidy(all: Card[], chosen: Card[], order: Order): Card[] {
-  const fill = (zone: Card, cards: Card[], x: number, y: number, w: number): Card[] => {
+  const fill = (zone: Card, its: Card[], x: number, y: number, w: number): Card[] => {
+    let cards = its
     if (isColumn(zone)) {
+      const over = its.filter((c) => !inOrder(c)).map((c) => ({ ...c, x: c.x + x - zone.x, y: c.y + y - zone.y }))
+      cards = its.filter(inOrder)
       // By colour the order is another; as one reads, it is the one it has.
       const one = order === 'colour' ? pack(cards, order, x + SIDE, y + TITLE, WIDTH).cards : cards
       const moved = one.map((c) => ({
@@ -48,7 +51,7 @@ export function tidy(all: Card[], chosen: Card[], order: Order): Card[] {
         x: c.x + (order === 'colour' ? 0 : x - zone.x),
         y: c.y + (order === 'colour' ? 0 : y - zone.y),
       }))
-      return [...settled([], new Map([{ ...zone, x, y }, ...moved].map((c) => [c.id, c]))).values()]
+      return [...settled([], new Map([{ ...zone, x, y }, ...moved].map((c) => [c.id, c]))).values(), ...over]
     }
     const p = pack(cards, order, x + SIDE, y + TITLE, w - 2 * SIDE)
     return [{ ...zone, x, y, w, h: Math.max(140, p.bottom - y + SIDE) }, ...p.cards]

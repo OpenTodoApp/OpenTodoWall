@@ -5,7 +5,8 @@ import type { Store } from './data/store'
 import { colourNamed, DOTS, matching, type Found } from './find'
 import { t } from './i18n'
 import type { IconName } from './ui/icons'
-import { Button, Icon } from './ui/ui'
+import { badgeOf, type Badge as Of } from './ui/badge'
+import { Badge, Button, Icon } from './ui/ui'
 
 /** One thing the app can do, and whether it can now. `key` does it without the menu. */
 export type Command = [when: unknown | (() => boolean), name: string, icon: IconName, run: () => void, key?: string]
@@ -18,6 +19,7 @@ const MOST = 40
 interface Row {
   id: string
   icon: IconName
+  badge?: Of
   picture?: string
   name: string
   side?: string
@@ -26,6 +28,9 @@ interface Row {
   first?: boolean
   run: () => void
 }
+
+/** A key as it is written on a keyboard. */
+export const keyName = (key: string) => (key === 'delete' ? '⌫' : key.replace(/.$/, (k) => k.toUpperCase()))
 
 const iconOf = (c: Card): IconName =>
   (
@@ -50,8 +55,9 @@ export function Find({
   query,
   color,
   wall,
+  only,
   onQuery,
-  onColor,
+  onColor = () => {},
   onGo,
   onClose,
 }: {
@@ -60,11 +66,13 @@ export function Find({
   commands: Command[]
   found: Found[]
   query: string
-  color: string | undefined
+  color?: string
   /** The wall shown, which one does not look for. */
   wall: string
+  /** Only a wall is asked for, and what for. */
+  only?: string
   onQuery: (query: string) => void
-  onColor: (color: string | undefined) => void
+  onColor?: (color: string | undefined) => void
   onGo: (wall: string, card?: string) => void
   onClose: () => void
 }) {
@@ -79,10 +87,11 @@ export function Find({
     ...group(
       walls
         .filter(({ wall: w }) => w.id !== wall)
-        .slice(0, isBare ? 4 : 8)
+        .slice(0, only ? MOST : isBare ? 4 : 8)
         .map(({ wall: w }) => ({
           id: w.id,
           icon: 'wall',
+          badge: badgeOf(w),
           name: w.title || t.untitled,
           side: store.state.walls.get(store.door(w.id)?.wall ?? '')?.title,
           run: () => onGo(w.id),
@@ -109,7 +118,7 @@ export function Find({
   }, [on])
 
   return (
-    <div className="float find" role="dialog" aria-label={t.search}>
+    <div className="float find" role="dialog" aria-label={only ?? t.search}>
       <input
         autoFocus
         type="search"
@@ -118,8 +127,8 @@ export function Find({
         aria-controls="found"
         aria-activedescendant={rows[on] && `found-${on}`}
         value={query}
-        placeholder={t.searchHint}
-        aria-label={t.searchHint}
+        placeholder={only ?? t.searchHint}
+        aria-label={only ?? t.searchHint}
         autoComplete="off"
         enterKeyHint="go"
         onChange={(e) => {
@@ -142,18 +151,20 @@ export function Find({
         }}
       />
       <Button icon="close" label={t.close} onClick={onClose} />
-      <div className="dots">
-        {DOTS.map((d) => (
-          <button
-            key={d}
-            type="button"
-            aria-label={t.color(d)}
-            aria-pressed={d === (color ?? colourNamed(query))}
-            style={{ backgroundColor: d }}
-            onClick={() => (setAt(0), onColor(color === d ? undefined : d))}
-          />
-        ))}
-      </div>
+      {!only && (
+        <div className="dots">
+          {DOTS.map((d) => (
+            <button
+              key={d}
+              type="button"
+              aria-label={t.color(d)}
+              aria-pressed={d === (color ?? colourNamed(query))}
+              style={{ backgroundColor: d }}
+              onClick={() => (setAt(0), onColor(color === d ? undefined : d))}
+            />
+          ))}
+        </div>
+      )}
       <ul ref={list} id="found" role="listbox" aria-label={t.search}>
         {rows.map((r, i) => (
           <li
@@ -165,10 +176,16 @@ export function Find({
             onPointerMove={() => i !== on && setAt(i)}
             onClick={r.run}
           >
-            {r.picture ? <img src={pictures.url(r.picture, true)} alt="" loading="lazy" /> : <Icon name={r.icon} />}
+            {r.picture ? (
+              <img src={pictures.url(r.picture, true)} alt="" loading="lazy" />
+            ) : r.badge ? (
+              <Badge of={r.badge} />
+            ) : (
+              <Icon name={r.icon} />
+            )}
             <span>{r.name}</span>
             {r.side && <small>{r.side}</small>}
-            {r.key && <kbd>{r.key.toUpperCase()}</kbd>}
+            {r.key && <kbd>{keyName(r.key)}</kbd>}
           </li>
         ))}
         {!rows.length && <li className="nothing">{t.nothing}</li>}

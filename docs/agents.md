@@ -3,7 +3,7 @@
 They read your walls, and put notes, links and tasks on them. What they add finds its own place, and each thing they do is one step
 of the [history](using.md#history), so you can go back.
 
-All of them use a token. Make one in **Account**, under Claude, with **New token**. It is shown once, opens only the tools below,
+All of them use a token. Make one in **Settings › Claude and agents**. It is shown once, opens only the tools below,
 not your account or the connected apps, and stops working when you delete it there.
 
 ## Claude Code

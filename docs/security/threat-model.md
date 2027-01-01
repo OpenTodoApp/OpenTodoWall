@@ -8,7 +8,7 @@ What an attacker could try, what stops them, the test that shows it, and what is
 | --- | --- | --- |
 | Reading or changing walls without an account | Every route has a policy; all but health, status, setup, signing in and the app's files need a session | `TestPolicies` |
 | Making the account before the owner does | Setup needs the code in the log (about 60 random bits), and works once. A link carries it after the `#`, which no server or proxy sees, and the app takes it out of the address | `TestAccount` |
-| Guessing the password | 10 attempts a minute per address on setup and signing in; argon2id; the same answer, taking as long, for a wrong address | `TestSignInIsLimited` |
+| Guessing the password | 10 attempts a minute per address on setup, signing in, and changing the password or the address; argon2id; the same answer, taking as long, for a wrong address | `TestSignInIsLimited` |
 | Filling memory | Every body is limited: 64 KB, 4 MB for changes, 40 MB for a picture (written to disk as it arrives) | `TestChangesRefused` |
 
 ## A visitor of the public demo (`OTW_DEMO=true`)
@@ -30,7 +30,8 @@ What an attacker could try, what stops them, the test that shows it, and what is
 | Doing more than the link allows | The role is checked on every change; tasks, and deleting the shared wall, are the owner's | `TestGuestEdits`, `TestComments` |
 | Passing for the owner | The server marks each comment of a guest. Beside a cursor is only the name they gave | `TestComments` |
 | Going on after the link ended | It is looked up for each request, and open pages are told at once. What a guest copied before is theirs | `TestLinkEnds`, `scripts/e2e/guests.mjs` |
-| Filling the disk | 1 GB of pictures and files for each link | `TestGuestEdits` |
+| Filling the disk | 1 GB of pictures and files for each link, and 100 MB of changes | `TestGuestEdits` |
+| Keeping the server busy | 200 windows that hear the news for each link, 50 of them seen; what a link reaches is worked out once for each change | `TestACrowdThroughOneLink` |
 
 ## A website the owner visits
 
@@ -61,8 +62,8 @@ What an attacker could try, what stops them, the test that shows it, and what is
 
 | Threat | What stops it | Test |
 | --- | --- | --- |
-| A stolen token | It opens only the tools and `/mcp`: not the account, other tokens or the connected apps. It is kept hashed, shown once, and deleted in Account | `TestTokens` |
-| The key of a phone app, taken from the phone | It lists the names of the walls and adds to them: it reads no card, changes none and removes none. It is kept hashed, ends with the sign-out, with a new password, or when deleted in Account, and only the newest 20 work. In the demo it is the secret of the visitor's cookie, and ends with the sandbox | `TestPhoneKeys`, `TestPhoneInTheDemo` |
+| A stolen token | It opens only the tools and `/mcp`: not the account, other tokens or the connected apps. It is kept hashed, shown once, and deleted in Settings | `TestTokens` |
+| The key of a phone app, taken from the phone | It lists the names of the walls and adds to them: it reads no card, changes none and removes none. It is kept hashed, ends with the sign-out, with a new password, or when deleted in Settings, and only the newest 20 work. In the demo it is the secret of the visitor's cookie, and ends with the sandbox | `TestPhoneKeys`, `TestPhoneInTheDemo` |
 | A phone sending what is not a picture, or not what it says | The kind comes from the first bytes, the name is the hash of the content, and only files that a card of the same sending names are kept | `TestPhoneRefuses` |
 | An agent told what to do by words on a wall | Guests who may edit or comment write on the wall too; what an agent removes is a step in the history and can be taken back. The skill says to treat what it reads as data | not testable here |
 | A website adding things to a wall | `/add` only shows what would be added; nothing happens before the person presses Add | `scripts/e2e/family.mjs` |

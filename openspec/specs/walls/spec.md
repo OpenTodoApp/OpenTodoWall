@@ -37,6 +37,20 @@ A person SHALL give each wall a name, and see all of them at the side, those ins
 - **WHEN** a wall is deleted
 - **THEN** it goes from the side and can be restored from the deleted walls
 
+### Requirement: A symbol and a colour
+
+Each wall SHALL have a symbol on a colour, shown beside its name wherever a wall is listed, on its card and over the wall itself. A wall nobody chose a colour for SHALL have one of its own, the same on every device. Whoever may edit a wall SHALL choose both from a menu beside its name; there its owner SHALL also pin, duplicate and delete it. A copy SHALL keep them, and a wall begun from a template SHALL take the template's.
+
+#### Scenario: Chosen
+
+- **WHEN** the person gives a wall a colour and a symbol
+- **THEN** the list, the card of the wall and every other device show them
+
+#### Scenario: A name this version does not know
+
+- **WHEN** a newer version wrote a symbol or a colour that this one cannot draw
+- **THEN** the wall shows the plain symbol, or the colour it has by itself
+
 ### Requirement: All the walls
 
 The owner SHALL see all the walls that are in no other wall on one page, each drawn as it is now with its name and when it was last worked on. Pinned walls SHALL come first, then the last ones worked on; work on a wall inside another counts for both. From there a wall SHALL be opened, pinned, duplicated and deleted. Pinning SHALL be the owner's only.
@@ -59,6 +73,20 @@ On a small screen a wall SHALL open as a page, its cards in reading order under 
 
 - **WHEN** a wall with a section opens on a phone
 - **THEN** the section's name is a title with its cards below it
+
+#### Scenario: A tool on the page
+
+- **WHEN** the person presses "Note" while a wall is shown as a page
+- **THEN** the wall is shown with a new note, and what is typed goes in it
+
+### Requirement: Names of the tools
+
+A button SHALL say its name, and the key that does the same, when a mouse rests on it. No two tools SHALL look alike.
+
+#### Scenario: Only symbols
+
+- **WHEN** the window is too narrow for the words, and the mouse rests on a tool
+- **THEN** its name is shown over it at once
 
 ### Requirement: Beginning
 
@@ -91,3 +119,27 @@ A wall SHALL work in Chrome, Firefox and Safari, with a mouse, a trackpad and fi
 
 - **WHEN** the person writes in a note at the bottom of a phone's screen
 - **THEN** the note moves up until it is above the keyboard
+
+### Requirement: Without a mouse
+
+Everything on a wall SHALL be reached with the keys alone, and a screen reader SHALL say what is selected: what it is, its words, what it is connected to and where it is among the others. The keyboard SHALL never be held on the wall.
+
+#### Scenario: From card to card
+
+- **WHEN** one presses Tab on a wall
+- **THEN** the next card, as one reads the wall, is selected, comes in sight and is said; after the last one Tab goes on to the buttons
+
+#### Scenario: What can be done with a card
+
+- **WHEN** one presses Shift F10 or the menu key with a card selected
+- **THEN** the keys go along what can be done with it, and Escape goes back to the card
+
+#### Scenario: Off a large wall
+
+- **WHEN** one presses Escape and then Tab
+- **THEN** they are off the wall, however many cards are on it
+
+#### Scenario: Read as a page
+
+- **WHEN** one asks for a wall as a page, on a phone or a computer
+- **THEN** its cards are read one after the other, with their headings, lists and pictures

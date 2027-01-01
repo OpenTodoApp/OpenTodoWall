@@ -1,5 +1,6 @@
 import type { Card, Line } from '../data/model'
 import type { Pictures } from '../data/pictures'
+import { paintBadge, type Badge } from '../ui/badge'
 import { isDark } from './colour'
 import { about, aboutLine } from '../data/files'
 import {
@@ -15,6 +16,7 @@ import {
   PAD,
   rectOf,
   wordsOf,
+  type Point,
   type Rect,
 } from './geometry'
 import { INKS, MARKER, widthOfInk } from './ink'
@@ -58,6 +60,7 @@ export function coloursOf(el: Element): Colours {
 /** What there is to paint: the walls as they are, or as they were. */
 export interface Source {
   title(wall: string): string
+  badge(wall: string): Badge
   cards(wall: string): Card[]
   lines(wall: string): Line[]
 }
@@ -91,22 +94,45 @@ export function paintZone({ g, colours }: Brush, c: Card, r: Rect, title = true)
   g.restore()
 }
 
-export function paintLine({ g, colours }: Brush, l: Pick<Line, 'text'>, a: Rect, b: Rect, on = false) {
+export function paintLine(
+  { g, colours }: Brush,
+  l: Pick<Line, 'text' | 'color' | 'style' | 'ends'>,
+  a: Rect,
+  b: Rect,
+  on = false,
+) {
   const c = curve(a, b)
-  g.strokeStyle = g.fillStyle = on ? colours.accent : colours.muted
-  g.lineWidth = on ? 3 : 2.2
+  const [cos, sin] = [Math.cos(c.turn), Math.sin(c.turn)]
+  // An arrow takes the place of the end of the line.
+  const back = (p: Point, k: number) => ({ x: p.x - cos * 8 * k, y: p.y - sin * 8 * k })
+  const from = l.ends === 'both' ? back(c.from, -1) : c.from
+  const to = l.ends === 'none' ? c.to : back(c.to, 1)
   g.lineCap = 'round'
   g.beginPath()
-  g.moveTo(c.from.x, c.from.y)
-  const back = { x: c.to.x - Math.cos(c.turn) * 8, y: c.to.y - Math.sin(c.turn) * 8 }
-  g.bezierCurveTo(c.c1.x, c.c1.y, c.c2.x, c.c2.y, back.x, back.y)
+  g.moveTo(from.x, from.y)
+  g.bezierCurveTo(c.c1.x, c.c1.y, c.c2.x, c.c2.y, to.x, to.y)
+  if (on) {
+    // Selected, it keeps its colour and shines.
+    g.strokeStyle = colours.accent
+    g.lineWidth = 9
+    g.globalAlpha *= 0.3
+    g.stroke()
+    g.globalAlpha /= 0.3
+  }
+  g.strokeStyle = g.fillStyle = colours.ink[l.color] ?? (on ? colours.accent : colours.muted)
+  g.lineWidth = on ? 3 : 2.2
+  if (l.style === 'dashed') g.setLineDash([7, 7])
   g.stroke()
-  const [cos, sin] = [Math.cos(c.turn), Math.sin(c.turn)]
-  g.beginPath()
-  g.moveTo(c.to.x, c.to.y)
-  g.lineTo(c.to.x - cos * 10 + sin * 6, c.to.y - sin * 10 - cos * 6)
-  g.lineTo(c.to.x - cos * 10 - sin * 6, c.to.y - sin * 10 + cos * 6)
-  g.fill()
+  g.setLineDash([])
+  const arrow = (p: Point, k: number) => {
+    g.beginPath()
+    g.moveTo(p.x, p.y)
+    g.lineTo(p.x - k * (cos * 10 - sin * 6), p.y - k * (sin * 10 + cos * 6))
+    g.lineTo(p.x - k * (cos * 10 + sin * 6), p.y - k * (sin * 10 - cos * 6))
+    g.fill()
+  }
+  if (l.ends !== 'none') arrow(c.to, 1)
+  if (l.ends === 'both') arrow(c.from, -1)
   if (!l.text) return
   g.font = `500 13px ${FONT}`
   g.textAlign = 'center'
@@ -120,10 +146,24 @@ export function paintLine({ g, colours }: Brush, l: Pick<Line, 'text'>, a: Rect,
   g.textAlign = 'start'
 }
 
+/** Cards narrower than this, in pixels of the canvas, are a spot of their colour: nobody sees more of them. */
+const SPECK = 18
+function paintSpeck({ g, colours, pictures, scale }: Brush, c: Card, r: Rect) {
+  const map = c.picture && pictures.bitmap(c.picture, c.w * scale)
+  if (map) return g.drawImage(map, r.x, r.y, r.w, r.h)
+  g.fillStyle = c.size === 'big' ? colours.muted : (c.colors[0] ?? colours.paper[c.color] ?? colours.surface)
+  if (c.size !== 'big') g.fillRect(r.x, r.y, r.w, r.h)
+  if (c.picture || c.colors.length) return
+  // The words as one grey, as the eye sees them.
+  g.fillStyle = colours.line
+  g.fillRect(r.x + r.w * 0.06, r.y + r.h * 0.2, r.w * 0.7, r.h * 0.5)
+}
+
 export function paintCard(brush: Brush, c: Card, r: Rect, depth = 0) {
   const { g, colours, pictures, scale } = brush
   if (c.type === 'zone') return paintZone(brush, c, r)
   if (c.type === 'ink') return paintInk(brush, c, r)
+  if (r.w * scale < SPECK) return paintSpeck(brush, c, r)
   const bare = c.size === 'big'
   if (!bare) {
     box(g, r, 10)
@@ -374,7 +414,8 @@ function paintDoor(brush: Brush, c: Card, r: Rect, depth: number) {
   g.clip()
   g.fillStyle = colours.surface
   g.fillRect(r.x, r.y, r.w, HEAD)
-  paintWords(brush, source.title(c.to), r.x + 14, r.y + HEAD / 2, 15, colours.text, 620)
+  paintWords(brush, source.title(c.to), r.x + 42, r.y + HEAD / 2, 15, colours.text, 620)
+  paintBadge(g, source.badge(c.to), r.x + 12, r.y + (HEAD - 22) / 2, 22)
   g.fillStyle = colours.line
   g.fillRect(r.x, r.y + HEAD, r.w, 1)
   if (depth < 2) paintInside(brush, c.to, r, depth + 1)

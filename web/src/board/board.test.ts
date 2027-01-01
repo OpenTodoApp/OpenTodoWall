@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Card } from '../data/model'
 import { hueOf, isNear, standOut } from './colour'
 import { lens, meets, rectOf, snap } from './geometry'
+import { nearOf } from './near'
 import { breakLines, LOOKS, nextLine, toggleLine } from './text'
 import { passes, thinned } from './ink'
 import { aligned } from './arrange'
@@ -124,6 +125,13 @@ describe('a column', () => {
   it('leaves others alone', () => {
     expect(step(card('d', { x: 900 })).size).toBe(0)
   })
+  it('leaves a drawing where it was drawn', () => {
+    const ink = card('i', { type: 'ink', x: 30, y: 250, w: 100, h: 20 })
+    expect(step(ink).size).toBe(0)
+    const made = settled([...all, ink], new Map([['b', { ...three[1]!, h: 400 }]]))
+    expect(made.has('i')).toBe(false)
+    expect(made.get('c')!.y).toBe(590)
+  })
   it('takes its cards with it', () => {
     const made = step({ ...zone, x: 1000 }, ...three.map((c) => ({ ...c, x: c.x + 1000 })))
     expect(made.get('b')).toMatchObject({ x: 1022, y: 178 })
@@ -211,4 +219,27 @@ it('shows a nested wall whole in its card', () => {
   expect(x + (content.x + content.w) * m).toBeLessThanOrEqual(box.x + box.w)
   expect(y + content.y * m).toBeGreaterThanOrEqual(box.y)
   expect(y + (content.y + content.h) * m).toBeLessThanOrEqual(box.y + box.h)
+})
+
+describe('the cards near a place', () => {
+  it('are those that looking at each one finds, in the same order', () => {
+    let seed = 7
+    const any = (to: number) => (seed = (seed * 16807) % 2147483647) % to
+    const cards = Array.from({ length: 400 }, (_, i) =>
+      card(`c${i}`, {
+        type: i % 20 ? 'image' : 'zone',
+        x: any(20000) - 10000,
+        y: any(20000) - 10000,
+        w: i % 20 ? 200 : 9000,
+        h: i % 20 ? 100 : 9000,
+      }),
+    )
+    const near = nearOf(cards)
+    for (const size of [0, 300, 5000, 100000]) {
+      const box = { x: any(20000) - 10000, y: any(20000) - 10000, w: size, h: size }
+      expect(near.in(box)).toEqual(cards.filter((c) => meets(rectOf(c), box)))
+    }
+    expect(nearOf(cards)).toBe(near)
+    expect(near.byId.get('c5')).toBe(cards[5])
+  })
 })

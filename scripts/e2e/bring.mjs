@@ -225,7 +225,8 @@ try {
   await page.waitForFunction(() => window.store.linesOf(window.board.wall).length === 6)
   await shot(page, 'template')
   check('an empty wall begins from a template, and takes its name', (await page.evaluate(() => window.store.state.walls.get(window.board.wall).title)) === 'Brainstorm')
-  await page.getByRole('button', { name: 'Duplicate this wall' }).click()
+  await page.getByRole("button", { name: "Colour, symbol and more" }).click()
+  await page.locator(".wall-menu").getByRole("button", { name: "Duplicate" }).click()
   await page.waitForFunction(() => window.store.state.walls.get(window.board.wall).title === 'Brainstorm, copy')
   check('a wall is duplicated with all that is on it', (await cards()).length === 7)
 

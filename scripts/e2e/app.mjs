@@ -406,6 +406,18 @@ try {
   await page.goBack()
   await sent()
 
+  await page.getByRole('button', { name: 'Tidy up', exact: true }).hover()
+  check('a button under the mouse says its name and its key', (await page.locator('.tip').textContent()) === 'Tidy upT')
+  // In a narrow window the tools have no room for their words.
+  await page.mouse.move(640, 300)
+  await page.setViewportSize({ width: 1000, height: 800 })
+  const upload = page.locator('.tools').getByRole('button', { name: 'Upload' })
+  await upload.hover()
+  await page.waitForTimeout(500)
+  check('and so does one whose words are hidden', !(await upload.locator('.label').isVisible()) && (await page.locator('.tip').textContent()) === 'Upload')
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.mouse.move(640, 300)
+
   // Searching
   await page.keyboard.press('/')
   await page.keyboard.type('oak')
@@ -451,9 +463,161 @@ try {
     await page.getByRole('button', { name: 'Delete', exact: true }).click()
     await page.waitForTimeout(100)
     check('and a wall goes away from there', (await names()).length === many, await names())
+    await page.locator('.tile').first().hover()
+    await page.getByRole('button', { name: 'More for My wall', exact: true }).click()
+    await page.getByRole('radio', { name: 'Purple' }).click()
+    await page.getByRole('radio', { name: 'Music' }).click()
+    await shot(page, 'sign')
+    const signed = () => page.evaluate(() => window.store.recent()[0].wall)
+    check('a wall takes a colour and a symbol', (await signed()).color === 'purple' && (await signed()).icon === 'music', await signed())
+    await page.keyboard.press('Escape')
+    check('and Escape closes only that', !(await page.locator('.wall-menu').count()) && (await page.locator('.home').count()) === 1)
     await page.locator('.tile .open').first().click()
     await page.waitForFunction(() => document.querySelector('.name')?.textContent === 'My wall' && !document.querySelector('.home'))
     await page.waitForTimeout(600)
+    await sent()
+  }
+
+  // Copying, cutting, and moving to another wall
+  {
+    const [pairs, other] = await page.evaluate(() => {
+      const { store } = window
+      let ids = []
+      store.edit((d) => {
+        const [wall, to] = [d.add('wall', { title: 'Pairs' }), d.add('wall', { title: 'Other' })]
+        const a = d.add('card', { wall, text: 'copied **one**', x: 0, y: 0, w: 240 })
+        const b = d.add('card', { wall, text: '[ ] two', x: 300, y: 0, w: 240, z: 1 })
+        d.add('line', { wall, a, b, text: 'then' })
+        d.add('card', { wall, type: 'wall', to, x: 0, y: 300, w: 300, h: 220, z: 2 })
+        ids = [wall, to]
+      })
+      return ids
+    })
+    const on = (wall) => page.evaluate((w) => ({
+      cards: window.store.cardsOf(w).filter((c) => c.type !== 'wall').map((c) => ({ id: c.id, text: c.text, x: c.x, y: c.y })).sort((a, b) => a.x - b.x),
+      lines: window.store.linesOf(w).map((l) => l.text),
+    }), wall)
+    const see = async (wall) => {
+      await page.keyboard.press('Control+k')
+      await page.keyboard.type(await page.evaluate((w) => window.store.state.walls.get(w).title, wall))
+      await page.keyboard.press('Enter')
+      await page.waitForFunction((w) => window.board.wall === w, wall)
+      await rest()
+    }
+    const pick = (wall) => page.evaluate((w) => window.board.select(window.store.cardsOf(w).filter((c) => c.type !== 'wall').map((c) => c.id)), wall)
+    // What the browser told the app of, for when it fails in one of them.
+    await page.evaluate(() => {
+      window.told = []
+      for (const name of ['beforecopy', 'copy', 'cut', 'beforepaste', 'paste'])
+        addEventListener(name, (e) => setTimeout(() => window.told.push(name)) && window.told.push([...(e.clipboardData?.types ?? [])]))
+    })
+    const told = () => page.evaluate(() => window.told.splice(0))
+    await see(pairs)
+    await pick(pairs)
+    await page.keyboard.press('Control+c')
+    await see(other)
+    await page.keyboard.press('Control+v')
+    await page.waitForTimeout(200)
+    const copied = await on(other)
+    check('cards are copied to another wall with the lines between them', copied.cards.length === 2 && copied.lines.join() === 'then' && copied.cards[1].x - copied.cards[0].x === 300, [copied, await told()])
+    check('and the first ones stay', (await on(pairs)).cards.length === 2)
+    await page.keyboard.press('Control+x')
+    await page.waitForTimeout(400)
+    check('cut, they go', (await on(other)).cards.length === 0)
+    await see(pairs)
+    await page.keyboard.press('Control+v')
+    await page.waitForTimeout(200)
+    const back = await on(pairs)
+    check('and pasted they are the same cards', back.cards.length === 4 && copied.cards.every((c) => back.cards.some((b) => b.id === c.id)) && back.lines.length === 2, [back, await told()])
+    await page.keyboard.press('Control+z')
+    await page.waitForTimeout(400)
+
+    await page.evaluate(() => window.board.fit())
+    await rest()
+    const first = (await on(pairs)).cards[0].id
+    await page.evaluate((id) => window.board.select([id]), first)
+    const spot = (id) => page.evaluate((id) => {
+      const r = document.querySelector(`[data-id="${id}"]`).getBoundingClientRect()
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 }
+    }, id)
+    const door = await page.evaluate((w) => window.store.cardsOf(w).find((c) => c.type === 'wall').id, pairs)
+    const [from, to] = [await spot(first), await spot(door)]
+    await page.mouse.move(from.x, from.y)
+    await page.mouse.down()
+    await page.mouse.move(to.x - 20, to.y, { steps: 6 })
+    await page.mouse.move(to.x, to.y)
+    check('a wall shows that it takes the card', (await page.locator('.card.takes').count()) === 1)
+    await shot(page, 'takes')
+    await page.mouse.up()
+    await page.waitForTimeout(400)
+    check('a card dropped on a wall goes there', (await on(other)).cards[0]?.id === first && (await page.locator('.toast').textContent()).includes('Moved to Other'), await on(other))
+    await page.keyboard.press('Control+z')
+    await page.waitForTimeout(400)
+    check('and one undo brings it back with its line', (await on(pairs)).cards.length === 2 && (await on(pairs)).lines.length === 1)
+
+    {
+      // In the middle of the curve between the two cards
+      const mid = await page.evaluate((w) => {
+        const [l] = window.store.linesOf(w)
+        const box = (id) => document.querySelector(`[data-id="${id}"]`).getBoundingClientRect()
+        const [a, b] = [box(l.a), box(l.b)]
+        return { x: (a.right + b.left) / 2, y: (a.y + a.height / 2 + b.y + b.height / 2) / 2 }
+      }, pairs)
+      await page.mouse.click(mid.x, mid.y)
+      await page.getByRole('button', { name: 'Red', exact: true }).click()
+      await page.getByRole('button', { name: 'Dashed' }).click()
+      await page.getByRole('button', { name: 'One arrow' }).click()
+      await shot(page, 'line')
+      const [l] = await page.evaluate((w) => window.store.linesOf(w), pairs)
+      check('a line has a colour, dashes and two arrows', l.color === 'red' && l.style === 'dashed' && l.ends === 'both' && l.text === 'then', l)
+      await page.getByRole('button', { name: 'The other way' }).click()
+      check('and goes the other way', (await page.evaluate((w) => window.store.linesOf(w)[0].a, pairs)) === l.b)
+      await page.mouse.click(400, 650)
+    }
+
+    await pick(pairs)
+    await page.keyboard.press('Control+k')
+    await page.keyboard.type('move to')
+    await page.keyboard.press('Enter')
+    await page.getByRole('combobox', { name: 'Move to a wall' }).waitFor()
+    await page.keyboard.type('oth')
+    await shot(page, 'move-to')
+    await page.keyboard.press('Enter')
+    await page.waitForTimeout(400)
+    const sentThere = await on(other)
+    check('and some are sent to a wall by its name', sentThere.cards.length === 2 && sentThere.lines.length === 1, sentThere)
+    // The menu where the pointer is
+    {
+      const item = (name) => page.getByRole('menuitem', { name, exact: true })
+      await page.evaluate(() => window.board.fit())
+      await rest()
+      await page.mouse.click(400, 600, { button: 'right' })
+      await item('Note').waitFor()
+      check('the menu of the wall has what can be put on it', (await item('Cut').count()) === 0 && (await item('Tidy up').count()) === 1)
+      await shot(page, 'menu-wall')
+      await item('Note').click()
+      await page.keyboard.type('from the menu')
+      await page.keyboard.press('Escape')
+      await page.waitForTimeout(250)
+      const made = (await on(pairs)).cards.find((c) => c.text === 'from the menu')
+      const at = made && (await spot(made.id))
+      check('a note is where the menu was asked for', at && Math.hypot(at.x - 400, at.y - 600) < 130, at)
+      await page.mouse.click(at.x, at.y, { button: 'right' })
+      await shot(page, 'menu-card')
+      await page.getByRole('menuitemradio', { name: 'Yellow' }).click()
+      await page.mouse.click(at.x, at.y, { button: 'right' })
+      await item('Copy').click()
+      await page.keyboard.press('Control+v')
+      await page.waitForTimeout(200)
+      const two = (await on(pairs)).cards.filter((c) => c.text === 'from the menu')
+      check('a card gets its paper and is copied from its menu', two.length === 2 && (await page.evaluate((ids) => ids.every((id) => window.store.state.cards.get(id).color === 'yellow'), two.map((c) => c.id))), two)
+      await page.mouse.click(at.x, at.y, { button: 'right' })
+      await page.keyboard.press('ArrowUp')
+      await page.keyboard.press('Escape')
+      check('Escape closes it, and the card stays selected', (await page.locator('.context').count()) === 0 && (await page.evaluate(() => window.board.selected.size)) === 1)
+    }
+    await page.evaluate(([a, b]) => window.store.edit((d) => [a, b].forEach((w) => d.wall(w, { gone: true }))), [pairs, other])
+    await see(await page.evaluate(() => [...window.store.state.walls.values()].find((w) => w.title === 'My wall' && !w.gone).id))
     await sent()
   }
 
@@ -499,7 +663,13 @@ try {
   await phone.locator('.trail').click({ position: { x: 5, y: 5 } })
   await page.waitForFunction(() => window.store.cardsOf(window.board.wall).some((c) => c.text.endsWith('twice')))
   check('and what the phone writes arrives here by itself', true)
-  await phone.getByRole('button', { name: 'Vedi come muro' }).click()
+  // A tool on the page of a wall goes to the wall, and the note is ready to be written.
+  await phone.getByRole('button', { name: 'Nota', exact: true }).click()
+  await phone.keyboard.type('dal foglio')
+  await phone.keyboard.press('Escape')
+  const fromPage = await phone.evaluate(() => window.store.cardsOf(window.board.wall).find((c) => c.text === 'dal foglio')?.id)
+  check('a note begun on the page takes what is typed', !!fromPage && !(await phone.locator('.page').count()))
+  await phone.evaluate((id) => window.store.edit((d) => d.card(id, { gone: true })), fromPage)
   await phone.waitForTimeout(600)
   await shot(phone, 'phone-wall')
   // Only Chromium takes the touches of a test.
@@ -513,6 +683,20 @@ try {
     const left = await at()
     await phone.waitForTimeout(300)
     check('the wall goes on for a moment after a finger', (await at()) < left - 20, [left, await at()])
+    await phone.waitForTimeout(900)
+    await phone.evaluate(() => window.board.fit())
+    await phone.waitForTimeout(700)
+    const spot = await phone.evaluate(() => {
+      const card = [...document.querySelectorAll('.card-note')].find((c) => c.textContent.includes('ferry, twice'))
+      const r = card.getBoundingClientRect()
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 }
+    })
+    await hand.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [spot] })
+    await phone.waitForTimeout(650)
+    await hand.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    check('a finger that stays on a card opens its menu', await phone.getByRole('menuitem', { name: 'Duplica' }).isVisible())
+    await shot(phone, 'phone-menu')
+    await phone.keyboard.press('Escape')
   }
   await phone.getByRole('button', { name: 'Muri' }).click()
   await shot(phone, 'phone-side')
@@ -542,12 +726,64 @@ try {
   check('JSON Canvas comes with its pictures and the walls inside', zipName === 'My wall.zip' && ['My wall.canvas', 'Kitchen.canvas', 'pictures/'].every((n) => zip.includes(n)))
   const [picName, pic] = await take('Picture (PNG)')
   check('the wall is saved as a picture', picName === 'My wall.png' && pic.length > 20_000, pic.length)
+  const [pdfName, pdf] = await take('PDF')
+  check('a PDF has a page for each wall, and the way from one to the other', pdfName === 'My wall.pdf' && /\/Type\/Pages\/Count [2-9]/.test(pdf.toString('latin1')) && pdf.includes('/Dest['), pdf.length)
+  const [pagesName, pages] = await take('Markdown')
+  check('Markdown comes with its pictures', pagesName === 'My wall.zip' && ['My wall.md', 'Kitchen.md', 'pictures/'].every((n) => pages.includes(n)))
+  if (shots) (await import('node:fs')).writeFileSync(`${shots}/export.pdf`, pdf)
   if (shots) (await import('node:fs')).writeFileSync(`${shots}/export.zip`, zip), (await import('node:fs')).writeFileSync(`${shots}/export.png`, pic)
 
   // Leaving
   await sent()
-  await page.getByRole('button', { name: 'Account' }).click()
-  await shot(page, 'account')
+  const walled = new URL(page.url()).pathname
+  await page.keyboard.press('Shift+?')
+  await page.getByRole('heading', { name: 'Keyboard', level: 1 }).waitFor()
+  const sections = page.getByRole('navigation', { name: 'Sections' })
+  const section = async (name) => {
+    await sections.getByRole('link', { name, exact: true }).click()
+    await page.getByRole('heading', { name, level: 1 }).waitFor()
+    await shot(page, `settings-${name.toLowerCase()}`)
+  }
+  await section('Appearance')
+  const ground = () => page.evaluate(() => getComputedStyle(document.querySelector('.settings')).backgroundColor)
+  const light = await ground()
+  await page.getByRole('radio', { name: 'Dark' }).check()
+  const dark = await ground()
+  await revisit(page)
+  await page.getByRole('heading', { name: 'Appearance' }).waitFor()
+  check('dark is chosen and stays', dark !== light && (await ground()) === dark, [light, dark])
+  await page.getByRole('radio', { name: 'System' }).check()
+  check('and given back to the device', (await ground()) === light)
+  await section('About')
+  check('About says where to get help and how to support Wall', (await page.locator('.about a').count()) === 7)
+  await section('Account')
+  await page.getByRole('button', { name: 'Change name' }).click()
+  await page.getByLabel('Name', { exact: true }).fill('Ada L.')
+  await page.keyboard.press('Enter')
+  await page.locator('.side').getByText('Ada L.').waitFor()
+  await page.getByRole('button', { name: 'Change email address' }).click()
+  await page.getByLabel('New email address').fill('ada@example.org')
+  await page.getByLabel('Password now').fill('not this one')
+  await page.keyboard.press('Enter')
+  await page.getByRole('alert').waitFor()
+  check('another address takes the password', (await page.getByRole('dialog').count()) === 1)
+  await page.getByRole('button', { name: 'Cancel' }).click()
+  // Another language opens the page again, which Playwright's WebKit does not always finish (see revisit).
+  const again = () => ENGINE === 'webkit' && revisit(page)
+  await page.getByLabel('Language').selectOption('Italiano')
+  await again()
+  await page.getByRole('heading', { name: 'Profilo' }).waitFor()
+  await page.getByLabel('Lingua').selectOption('')
+  await again()
+  await page.getByRole('heading', { name: 'Profile' }).waitFor()
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.getByRole('button', { name: 'Settings' }).first().click()
+  await sections.getByRole('link', { name: 'Claude and agents' }).waitFor()
+  await shot(page, 'settings-phone')
+  await page.getByRole('button', { name: 'Back to the wall' }).click()
+  check('the settings are left for the wall one was on', new URL(page.url()).pathname === walled, page.url())
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto(`${HOME}/settings/account`)
   await page.getByRole('button', { name: 'Sign out' }).click()
   await page.getByLabel('Password', { exact: true }).waitFor()
   const left = await page.evaluate(

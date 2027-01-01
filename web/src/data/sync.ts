@@ -3,7 +3,7 @@ import { newID } from './clock'
 import type { Change } from './model'
 import type { Store } from './store'
 
-export type SyncState = 'saved' | 'saving' | 'offline' | 'signed out'
+export type SyncState = 'saved' | 'saving' | 'offline' | 'signed out' | 'full'
 
 const BATCH = 400
 const BYTES = 2 << 20
@@ -109,7 +109,7 @@ export class Sync {
       // Before anything else may run: one asked for from here on starts a new exchange.
       this.running = null
       this.wait = 2000
-      this.set('saved')
+      this.set(this.full ? 'full' : 'saved')
     } catch (e) {
       this.running = null
       if (this.stopped) return
@@ -153,7 +153,9 @@ export class Sync {
     }
   }
 
+  private full = false
   private async pushChanges() {
+    this.full = false
     // No room on the device: what was done goes straight to the server.
     while (this.store.broken && this.store.unkept.length) {
       const batch = this.store.unkept.slice(0, BATCH)
@@ -174,6 +176,8 @@ export class Sync {
         most = Math.min(BATCH, most * 2)
       } catch (e) {
         if (e instanceof Refusal && e.code === 'clock') await this.restamp()
+        // The link takes no more: what was written stays here, and what others write still comes.
+        else if (e instanceof Refusal && e.code === 'full') return void (this.full = true)
         else if (!refused(e)) throw e
         // One change the server does not take must not hold back the others: it is looked for by halves.
         else if (batch.length > 1) most = Math.ceil(batch.length / 2)
@@ -182,10 +186,18 @@ export class Sync {
     }
   }
 
-  private async reach(changes: Change[], seq: number, last: string) {
-    await this.store.db.keep(changes, false, { seq, last })
+  private writing: Promise<unknown> = Promise.resolve()
+  private forgetful = false
+  /** Shows what came at once, and writes it down meanwhile: a large wall takes the device seconds to keep. */
+  private reach(changes: Change[], seq: number, last: string): void {
     this.seq = seq
     this.last = last
+    this.store.take(changes)
+    this.writing = this.writing.then(async () => {
+      if (this.forgetful) return
+      // Without room, what comes is only in memory, and asked for again from here the next time.
+      await this.store.db.keep(changes, false, this.store.holds, { seq, last }).catch(() => (this.forgetful = true))
+    })
   }
 
   private async pull() {
@@ -194,19 +206,23 @@ export class Sync {
       if (page.again && this.seq) {
         // The server went back to a backup. It begins again from what it has, and gets back what only devices have.
         // A guest has nothing to give back: what they see is the owner's.
-        await this.reach([], 0, '')
+        this.reach([], 0, '')
+        await this.writing
         if (!page.things) await this.store.db.sendAll()
         this.again = true
       }
       const last = page.seq ?? page.changes.at(-1)?.seq
       if (last !== undefined) {
         // What a guest gets is in no order: there is no last one to go by.
-        await this.reach(page.changes, last, (page.seq === undefined && page.changes.at(-1)?.id) || '')
-        this.store.take(page.changes)
+        this.reach(page.changes, last, (page.seq === undefined && page.changes.at(-1)?.id) || '')
       }
-      if (page.things) await this.store.keepOnly(page.things)
+      if (page.things) {
+        await this.writing
+        await this.store.keepOnly(page.things)
+      }
       more = page.more
     }
+    await this.writing
   }
 
   /** This device's clock runs ahead, so its changes are stamped again with the server's time. */
