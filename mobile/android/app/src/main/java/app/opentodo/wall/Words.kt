@@ -59,5 +59,5 @@ object Words {
         Sync.State.signedOut -> R.string.signed_out to R.drawable.ic_alert
     }
 
-    fun ago(ms: Long): String = if (ms <= 0) "" else DateUtils.getRelativeTimeSpanString(ms, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString()
+    fun ago(c: Context, ms: Long): String = if (ms <= 0) "" else if (System.currentTimeMillis() - ms < 60_000) c.getString(R.string.just_now) else DateUtils.getRelativeTimeSpanString(ms, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString()
 }

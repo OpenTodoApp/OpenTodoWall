@@ -80,7 +80,19 @@ android {
         disable += setOf("GradleDependency", "OldTargetApi")
         error += setOf("ContentDescription", "ClickableViewAccessibility", "LabelFor", "KeyboardInaccessibleWidget", "MissingTranslation")
     }
-    testOptions { unitTests.isReturnDefaultValues = true }
+    testOptions {
+        unitTests {
+            isReturnDefaultValues = true
+            isIncludeAndroidResources = true
+            all {
+                it.maxHeapSize = "3g"
+                // A phone lets an app say where it comes from; Java asks first.
+                it.systemProperty("sun.net.http.allowRestrictedHeaders", "true")
+                // `SHOTS=<folder>` keeps pictures of the screens.
+                it.inputs.property("shots", System.getenv("SHOTS") ?: "")
+            }
+        }
+    }
 }
 
 kotlin { compilerOptions { jvmTarget.set(JvmTarget.JVM_17) } }
@@ -91,4 +103,9 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.activity:activity-compose:1.13.1")
     testImplementation("junit:junit:4.13.2")
+    // The screens, drawn without a phone (MIT and Apache 2.0, only for the tests).
+    testImplementation("org.robolectric:robolectric:4.18.1")
+    testImplementation(platform("androidx.compose:compose-bom:2026.05.00"))
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
 }

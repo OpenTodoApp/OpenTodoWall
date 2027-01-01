@@ -94,7 +94,7 @@ fun BoardScreen(session: Session, place: Asked.Wall, home: () -> Unit) {
             isFinding -> stopFinding()
             desk.pen -> desk.draw(false)
             desk.selected.isNotEmpty() || desk.line != null -> desk.select(emptySet())
-            isPage -> store.door(desk.wall)?.let { desk.went(it.wall) } ?: run { isPage = false }
+            isPage -> store.door(desk.wall)?.let { desk.went(it.wall) } ?: home()
             desk.board?.leave() != true -> home()
         }
     }
@@ -143,7 +143,11 @@ fun BoardScreen(session: Session, place: Asked.Wall, home: () -> Unit) {
                     desk.show(if (now.isBlank()) null else store.find(now).map { it.card }.filter { it.wall == desk.wall }.map { it.id }.toSet())
                 }, ::stopFinding, desk.found?.size)
             } else {
-                Above(session, desk, isPage, { isPage = it; desk.board?.finish() }, { isFinding = true }, { showsSaid = true }, { isDeleting = true }, ::back)
+                Above(session, desk, isPage, {
+                    desk.board?.finish()
+                    desk.select(emptySet())
+                    isPage = it
+                }, { isFinding = true }, { showsSaid = true }, { isDeleting = true }, ::back)
             }
             val below = if (isPage || isFinding) 0 else if (desk.writing != null) 1 else if (desk.pen) 2 else if (desk.line != null) 3 else if (desk.selected.isNotEmpty()) 4 else 5
             AnimatedContent(below, Modifier.align(Alignment.BottomCenter), contentAlignment = Alignment.BottomCenter, label = "below") { now ->
@@ -224,7 +228,7 @@ private fun Above(
     val round = RoundedCornerShape(26.dp)
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
         Floating(shape = CircleShape) { Key(R.drawable.ic_back, R.string.back, Modifier.testTag("back"), act = back) }
-        Box(Modifier.weight(1f, fill = false)) {
+        Box(Modifier.weight(1f)) {
             Floating {
                 Row(Modifier.clip(round).clickable(role = Role.Button) { menu = true }.heightIn(min = 52.dp).padding(horizontal = 14.dp).testTag("wall menu"), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
                     Text(Words.title(context, store.title(desk.wall)), Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
@@ -254,7 +258,6 @@ private fun Above(
                 DropdownMenuItem({ Text(stringResource(words), color = colours.muted.color, style = MaterialTheme.typography.bodyMedium) }, {}, enabled = false, leadingIcon = { Symbol(icon, tint = colours.muted.color) })
             }
         }
-        Box(Modifier.weight(0.001f))
         People(session.people, desk.wall) { if (store.isOpen(it.wall)) desk.board?.visit(it.wall) }
         Floating {
             session.version

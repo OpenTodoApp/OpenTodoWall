@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -32,6 +33,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -100,7 +102,7 @@ fun Theme(content: @Composable () -> Unit) {
         titleSmall = t.titleSmall.of(family.strong), bodyLarge = t.bodyLarge.of(family.normal), bodyMedium = t.bodyMedium.of(family.normal),
         bodySmall = t.bodySmall.of(family.normal), labelLarge = t.labelLarge.of(family.strong).copy(fontSize = 15.sp), labelMedium = t.labelMedium.of(family.strong), labelSmall = t.labelSmall.of(family.normal),
     )
-    CompositionLocalProvider(LocalColours provides c) { MaterialTheme(scheme, typography = type) { content() } }
+    CompositionLocalProvider(LocalColours provides c) { MaterialTheme(scheme, Shapes(extraSmall = RoundedCornerShape(14.dp)), type) { content() } }
 }
 
 @Composable
@@ -144,6 +146,12 @@ fun Wide(name: String, isFirst: Boolean = true, enabled: Boolean = true, busy: B
     }
 }
 
+/** As wide as they can be: the system's own width makes a dialog with a field lay itself out again and again. */
+private object Asking {
+    val size = Modifier.padding(horizontal = 32.dp).widthIn(max = 420.dp).fillMaxWidth()
+    val own = DialogProperties(usePlatformDefaultWidth = false)
+}
+
 /** Asks for a name, or an address. */
 @Composable
 fun AskName(title: String, name: String, button: String, isAddress: Boolean = false, close: () -> Unit, done: (String) -> Unit) {
@@ -167,6 +175,7 @@ fun AskName(title: String, name: String, button: String, isAddress: Boolean = fa
                 keyboardActions = KeyboardActions { end() },
             )
         },
+        modifier = Asking.size, properties = Asking.own,
     )
     LaunchedEffect(Unit) { focus.requestFocus() }
 }
@@ -178,6 +187,7 @@ fun AskFirst(title: String, words: String?, button: String, close: () -> Unit, d
         close, { TextButton({ close(); done() }) { Text(button, color = colours.danger.color) } },
         dismissButton = { TextButton(close) { Text(stringResource(R.string.cancel)) } },
         title = { Text(title, style = MaterialTheme.typography.titleLarge) }, text = words?.let { { Text(it, style = MaterialTheme.typography.bodyLarge) } },
+        modifier = Asking.size, properties = Asking.own,
     )
 }
 

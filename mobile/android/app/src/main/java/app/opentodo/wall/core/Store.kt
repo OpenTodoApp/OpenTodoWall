@@ -230,7 +230,10 @@ class Store(val kept: Kept, val clock: Clock, private val scope: CoroutineScope,
     }
     private val seenFields = listOf("text", "x", "gone", "done", "picture")
 
-    class Found(val card: Card, val text: String)
+    class Found(val card: Card, val text: String) {
+        /** The words alone, without the marks of headings and lists. */
+        val said get() = text.split('\n').map { styleOf(it).second }.filter { it.isNotEmpty() }.joinToString("\n")
+    }
 
     /** The cards with all of some words in them, or of a colour, on every wall that can be opened (web/src/find.ts). */
     fun find(query: String, color: String? = null): List<Found> {

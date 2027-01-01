@@ -121,11 +121,12 @@ fun TalkSheet(session: Session, wall: String, card: Card?, go: (String) -> Unit 
 
 @Composable
 private fun Said(c: Comment, store: Store) = Row(Modifier.padding(start = 24.dp, end = 8.dp), verticalAlignment = Alignment.Top) {
+    val context = LocalContext.current
     var menu by remember { mutableStateOf(false) }
     Column(Modifier.weight(1f).padding(vertical = 10.dp), Arrangement.spacedBy(2.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(c.by.ifEmpty { stringResource(R.string.guest) }, style = MaterialTheme.typography.titleSmall)
-            Text(Words.ago(c.at.toLong()), color = colours.muted.color, style = MaterialTheme.typography.bodySmall)
+            Text(Words.ago(context, c.at.toLong()), color = colours.muted.color, style = MaterialTheme.typography.bodySmall)
         }
         Text(c.text)
     }
@@ -174,7 +175,7 @@ fun TableScreen(card: Card, store: Store, close: () -> Unit) {
     }) {
         val shape = RoundedCornerShape(12.dp)
         Column(
-            Modifier.weight(1f).imePadding().verticalScroll(rememberScrollState()).horizontalScroll(rememberScrollState()).padding(16.dp).clip(shape).background(colours.line.color)
+            Modifier.weight(1f, fill = false).imePadding().verticalScroll(rememberScrollState()).horizontalScroll(rememberScrollState()).padding(16.dp).clip(shape).background(colours.line.color)
                 .border(1.dp, colours.line.color, shape),
             Arrangement.spacedBy(1.dp),
         ) {

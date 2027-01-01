@@ -5,6 +5,10 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -25,7 +29,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -57,7 +60,7 @@ import kotlinx.coroutines.launch
 
 /** The first start: the address of one's server, then signing in there. Or the demo, which needs nothing. */
 @Composable
-fun SetupScreen(model: AppModel, demo: String = AppModel.DEMO) {
+fun SetupScreen(model: AppModel) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var step by rememberSaveable { mutableStateOf(0) } // the address, signing in, the first account
@@ -82,6 +85,10 @@ fun SetupScreen(model: AppModel, demo: String = AppModel.DEMO) {
             busy = false
         }
     }
+    suspend fun play(demo: String) {
+        val (mine, person) = model.api(demo).demo()
+        model.enter(mine, person, demo = true)
+    }
     fun connect() = when (val found = ServerAddress.parse(address)) {
         ServerAddress.Result.Invalid -> problem = context.getString(R.string.write_an_address)
         is ServerAddress.Result.NeedsHttps -> problem = context.getString(R.string.needs_https, found.suggestion)
@@ -90,12 +97,12 @@ fun SetupScreen(model: AppModel, demo: String = AppModel.DEMO) {
             isPlain = found.insecure
             ClientCert.asking = null
             run {
-                try {
-                    step = if (model.api(origin).status().setup) 2 else 1
-                } catch (_: Refusal) {
+                val status = try { model.api(origin).status() } catch (_: Refusal) {
                     asksCertificate = ClientCert.asking != null
                     problem = context.getString(if (asksCertificate) R.string.wants_a_certificate else R.string.no_wall_here)
+                    return@run
                 }
+                if (status.demo) play(origin) else step = if (status.setup) 2 else 1
             }
         }
     }
@@ -128,20 +135,15 @@ fun SetupScreen(model: AppModel, demo: String = AppModel.DEMO) {
                         if (asksCertificate) Wide(stringResource(R.string.choose_a_certificate), isFirst = false) { activity(context)?.let { ClientCert.choose(it, origin, ::connect) } }
                         Wide(stringResource(R.string.go_on), enabled = address.isNotBlank(), busy = busy, act = ::connect)
                         Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
-                            Wide(stringResource(R.string.try_the_demo), isFirst = false, enabled = !busy) {
-                                run {
-                                    val (mine, person) = model.api(demo).demo()
-                                    model.enter(mine, person, demo = true)
-                                }
-                            }
+                            Wide(stringResource(R.string.try_the_demo), isFirst = false, enabled = !busy) { run { play(AppModel.DEMO) } }
                             Text(stringResource(R.string.about_the_demo), color = colours.muted.color, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
                         }
                     }
                     else -> {
-                        TextButton(back) {
+                        Box(Modifier.offset(x = (-8).dp).clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button, onClick = back).padding(8.dp)) {
                             Row(Modifier.heightIn(min = 32.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
                                 Symbol(R.drawable.ic_back, size = 18.dp, tint = colours.accentText.color)
-                                Text(origin.substringAfter("://"))
+                                Text(origin.substringAfter("://"), color = colours.accentText.color, style = MaterialTheme.typography.titleSmall)
                             }
                         }
                         Text(stringResource(if (now == 1) R.string.sign_in else R.string.make_your_account), style = MaterialTheme.typography.headlineLarge)

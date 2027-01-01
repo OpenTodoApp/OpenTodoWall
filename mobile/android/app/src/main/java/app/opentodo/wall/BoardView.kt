@@ -316,6 +316,7 @@ class BoardView(context: Context, val desk: Desk) : FrameLayout(context) {
 
     override fun onDraw(g: Canvas) {
         g.drawColor(colours.wall)
+        g.save()
         g.scale(density.toFloat(), density.toFloat())
         val z = cam.z
         g.save()
@@ -327,12 +328,13 @@ class BoardView(context: Context, val desk: Desk) : FrameLayout(context) {
             g.translate(s.x.toFloat(), s.y.toFloat())
             g.scale(s.k.toFloat(), s.k.toFloat())
             g.translate(s.seen.x.toFloat(), s.seen.y.toFloat())
-            s.recording.draw(g)
+            if (!s.recording.draw(g)) post(::ask)
             g.restore()
         }
         for (l in lifted) drawLifted(g, l)
         g.restore()
         drawOver(g)
+        g.restore()
     }
 
     private fun drawLifted(g: Canvas, l: Lifted) {

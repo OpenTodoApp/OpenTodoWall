@@ -170,4 +170,5 @@
     <string name="a_wall">A wall</string>
     <string name="about_the_wall_widget">How one of your walls looks now.</string>
     <string name="about_the_capture_widget">Keep a note, a photo or your voice.</string>
+    <string name="just_now">Just now</string>
 </resources>

@@ -232,7 +232,7 @@ private fun Tile(session: Session, w: Wall, open: () -> Unit, rename: () -> Unit
             WallPicture(session, w.id, Modifier.fillMaxWidth().aspectRatio(1.18f).clip(shape).border(1.dp, colours.line.color, shape))
             Column(Modifier.padding(start = 4.dp, bottom = 4.dp)) {
                 Text(Words.title(context, w.title), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
-                Text(Words.ago(session.store.touched(w.id)), maxLines = 1, color = colours.muted.color, style = MaterialTheme.typography.bodySmall)
+                Text(Words.ago(context, session.store.touched(w.id)), maxLines = 1, color = colours.muted.color, style = MaterialTheme.typography.bodySmall)
             }
         }
         DropdownMenu(menu, { menu = false }) {
@@ -268,7 +268,7 @@ private fun Results(session: Session, query: String, color: String?, choose: (St
                     Row(Modifier.padding(10.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                         CardPicture(session, f.card, Modifier.size(56.dp).clip(RoundedCornerShape(10.dp)))
                         Column(Modifier.weight(1f)) {
-                            Text(f.text.ifEmpty { stringResource(Words.name(f.card.type)) }, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(f.said.ifEmpty { stringResource(Words.name(f.card.type)) }, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             Text(
                                 store.trail(f.card.wall).joinToString(" › ") { Words.title(context, store.title(it)) }, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 color = colours.muted.color, style = MaterialTheme.typography.bodySmall,

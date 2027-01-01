@@ -21,8 +21,12 @@ class Recording(w: Int, h: Int, onChip: Boolean, draw: (Canvas) -> Unit) {
         endRecording()
     } else null
 
-    fun draw(g: Canvas) {
-        if (Build.VERSION.SDK_INT >= 29 && node != null && g.isHardwareAccelerated) g.drawRenderNode(node)
+    /** Says whether it could: the chip forgets what is off the screen, as while the app is away. */
+    fun draw(g: Canvas): Boolean {
         picture?.draw(g)
+        if (Build.VERSION.SDK_INT < 29 || node == null) return true
+        if (!node.hasDisplayList() || !g.isHardwareAccelerated) return false
+        g.drawRenderNode(node)
+        return true
     }
 }

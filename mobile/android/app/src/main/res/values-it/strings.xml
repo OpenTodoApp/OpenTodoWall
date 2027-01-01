@@ -169,4 +169,5 @@
     <string name="a_wall">Un muro</string>
     <string name="about_the_wall_widget">Com’è adesso uno dei tuoi muri.</string>
     <string name="about_the_capture_widget">Tieni una nota, una foto o la tua voce.</string>
+    <string name="just_now">Adesso</string>
 </resources>
