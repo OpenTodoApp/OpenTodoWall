@@ -112,7 +112,14 @@ all their pictures, as [JSON Canvas](https://jsoncanvas.org). Unpack it into an 
 
 That file comes back in the same way: drop it on a wall. [Bring what you have](importing.md) has the rest, Milanote too.
 
+## Settings
+
+Press the wheel at the bottom of the side. Your name, address, password and language are in **Account**, light or dark in
+**Appearance**. Language and appearance are kept on each device: the phone can be dark and the computer light.
+
 ## Every key
+
+<kbd>?</kbd> shows them in Wall, under **Settings › Keyboard**.
 
 | Key | | Key | |
 | --- | --- | --- | --- |

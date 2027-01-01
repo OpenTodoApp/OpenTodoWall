@@ -1,7 +1,5 @@
 import { flushSync } from 'react-dom'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { About, Welcome } from './About'
-import { Account } from './Account'
 import { Look } from './Look'
 import { AddTo } from './AddTo'
 import { api, type Links, type OtherApp } from './api'
@@ -37,6 +35,8 @@ import { Page, partsOf } from './Page'
 import { Shelf, SHELF } from './Shelf'
 import { Side } from './Side'
 import { Time } from './Time'
+import { ICONS, groups, SETTINGS, Settings, type SectionId } from './settings/Settings'
+import { Welcome } from './Welcome'
 import { Button, Icon } from './ui/ui'
 
 /** The largest picture the demo takes (internal/server/demo.go). */
@@ -56,6 +56,8 @@ const usePhone = () =>
 
 /** /w/<wall>, or /g/<link>/<wall>#<secret> for a guest. */
 const ALL = '/walls'
+/** What the address puts over the wall: all the walls, the settings, or one section of them. */
+const overInAddress = () => /^\/(?:walls|settings(?:\/\w+)?)$/.exec(location.pathname)?.[0] ?? ''
 const wallInAddress = () => /^\/(?:w|g\/[\w-]+)\/([\w-]+)$/.exec(location.pathname)?.[1]
 
 export function Shell({
@@ -79,12 +81,15 @@ export function Shell({
   const [, setTick] = useState(0)
   const [wall, setWall] = useState('')
   const [page, setPage] = useState(phone)
-  /** All the walls are shown, over the one that is open. */
-  const [home, setHome] = useState(!guest && location.pathname === ALL)
-  const atHome = useRef(home)
-  useEffect(() => void (atHome.current = home), [home])
+  /** The address of what is shown over the wall that is open. */
+  const [over, setOver] = useState(guest ? '' : overInAddress())
+  const overNow = useRef(over)
+  useEffect(() => void (overNow.current = over), [over])
+  const home = over === ALL
+  const settings = over.startsWith(SETTINGS)
+  const [me, setMe] = useState(session.me)
   const [side, setSide] = useState(!phone && !guest)
-  const [open, setOpen] = useState<'find' | 'time' | 'export' | 'account' | 'about' | 'present' | null>(null)
+  const [open, setOpen] = useState<'find' | 'time' | 'export' | 'present' | null>(null)
   const [state, setState] = useState(sync.state)
   /** The picture seen large. */
   const [looking, setLooking] = useState<string | null>(null)
@@ -131,7 +136,7 @@ export function Shell({
     b.onWall = (id) => {
       setWall(id)
       if (!guest) void db.setAbout('wall', id)
-      if (!atHome.current && wallInAddress() !== id)
+      if (!overNow.current && wallInAddress() !== id)
         history.pushState(null, '', guest ? `/g/${guest.id}/${id}${location.hash}` : `/w/${id}`)
     }
     b.onOpen = (c) => opens.current(c)
@@ -145,7 +150,7 @@ export function Shell({
     if (board) board.bar = bar.current
   })
 
-  useEffect(() => board?.sleep(page || home), [board, page, home])
+  useEffect(() => board?.sleep(page || !!over), [board, page, over])
 
   // Who else is here
   useEffect(() => {
@@ -273,8 +278,8 @@ export function Shell({
   useEffect(() => {
     const back = () => {
       const id = wallInAddress()
-      atHome.current = !guest && location.pathname === ALL
-      setHome(atHome.current)
+      overNow.current = guest ? '' : overInAddress()
+      setOver(overNow.current)
       if (id && store.isOpen(id)) board?.open(id)
     }
     addEventListener('popstate', back)
@@ -282,8 +287,8 @@ export function Shell({
   }, [board, store, guest])
   const title = store.state.walls.get(wall)?.title || t.untitled
   useEffect(() => {
-    document.title = home ? `${t.walls} · Wall` : wall ? `${title} · Wall` : 'OpenTodo Wall'
-  }, [title, wall, home])
+    document.title = over ? `${home ? t.walls : t.settings} · Wall` : wall ? `${title} · Wall` : 'OpenTodo Wall'
+  }, [title, wall, home, over])
 
   // Finding
   const [query, setQuery] = useState('')
@@ -323,21 +328,24 @@ export function Shell({
     [phone],
   )
 
+  /** Puts a page over the wall, or takes it away. */
+  const lay = (to: string, id = wall) => {
+    overNow.current = to
+    setOver(to)
+    if (to) {
+      if (phone) setSide(false)
+      setBeside(null)
+      setLooking(null)
+      setOpen(null)
+      if (location.pathname !== to) history.pushState(null, '', to)
+    } else if (wallInAddress() !== id) history.pushState(null, '', `/w/${id}`)
+  }
   /** Shows all the walls, or one of them, which grows out of its small picture. */
   const showHome = (on: boolean, id = wall, tile?: HTMLElement | null) => {
-    if (on === home) return
-    const change = () => {
-      atHome.current = on
-      setHome(on)
-      if (on) {
-        if (phone) setSide(false)
-        setBeside(null)
-        setLooking(null)
-        setOpen(null)
-        history.pushState(null, '', ALL)
-      } else if (wallInAddress() !== id) history.pushState(null, '', `/w/${id}`)
-    }
-    if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) return change()
+    if (on ? home : !over) return
+    const change = () => lay(on ? ALL : '', id)
+    if (settings || !document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches)
+      return change()
     const small = () => document.querySelector<HTMLElement>('.home [aria-current] canvas')
     if (tile) tile.style.viewTransitionName = 'wall'
     const moved = document.startViewTransition(() => {
@@ -357,7 +365,7 @@ export function Shell({
   const goTo = async (id: string, card?: string) => {
     if (phone) setSide(false)
     if (open) closeFind()
-    if (home) showHome(false, id)
+    if (over) showHome(false, id)
     if (card) asBoard()
     if (page && !card) board?.open(id)
     else await board?.visit(id, card)
@@ -460,7 +468,8 @@ export function Shell({
   )
   useEffect(() => {
     if (!board) return
-    const isField = (e: Event) => (e.target as Element).closest?.('input, textarea, dialog')
+    const isField = (e: Event) =>
+      (e.target as Element).closest?.('input, textarea, dialog') || overNow.current.startsWith(SETTINGS)
     const files = (d: DataTransfer | null) => [...(d?.files ?? [])]
     const over = (e: DragEvent) => {
       e.preventDefault()
@@ -470,6 +479,7 @@ export function Shell({
     const drop = (e: DragEvent) => {
       e.preventDefault()
       setDropping(false)
+      if (isField(e)) return
       const at = board.spot(e)
       const list = files(e.dataTransfer)
       const fromShelf = e.dataTransfer?.getData(SHELF)
@@ -576,7 +586,7 @@ export function Shell({
   // The bar is as wide as what is in it, and stands over the middle of what is selected.
   useEffect(() => board?.ask(), [board, arranging])
 
-  const onWall = !home && here && open !== 'time'
+  const onWall = !over && here && open !== 'time'
   const writes = onWall && mayEdit
   /** What is done to cards selected is done on the board, not on the page. */
   const some = writes && !page && !!board?.selected.size
@@ -627,8 +637,14 @@ export function Shell({
     [!guest && !home && open !== 'time', t.allWalls, 'walls', () => showHome(true), 'w'],
     [!guest, t.newWall, 'plus', addWall],
     [onWall && !guest && !store.door(wall), t.copyWall, 'copy', () => copyWall(wall)],
-    [!guest, t.account, 'person', () => setOpen('account')],
-    [!guest, t.aboutWall, 'info', () => setOpen('about')],
+    [!guest, t.settings, 'settings', () => lay(SETTINGS)],
+    ...[...groups(session.demo).flatMap(([, ids]) => ids), 'about' as SectionId].map((id): Command => [
+      !guest,
+      `${t.settings}: ${t.sections[id][0]}`,
+      ICONS[id],
+      () => lay(`${SETTINGS}/${id}`),
+      id === 'keyboard' ? '?' : undefined,
+    ]),
   ]
 
   // Keys
@@ -643,7 +659,7 @@ export function Shell({
       }
       if (e.metaKey || e.ctrlKey) {
         if (k === 'k' || k === 'f') return does(() => setOpen('find'))
-        if (open === 'time' || page || home) return
+        if (open === 'time' || page || over) return
         if (k === 'a') return does(() => board.selectAll())
         if (!mayEdit) return
         if (k === 'z') return does(() => board.undo(e.shiftKey))
@@ -655,7 +671,7 @@ export function Shell({
       if (board.cropping) return k === 'escape' || k === 'enter' ? does(() => board.endCrop(k === 'enter')) : undefined
       if (k === 'escape') {
         if (open) return does(closeFind)
-        if (home) return showHome(false)
+        if (over) return showHome(false)
         if (board.pen) return board.setPen(false)
         if (board.selected.size || board.line) return board.select([])
         const up = store.door(wall)?.wall
@@ -663,7 +679,8 @@ export function Shell({
         return
       }
       if (k === '/') return does(() => setOpen('find'))
-      if (home || open === 'time') return
+      if (!over && k === '?' && !guest) return does(() => lay(`${SETTINGS}/keyboard`))
+      if (over || open === 'time') return
       const onButton = (e.target as Element).closest('button, a')
       if (k === ' ' && !onButton && !page) {
         if (!e.repeat) spaceAt.current = Date.now()
@@ -730,8 +747,9 @@ export function Shell({
           onNew={addWall}
           onCopy={copyWall}
           others={others}
-          onAccount={() => setOpen('account')}
-          onAbout={() => setOpen('about')}
+          me={me}
+          settings={settings}
+          onSettings={lay}
           onClose={() => setSide(false)}
         />
       )}
@@ -742,7 +760,7 @@ export function Shell({
           tabIndex={0}
           role="application"
           aria-label={title}
-          inert={page || home}
+          inert={page || !!over}
           onClick={(e) => {
             const tick = (e.target as Element).closest<HTMLElement>('[data-tick]')
             const card = tick?.closest<HTMLElement>('[data-id]')
@@ -763,7 +781,7 @@ export function Shell({
             onFind={() => setOpen('find')}
           />
         )}
-        {page && here && !home && (
+        {page && here && !over && (
           <Page
             store={store}
             pictures={pictures}
@@ -778,14 +796,14 @@ export function Shell({
           />
         )}
 
-        {here && !home && !dropping && !store.cardsOf(wall).length && !board?.past && mayEdit && (
+        {here && !over && !dropping && !store.cardsOf(wall).length && !board?.past && mayEdit && (
           <div className="hint">
             <p>{page ? t.emptyPhone : t.empty}</p>
             <Templates onPick={begin} />
           </div>
         )}
 
-        {!home && (
+        {!over && (
           <header className="top">
             <div className="float">
               <Button icon="menu" label={t.menu} aria-expanded={side} onClick={() => setSide(!side)} />
@@ -904,7 +922,7 @@ export function Shell({
           </header>
         )}
 
-        {board && !page && !home && !presenting && (mayEdit || mayTalk) && (
+        {board && !page && !over && !presenting && (mayEdit || mayTalk) && (
           <div ref={bar} className="float bar" role="toolbar" aria-label={t.edit}>
             {board.cropping ? (
               <>
@@ -1059,7 +1077,7 @@ export function Shell({
             )}
           </div>
         )}
-        {line && spot && !page && !home && mayEdit && (
+        {line && spot && !page && !over && mayEdit && (
           <div className="float line-bar" style={{ left: spot.x, top: spot.y }}>
             <input
               key={line.id}
@@ -1076,7 +1094,7 @@ export function Shell({
           </div>
         )}
 
-        {board?.pen && !home && !time && !presenting && mayEdit && (
+        {board?.pen && !over && !time && !presenting && mayEdit && (
           <div className="float tools pens" role="toolbar" aria-label={t.draw}>
             {INKS.map((ink) => (
               <button
@@ -1119,7 +1137,7 @@ export function Shell({
             </Button>
           </div>
         )}
-        {!board?.pen && !home && !time && !presenting && mayEdit && (
+        {!board?.pen && !over && !time && !presenting && mayEdit && (
           <div className="float tools" role="toolbar" aria-label={t.add}>
             <Button icon="note" shortcut="N" onClick={() => write('note')}>
               {t.note}
@@ -1163,7 +1181,7 @@ export function Shell({
             )}
           </div>
         )}
-        {!page && !home && !phone && !time && !presenting && board && <Zoom board={board} />}
+        {!page && !over && !phone && !time && !presenting && board && <Zoom board={board} />}
 
         {open === 'find' && (
           <Find
@@ -1253,21 +1271,28 @@ export function Shell({
               setWelcome(false)
               // Without a network the server is told the next time (App.tsx).
               void api.welcomed().catch(() => {})
-              void db.setAbout('me', { ...session.me, welcome: false })
+              void db.setAbout('me', { ...me, welcome: false })
             }}
           />
         )}
-        {open === 'about' && <About version={session.version} onClose={() => setOpen(null)} />}
-        {open === 'account' && (
-          <Account
-            me={session.me}
+        {settings && (
+          <Settings
+            at={over}
+            me={me}
+            onMe={(now) => {
+              setMe(now)
+              void db.setAbout('me', now)
+            }}
             version={session.version}
             demo={session.demo}
             links={links}
             onLinks={connected}
+            onSaid={(text) => setToast({ text })}
             unsent={async () => (await db.outbox(1)).length > 0 || (await db.pictures()).length > 0}
             onOut={onOut}
-            onClose={() => setOpen(null)}
+            onGo={lay}
+            onLeave={() => showHome(false)}
+            onMenu={side || phone ? undefined : () => setSide(true)}
           />
         )}
         {toast && (
@@ -1293,7 +1318,7 @@ export function Shell({
           }}
         />
       </main>
-      {beside === 'comments' && mayTalk && !home && !time && !presenting && here && (
+      {beside === 'comments' && mayTalk && !over && !time && !presenting && here && (
         <Comments
           store={store}
           wall={wall}
@@ -1308,7 +1333,7 @@ export function Shell({
           onClose={() => setBeside(null)}
         />
       )}
-      {beside === 'shelf' && hasLinks && !home && !time && !presenting && (
+      {beside === 'shelf' && hasLinks && !over && !time && !presenting && (
         <Shelf
           links={links}
           phone={phone}

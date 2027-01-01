@@ -17,6 +17,7 @@ func (s *Server) accountRoutes() {
 	s.handle("POST /api/v1/signin", public("signing in"), s.signIn)
 	s.handle("POST /api/v1/signout", signedIn, s.signOut)
 	s.handle("POST /api/v1/password", signedIn, s.password)
+	s.handle("POST /api/v1/me", signedIn, s.changeMe)
 	s.handle("POST /api/v1/welcomed", signedIn, s.welcomed)
 }
 
@@ -275,6 +276,46 @@ func (s *Server) password(w http.ResponseWriter, r *http.Request, v *visitor) er
 		return err
 	}
 	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+// changeMe changes the owner's name, or the address they sign in with, which takes the password.
+func (s *Server) changeMe(w http.ResponseWriter, r *http.Request, _ *visitor) error {
+	var in account
+	if err := read(r, &in); err != nil {
+		return err
+	}
+	owner, err := s.Store.Owner(r.Context())
+	if err != nil {
+		return err
+	}
+	var ok bool
+	if in.Name != "" {
+		if owner.Name, ok = nameFits(in.Name); !ok {
+			return errName
+		}
+	}
+	if in.Email != "" {
+		if err := s.slow(r); err != nil {
+			return err
+		}
+		if owner.Email, ok = emailFits(in.Email); !ok {
+			return errEmail
+		}
+		if ok, err = s.Store.PasswordIs(r.Context(), in.Password); err != nil {
+			return err
+		} else if !ok {
+			return errSignIn
+		}
+	}
+	if err := s.Store.SetPerson(r.Context(), owner.Name, owner.Email); err != nil {
+		return err
+	}
+	me, err := s.owner(r.Context(), owner)
+	if err != nil {
+		return err
+	}
+	s.answer(w, http.StatusOK, map[string]any{"me": me})
 	return nil
 }
 

@@ -23,6 +23,8 @@ until 1.0, a new 0.x may need a step, and it is written here.
 - **Every button says its name** and its key as soon as the mouse rests on it. **Tidy up** has a broom: it looked like a wall.
 - A note, a table or a section begun while a wall is shown as a page can be written at once. In a narrow window it came
   without its text field.
+- **Settings** have a page of their own, as in OpenTodo and Read: change your name, address and password, choose the language,
+  and light or dark for each device. <kbd>?</kbd> shows every key.
 - Cards come and go softly, and a wall goes on for a moment after your finger. All of it is still if your device asks for
   less motion.
 - Drag a card to the edge of the window and the wall moves on. Cards glide to their places.

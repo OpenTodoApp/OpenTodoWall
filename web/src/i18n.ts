@@ -231,8 +231,70 @@ const en = {
     'signed out': 'Signed out. Sign in to save what is on this device.',
   },
   notKept: 'This device has no room left: what you change now may be lost.',
-  account: 'Account',
-  aboutWall: 'About',
+  settings: 'Settings',
+  sectionsOf: 'Sections',
+  toTheWall: 'Back to the wall',
+  you: 'You',
+  connections: 'Apps and agents',
+  sections: {
+    account: ['Account', 'Your name, how you sign in, and the language.'],
+    appearance: ['Appearance', 'Light or dark.'],
+    keyboard: ['Keyboard', 'What each key does.'],
+    opentodo: ['OpenTodo', 'Your tasks on a wall, ticked here or there.'],
+    read: ['OpenTodo Read', 'What you kept and highlighted, to drag on a wall.'],
+    agents: ['Claude and agents', 'Let Claude or another agent read and write your walls.'],
+    about: ['About', 'The version, help, and how to support Wall.'],
+  } as Record<'account' | 'appearance' | 'keyboard' | 'opentodo' | 'read' | 'agents' | 'about', [string, string]>,
+  profile: 'Profile',
+  name: 'Name',
+  change: 'Change',
+  changeName: 'Change name',
+  nameChanged: 'Name changed.',
+  changeEmail: 'Change email address',
+  newEmail: 'New email address',
+  emailChanged: 'Email address changed.',
+  passwordLine: 'Changing it signs out your other devices.',
+  languageOf: 'Language',
+  ofDevice: 'Language of the device',
+  itself: 'English',
+  session: 'Session',
+  signOutLine: 'On this device. Your walls stay on the server.',
+  colours: 'Colours',
+  onThisDevice: 'For this device only.',
+  mode: 'Mode',
+  modes: { '': 'System', light: 'Light', dark: 'Dark' },
+  keyboard: 'Keyboard',
+  keys: {
+    task: 'Task, with OpenTodo connected',
+    around: 'Getting around',
+    find: 'Search, and do anything',
+    move: 'Held, drag to move the wall',
+    out: 'Let go, then out to the wall around',
+    cards: 'Cards',
+    open: 'Write in a card, or open a wall',
+    next: 'The next card',
+    nudge: 'Move what is selected',
+    further: 'Move it further',
+    words: 'While you write',
+  },
+  connection: 'Connection',
+  connected: 'Connected.',
+  disconnected: 'Disconnected.',
+  save: 'Save',
+  saved: 'Saved.',
+  tokens: 'Tokens',
+  newTokenLine: 'One for each agent: it opens your walls and nothing else.',
+  make: 'Make',
+  copied: 'Copied.',
+  familyLine: 'Part of the OpenTodo family.',
+  licenceLine: 'Free software, AGPL-3.0. No telemetry, no tracking.',
+  whatsNew: 'What’s new',
+  help: 'Help',
+  project: 'The project',
+  guideLine: 'How everything works.',
+  reportLine: 'And see those already known.',
+  discordLine: 'Talk with who makes it and who uses it.',
+  backIt: 'Support Wall',
   guide: 'Guide',
   report: 'Report a problem',
   sourceCode: 'Source code',
@@ -280,10 +342,6 @@ const en = {
   token: 'Token',
   newTasks: 'New tasks go to',
   inbox: 'Inbox',
-  about: {
-    opentodo: 'Your tasks on a wall, ticked here or there.',
-    read: 'What you kept, to drag on a wall.',
-  } as Record<string, string>,
   tokenFrom: {
     opentodo: 'Make one in OpenTodo, Settings › Integrations › API tokens, that can write.',
     read: 'Make one in Read, Settings › Connected apps.',
@@ -291,7 +349,6 @@ const en = {
   day: (due: string) => dayIn('en-GB', due),
   addToWall: 'Add to a wall',
   openPage: 'Open its page',
-  aboutTokens: 'Let Claude or another agent read and write your walls.',
   newToken: 'New token',
   phoneKey: (phone: string) => `Wall on ${phone}`,
   tokenOnce: 'Run this where you use Claude Code. The token is shown only now.',
@@ -545,8 +602,70 @@ const it: Words = {
     'signed out': 'Accesso scaduto. Accedi per salvare quello che è su questo dispositivo.',
   },
   notKept: 'Su questo dispositivo non c’è più spazio: quello che cambi ora può andare perso.',
-  account: 'Account',
-  aboutWall: 'Informazioni',
+  settings: 'Impostazioni',
+  sectionsOf: 'Sezioni',
+  toTheWall: 'Torna al muro',
+  you: 'Tu',
+  connections: 'App e agenti',
+  sections: {
+    account: ['Account', 'Il tuo nome, come entri e la lingua.'],
+    appearance: ['Aspetto', 'Chiaro o scuro.'],
+    keyboard: ['Tastiera', 'Cosa fa ogni tasto.'],
+    opentodo: ['OpenTodo', 'I tuoi task su un muro, spuntati qui o di là.'],
+    read: ['OpenTodo Read', 'Quello che hai tenuto e sottolineato, da trascinare su un muro.'],
+    agents: ['Claude e agenti', 'Lascia che Claude o un altro agente legga e scriva i tuoi muri.'],
+    about: ['Informazioni', 'La versione, l’aiuto e come sostenere Wall.'],
+  },
+  profile: 'Profilo',
+  name: 'Nome',
+  change: 'Cambia',
+  changeName: 'Cambia nome',
+  nameChanged: 'Nome cambiato.',
+  changeEmail: 'Cambia indirizzo email',
+  newEmail: 'Nuovo indirizzo email',
+  emailChanged: 'Indirizzo email cambiato.',
+  passwordLine: 'Cambiarla fa uscire gli altri dispositivi.',
+  languageOf: 'Lingua',
+  ofDevice: 'Lingua del dispositivo',
+  itself: 'Italiano',
+  session: 'Sessione',
+  signOutLine: 'Su questo dispositivo. I tuoi muri restano sul server.',
+  colours: 'Colori',
+  onThisDevice: 'Solo per questo dispositivo.',
+  mode: 'Modalità',
+  modes: { '': 'Sistema', light: 'Chiaro', dark: 'Scuro' },
+  keyboard: 'Tastiera',
+  keys: {
+    task: 'Task, con OpenTodo collegato',
+    around: 'Muoversi',
+    find: 'Cerca, e fai qualsiasi cosa',
+    move: 'Tenuto premuto, trascina per spostare il muro',
+    out: 'Lascia, poi esci nel muro intorno',
+    cards: 'Schede',
+    open: 'Scrivi in una scheda, o apri un muro',
+    next: 'La scheda dopo',
+    nudge: 'Sposta ciò che è selezionato',
+    further: 'Spostalo di più',
+    words: 'Mentre scrivi',
+  },
+  connection: 'Collegamento',
+  connected: 'Collegato.',
+  disconnected: 'Scollegato.',
+  save: 'Salva',
+  saved: 'Salvato.',
+  tokens: 'Token',
+  newTokenLine: 'Uno per ogni agente: apre i tuoi muri e nient’altro.',
+  make: 'Crea',
+  copied: 'Copiato.',
+  familyLine: 'Fa parte della famiglia OpenTodo.',
+  licenceLine: 'Software libero, AGPL-3.0. Niente telemetria, niente tracciamento.',
+  whatsNew: 'Novità',
+  help: 'Aiuto',
+  project: 'Il progetto',
+  guideLine: 'Come funziona tutto.',
+  reportLine: 'E guarda quelli già noti.',
+  discordLine: 'Parla con chi lo fa e con chi lo usa.',
+  backIt: 'Sostieni Wall',
   guide: 'Guida',
   report: 'Segnala un problema',
   sourceCode: 'Codice sorgente',
@@ -595,10 +714,6 @@ const it: Words = {
   token: 'Token',
   newTasks: 'I nuovi task vanno in',
   inbox: 'Inbox',
-  about: {
-    opentodo: 'I tuoi task su un muro, da spuntare qui o lì.',
-    read: 'Quello che hai conservato, da trascinare su un muro.',
-  },
   tokenFrom: {
     opentodo: 'Creane uno in OpenTodo, Impostazioni › Integrazioni › Token API, che possa scrivere.',
     read: 'Creane uno in Read, Impostazioni › App collegate.',
@@ -606,7 +721,6 @@ const it: Words = {
   day: (due) => dayIn('it', due),
   addToWall: 'Aggiungi a un muro',
   openPage: 'Apri la sua pagina',
-  aboutTokens: 'Lascia che Claude o un altro agente legga e scriva i tuoi muri.',
   newToken: 'Nuovo token',
   phoneKey: (phone: string) => `Wall su ${phone}`,
   tokenOnce: 'Esegui questo dove usi Claude Code. Il token si vede solo adesso.',
@@ -641,9 +755,27 @@ const it: Words = {
 }
 
 export const languages = { en, it }
-const spoken = (typeof navigator === 'undefined' ? [] : (navigator.languages ?? []))
+const KEY = 'language'
+/** The language chosen on this device; without one, the first of the device's that Wall speaks. */
+export const chosenLanguage = () => {
+  try {
+    return localStorage.getItem(KEY) ?? ''
+  } catch {
+    return ''
+  }
+}
+export function chooseLanguage(id: string) {
+  try {
+    if (id) localStorage.setItem(KEY, id)
+    else localStorage.removeItem(KEY)
+  } catch {
+    return
+  }
+  location.reload()
+}
+const spoken = (typeof navigator === 'undefined' ? [] : [chosenLanguage(), ...(navigator.languages ?? [])])
   .map((l) => l.slice(0, 2))
-  .find((l) => l in languages)
+  .find((l) => Object.hasOwn(languages, l))
 export const t: Words = languages[(spoken ?? 'en') as keyof typeof languages]
 
 /** How long ago something was: "2 hours ago", "yesterday". */

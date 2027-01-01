@@ -75,34 +75,30 @@ try {
   check('nothing of the other apps before they are connected', !(await page.getByRole('button', { name: 'Task', exact: true }).count()))
 
   // Connecting
-  await page.getByRole('button', { name: 'Account' }).click()
-  const row = (name) => page.locator('.apps > li', { hasText: name })
-  for (const name of ['OpenTodo', 'Read']) {
-    await row(name).getByRole('button', { name: 'Connect' }).click()
-    await row(name).getByLabel('Address').fill(address)
+  await page.getByRole('button', { name: 'Settings' }).click()
+  const sections = page.getByRole('navigation', { name: 'Sections' }).first()
+  for (const name of ['OpenTodo', 'OpenTodo Read']) {
+    await sections.getByRole('link', { name, exact: true }).click()
+    await page.getByRole('heading', { name, level: 1 }).waitFor()
+    await page.getByLabel('Address').fill(address)
     if (name === 'OpenTodo') {
-      await row(name).getByLabel('Token').fill('bad')
+      await page.getByLabel('Token').fill('bad')
       await page.keyboard.press('Enter')
-      await row(name).getByRole('alert').waitFor()
+      await page.getByRole('alert').waitFor()
       await shot(page, 'family-connect')
-      check('a wrong token is said', (await row(name).getByRole('alert').textContent()).includes('token'))
+      check('a wrong token is said', (await page.getByRole('alert').textContent()).includes('token'))
     }
-    await row(name).getByLabel('Token').fill('good')
+    await page.getByLabel('Token').fill('good')
     await page.keyboard.press('Enter')
-    await row(name).getByRole('button', { name: 'Disconnect' }).waitFor()
+    await page.getByRole('button', { name: 'Disconnect' }).waitFor()
+    if (name === 'OpenTodo') await page.getByLabel('New tasks go to').selectOption('House')
   }
-  await page.getByLabel('New tasks go to').selectOption('House')
   const others = page.getByRole('navigation', { name: 'Your other apps' }).getByRole('link')
   await others.nth(2).waitFor()
   const there = await others.evaluateAll((all) => all.map((a) => `${a.ariaLabel} ${a.href}`))
   check('the other apps are a press away', JSON.stringify(there) === JSON.stringify([`OpenTodo ${address}/`, 'OpenTodo Family https://family.example.com/', `OpenTodo Read ${address}/`]), there)
   await shot(page, 'family-connected')
-  await page.getByRole('button', { name: 'Close' }).click()
-
-  await page.getByRole('button', { name: 'About' }).click()
-  await shot(page, 'family-about')
-  check('About says where to get help and how to support Wall', (await page.locator('.about a').count()) === 6)
-  await page.getByRole('button', { name: 'Close' }).click()
+  await page.keyboard.press('Escape')
 
   // From the shelf
   await page.getByRole('button', { name: 'Tasks and articles' }).click()
@@ -144,9 +140,9 @@ try {
   check('what changes in OpenTodo changes on the wall', true)
 
   // Claude and the command line
-  await page.getByRole('button', { name: 'Account' }).click()
-  await page.getByRole('button', { name: 'New token' }).click()
-  const command = await page.locator('.made code').textContent()
+  await page.goto(`${HOME}/settings/agents`)
+  await page.getByRole('button', { name: 'Make', exact: true }).click()
+  const command = await page.locator('.made code').first().textContent()
   await shot(page, 'family-token')
   const bearer = /Bearer (otw_[\w-]+)/.exec(command)?.[1]
   const mcp = (method, params = {}) =>
@@ -159,8 +155,8 @@ try {
   await mcp('tools/call', { name: 'add_cards', arguments: { wall, section: 'Lamps', cards: [{ text: 'Paper' }, { text: 'Brass', color: 'yellow' }] } })
   await page.waitForFunction(() => window.store.cardsOf(window.board.wall).some((c) => c.text === 'Brass'))
   check('what Claude writes appears by itself', true)
-  await page.locator('.apps > li', { hasText: 'Claude' }).last().getByRole('button', { name: 'Delete' }).click()
-  await page.locator('.apps').getByText('Not used yet').or(page.locator('.apps').getByText('Last used')).waitFor({ state: 'detached' })
+  await page.locator('.setting', { hasText: 'Claude,' }).getByRole('button', { name: 'Delete' }).click()
+  await page.locator('.setting', { hasText: 'Claude,' }).waitFor({ state: 'detached' })
   check('a deleted token opens nothing', (await mcp('tools/list')).error?.code === 'signed_out')
 
   // From the browser

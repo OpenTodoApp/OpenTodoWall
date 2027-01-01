@@ -1,3 +1,4 @@
+import { onTheme } from './theme'
 import { useEffect, useRef, useState } from 'react'
 import { coloursOf, contentOf, paintAll } from './board/paint'
 import type { Source } from './board/paint'
@@ -154,14 +155,13 @@ function Small({ wall, at, source, pictures }: { wall: string; at: number; sourc
     sight.observe(el)
     const size = new ResizeObserver(soon)
     size.observe(el)
-    const dark = matchMedia('(prefers-color-scheme: dark)')
-    dark.addEventListener('change', soon)
+    const stop = onTheme(soon)
     pictures.waiting.add(soon)
     return () => {
       cancelAnimationFrame(frame)
       sight.disconnect()
       size.disconnect()
-      dark.removeEventListener('change', soon)
+      stop()
       pictures.waiting.delete(soon)
     }
   }, [wall, at, source, pictures])

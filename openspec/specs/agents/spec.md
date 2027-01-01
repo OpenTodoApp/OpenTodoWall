@@ -7,7 +7,7 @@ What Claude, other agents and the command line can do.
 
 ### Requirement: Tokens
 
-The person SHALL make and delete tokens in Account. A token SHALL be shown once and kept hashed. It SHALL open the tools and nothing else.
+The person SHALL make and delete tokens in Settings. A token SHALL be shown once and kept hashed. It SHALL open the tools and nothing else.
 
 #### Scenario: Another route
 
