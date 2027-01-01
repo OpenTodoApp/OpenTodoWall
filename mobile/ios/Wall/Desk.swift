@@ -142,6 +142,42 @@ final class Desk {
         select(Set(ids))
         board?.reveal(ids)
     }
+
+    /// Takes what is chosen along, to be pasted on any wall, and as words in any other app.
+    func clip(cut: Bool) {
+        let cards = store.carried(cut ? free : chosen, on: wall)
+        UIPasteboard.general.string = store.words(of: cards)
+        session.clip = (cards.map(\.id), cut, UIPasteboard.general.changeCount)
+        if cut {
+            glide(0.26) { store.remove(cards) }
+            select([])
+        }
+        Haptic.tick()
+    }
+
+    /// Puts what was copied here, where there is room: cards, or what another app copied after them.
+    func paste() {
+        guard let clip = session.clip, clip.turn == UIPasteboard.general.changeCount else {
+            let copied = UIPasteboard.general.itemProviders
+            Task { put(await session.cards(of: await Incoming.pieces(copied))) }
+            return
+        }
+        let cards = clip.ids.compactMap { store.state.cards[$0] }
+        guard !cards.isEmpty else { return }
+        let r = bounds(cards.map(\.box)), at = freeSpot(r.w, r.h, near: near, among: store.cardsOf(wall))
+        var ids: [String] = []
+        // Cut and not yet pasted, they are the cards themselves.
+        glide(0.26) { ids = clip.cut && cards.allSatisfy(\.gone) ? store.bring(cards, on: wall, at: at) : store.copies(cards, on: wall, at: at) }
+        select(Set(ids))
+        board?.reveal(ids)
+        Haptic.done()
+    }
+
+    /// The line chosen, and how it looks.
+    var lineNow: WallCore.Line? { line.flatMap { id in store.linesOf(wall).first { $0.id == id } } }
+    func drawLine(_ field: String, _ value: String) { if let line { store.edit { $0.line(line, [field: .string(value)]) } } }
+    func turnLine() { if let l = lineNow { store.turn(l) } }
+
     func colour(_ type: CardType, _ color: String) { store.colour(chosen, type, color) }
     func align(_ how: Align) { glide(0.3) { store.align(free, how, on: wall) }; Haptic.tick() }
     func layer(front: Bool) { store.layer(free, front: front, on: wall); Haptic.tick() }

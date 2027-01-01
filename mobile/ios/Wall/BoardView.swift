@@ -31,7 +31,8 @@ final class BoardView: UIView, UIGestureRecognizerDelegate, UITextViewDelegate, 
 
     private let base = CALayer()
     /// The lines that end at what is being moved.
-    private let strings = CAShapeLayer()
+    /// The lines that end at what moves, one layer each.
+    private let strings = CALayer()
     private let lifted = CALayer()
     private let rings = CAShapeLayer(), draft = CAShapeLayer(), fillDraft = CAShapeLayer()
     private let sizer = CAShapeLayer(), liner = CAShapeLayer()
@@ -101,8 +102,8 @@ final class BoardView: UIView, UIGestureRecognizerDelegate, UITextViewDelegate, 
         lifted.anchorPoint = .zero
         base.contentsGravity = .resize
         for l in [base, strings, lifted, rings, fillDraft, draft, liner, sizer] { layer.addSublayer(l) }
-        for l in [strings, rings, draft] { l.fillColor = nil }
-        (strings.lineCap, draft.lineCap, draft.lineJoin) = (.round, .round, .round)
+        for l in [rings, draft] { l.fillColor = nil }
+        (draft.lineCap, draft.lineJoin) = (.round, .round)
         for l in [sizer, liner] {
             l.isHidden = true
             l.lineWidth = 2
@@ -155,7 +156,6 @@ final class BoardView: UIView, UIGestureRecognizerDelegate, UITextViewDelegate, 
         rings.lineWidth = 2
         draft.strokeColor = colours.accent
         fillDraft.fillColor = colours.accent.copy(alpha: 0.1)
-        strings.strokeColor = colours.muted
         for l in [sizer, liner] { (l.fillColor, l.strokeColor) = (colours.surface, colours.accent) }
         sizer.fillColor = colours.accent
         ask()
@@ -330,7 +330,7 @@ final class BoardView: UIView, UIGestureRecognizerDelegate, UITextViewDelegate, 
             for l in sheet.lines where !j.hidden.contains(l.a) && !j.hidden.contains(l.b) {
                 guard let a = boxes[l.a], let b = boxes[l.b], WallCore.bounds([a, b]).meets(seen) else { continue }
                 dim(isFound(l.a) && isFound(l.b))
-                p.line(l.text, a, b, on: l.id == j.line)
+                p.line(l, a, b, on: l.id == j.line)
             }
         }
         for (c, r) in zip(sheet.cards, sheet.boxes) where c.type != .zone && !j.hidden.contains(c.id) && r.meets(seen) {
@@ -380,33 +380,45 @@ final class BoardView: UIView, UIGestureRecognizerDelegate, UITextViewDelegate, 
     private func settleLifted() {
         for l in lifted.sublayers ?? [] { if let id = l.name, let r = shown[id] { l.position = CGPoint(r.middle) } }
         // The lines that end at what moves.
-        guard !shown.isEmpty else { return strings.path = nil }
-        let path = CGMutablePath()
+        guard !shown.isEmpty else { return strings.sublayers = nil }
+        var n = 0
         let all = Dictionary(cards.map { ($0.id, $0) }) { a, _ in a }
         for l in store.linesOf(desk.wall) where shown[l.a] != nil || shown[l.b] != nil {
             guard let a = all[l.a], let b = all[l.b] else { continue }
-            path.addPath(wire(box(a), box(b)))
+            if n == strings.sublayers?.count ?? 0 { strings.addSublayer(CAShapeLayer()) }
+            guard let string = strings.sublayers?[n] as? CAShapeLayer else { continue }
+            n += 1
+            (string.fillColor, string.lineCap, string.lineWidth) = (nil, .round, 2.2 * cam.z)
+            string.strokeColor = l.color.isEmpty ? colours.muted : colours.ink(l.color, "")
+            let path = CGMutablePath(), way = wire(box(a), box(b), both: l.ends == "both", none: l.ends == "none")
+            path.addPath(l.style == "dashed" ? way.line.copy(dashingWithPhase: 0, lengths: [7 * cam.z, 7 * cam.z]) : way.line)
+            path.addPath(way.tips)
+            string.path = path
         }
-        strings.path = path
-        strings.lineWidth = 2.2 * cam.z
+        while strings.sublayers?.count ?? 0 > n { strings.sublayers?.last?.removeFromSuperlayer() }
     }
 
-    private func wire(_ a: Box, _ b: Box) -> CGPath {
-        let c = Curve(a, b), path = CGMutablePath()
+    /// A line as it will be, and its arrows.
+    private func wire(_ a: Box, _ b: Box, both: Bool = false, none: Bool = false) -> (line: CGPath, tips: CGPath) {
+        let c = Curve(a, b), path = CGMutablePath(), tips = CGMutablePath()
         path.move(to: cam.screen(c.from))
         path.addCurve(to: cam.screen(c.to), control1: cam.screen(c.c1), control2: cam.screen(c.c2))
         let (cs, sn) = (cos(c.turn), sin(c.turn))
-        for s in [1.0, -1.0] {
-            path.move(to: cam.screen(c.to))
-            path.addLine(to: cam.screen(Point(x: c.to.x - cs * 10 + s * sn * 6, y: c.to.y - sn * 10 - s * cs * 6)))
+        func arrow(_ p: Point, _ k: Double) {
+            for s in [1.0, -1.0] {
+                tips.move(to: cam.screen(p))
+                tips.addLine(to: cam.screen(Point(x: p.x - k * (cs * 10 - s * sn * 6), y: p.y - k * (sn * 10 + s * cs * 6))))
+            }
         }
-        return path
+        if !none { arrow(c.to, 1) }
+        if both { arrow(c.from, -1) }
+        return (path, tips)
     }
 
     private func drop() {
         quietly {
             lifted.sublayers = nil
-            strings.path = nil
+            strings.sublayers = nil
         }
     }
 
@@ -724,7 +736,7 @@ final class BoardView: UIView, UIGestureRecognizerDelegate, UITextViewDelegate, 
                 guard let self else { return }
                 self.quietly {
                     for l in layers { l.removeFromSuperlayer() }
-                    if self.shown.isEmpty { self.strings.path = nil }
+                    if self.shown.isEmpty { self.strings.sublayers = nil }
                     self.mark()
                 }
             }
@@ -973,7 +985,9 @@ final class BoardView: UIView, UIGestureRecognizerDelegate, UITextViewDelegate, 
                 drag = .line(from: from, to: w, over: over)
                 draft.lineWidth = 3 * cam.z
                 let path = CGMutablePath()
-                path.addPath(wire(box(from), over.map(box) ?? Box(x: w.x, y: w.y, w: 0, h: 0)))
+                let way = wire(box(from), over.map(box) ?? Box(x: w.x, y: w.y, w: 0, h: 0))
+                path.addPath(way.line)
+                path.addPath(way.tips)
                 if let over { path.addRoundedRect(in: cam.screen(box(over)), cornerWidth: 6, cornerHeight: 6) }
                 draft.path = path
             case .lasso(let from, let keep):
@@ -1007,7 +1021,7 @@ final class BoardView: UIView, UIGestureRecognizerDelegate, UITextViewDelegate, 
         let ids = Set(moving.map(\.id))
         let door = cards.last { $0.type == .wall && !ids.contains($0.id) && $0.box.holds(w) }
         if door?.id != target?.id { if door != nil { Haptic.lift() }; target = door }
-        let into = door == nil && !moving.contains { $0.type == .zone } ? columnAt(cards, w) : nil
+        let into = door == nil ? store.column(under: moving, at: w, on: desk.wall) : nil
         if door == nil, into == nil, cam.z > 0.2 {
             let s = snap(WallCore.bounds(moving.map(\.box)).moved(dx, dy), others, reach: 7 / cam.z)
             (dx, dy, guides) = (dx + s.dx, dy + s.dy, s.guides)

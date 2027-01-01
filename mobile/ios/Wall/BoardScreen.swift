@@ -230,8 +230,23 @@ struct BoardScreen: View {
             if desk.pen {
                 pens
             } else if let line = desk.line {
+                let now = desk.lineNow
                 HStack(spacing: 0) {
                     key("character.cursor.ibeam", "Words on the line") { desk.naming = .line(line) }
+                    paints(Ink.colours.map { ($0, Names.ink($0)) }, Theme.inks, Theme.text) { desk.drawLine("color", $0) }
+                    Button { desk.drawLine("style", now?.style == "dashed" ? "" : "dashed") } label: {
+                        Path { p in p.move(to: CGPoint(x: 1, y: 10)); p.addLine(to: CGPoint(x: 21, y: 10)) }
+                            .stroke(style: StrokeStyle(lineWidth: 2.4, lineCap: .round, dash: [4, 5])).frame(width: 22, height: 20)
+                            .frame(width: 48, height: 52).contentShape(.rect)
+                            .foregroundStyle(now?.style == "dashed" ? Color.accentText : .ink)
+                    }
+                    .accessibilityLabel("Dashed").accessibilityAddTraits(now?.style == "dashed" ? .isSelected : [])
+                    switch now?.ends {
+                    case "both": key("arrow.left.and.right", "Two arrows") { desk.drawLine("ends", "none") }
+                    case "none": key("minus", "No arrows") { desk.drawLine("ends", "") }
+                    default: key("arrow.right", "One arrow") { desk.drawLine("ends", "both") }
+                    }
+                    key("arrow.left.arrow.right", "The other way") { desk.turnLine() }
                     key("trash", "Delete") { desk.remove() }
                 }
             } else if !desk.selected.isEmpty {
@@ -276,6 +291,10 @@ struct BoardScreen: View {
             key("photo", "Photo") { capture = .photo }
             key("scribble.variable", "Draw") { desk.pen = true }
             Menu {
+                if UIPasteboard.general.numberOfItems > 0 {
+                    Button("Paste", systemImage: "doc.on.clipboard") { desk.paste() }
+                    Divider()
+                }
                 Button("Camera", systemImage: "camera") { capture = .camera }
                 Button("Voice", systemImage: "mic") { capture = .voice }
                 Button("File", systemImage: "paperclip") { capture = .file }
@@ -311,9 +330,9 @@ struct BoardScreen: View {
                 key("square.grid.2x2", "Tidy up") { desk.tidy() }
             }
             if cards.contains(where: { $0.type == .note && $0.size != "big" && !$0.locked }) {
-                colours([("", "White"), ("yellow", "Yellow"), ("blue", "Blue"), ("green", "Green"), ("pink", "Pink")], Theme.papers, .note, Theme.surface)
+                paints([("", "White"), ("yellow", "Yellow"), ("blue", "Blue"), ("green", "Green"), ("pink", "Pink")], Theme.papers, Theme.surface) { desk.colour(.note, $0) }
             } else if cards.contains(where: { $0.type == .ink && !$0.locked }) {
-                colours(Ink.colours.map { ($0, Names.ink($0)) }, Theme.inks, .ink, Theme.text)
+                paints(Ink.colours.map { ($0, Names.ink($0)) }, Theme.inks, Theme.text) { desk.colour(.ink, $0) }
             }
             if desk.column != nil {
                 key("plus", "Add a note") { desk.write(.note) }.accessibilityIdentifier("add here")
@@ -322,6 +341,8 @@ struct BoardScreen: View {
             }
             Menu {
                 Section {
+                    Button("Copy", systemImage: "doc.on.doc") { desk.clip(cut: false) }
+                    if !isLocked { Button("Cut", systemImage: "scissors") { desk.clip(cut: true) } }
                     if desk.column != nil { Button("Duplicate", systemImage: "plus.square.on.square") { desk.duplicate() } }
                     if cards.count > 1 {
                         Menu("Arrange", systemImage: "align.horizontal.left") {
@@ -352,7 +373,6 @@ struct BoardScreen: View {
                     if one.type == .link { Button("Edit", systemImage: "pencil") { desk.enter(one) } }
                     if one.type == .image, !one.colors.isEmpty { Button("Take its colours", systemImage: "eyedropper") { desk.palette() } }
                     if one.type == .note, !tasksIn(one.text).tasks.isEmpty { Button("Make tasks", systemImage: "checklist") { desk.makeTasks() } }
-                    if !one.text.isEmpty { Button("Copy the words", systemImage: "doc.on.doc") { UIPasteboard.general.string = bare(one.text) } }
                 }
             } label: { icon("ellipsis") }
             .accessibilityLabel("More")
@@ -361,10 +381,10 @@ struct BoardScreen: View {
         .padding(.horizontal, 6)
     }
 
-    private func colours(_ all: [(String, LocalizedStringKey)], _ paints: [String: UIColor], _ type: CardType, _ plain: UIColor) -> some View {
+    private func paints(_ all: [(String, LocalizedStringKey)], _ paints: [String: UIColor], _ plain: UIColor, _ choose: @escaping (String) -> Void) -> some View {
         Menu {
             ForEach(all, id: \.0) { c, name in
-                Button { desk.colour(type, c) } label: { Label { Text(name) } icon: { Image(uiImage: Self.dot(paints[c] ?? plain)) } }
+                Button { choose(c) } label: { Label { Text(name) } icon: { Image(uiImage: Self.dot(paints[c] ?? plain)) } }
             }
         } label: { icon("paintpalette") }
         .accessibilityLabel("Colour")

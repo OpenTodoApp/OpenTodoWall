@@ -206,21 +206,38 @@ struct Painter {
         if title { clipped(r, 18) { write(c.text, r.x + 22, r.y + 33, size: 25, colours.text, weight: 680) } }
     }
 
-    func line(_ text: String, _ a: Box, _ b: Box, on: Bool = false) {
-        let c = Curve(a, b)
-        let color = on ? colours.accent : colours.muted
+    func line(_ l: Line, _ a: Box, _ b: Box, on: Bool = false) {
+        let c = Curve(a, b), text = l.text
+        let color = l.color.isEmpty ? (on ? colours.accent : colours.muted) : colours.ink(l.color, "")
+        let (cs, sn) = (cos(c.turn), sin(c.turn))
+        // An arrow takes the place of the end of the line.
+        let back = l.ends == "both" ? 8.0 : 0, front = l.ends == "none" ? 0.0 : 8
+        let path = CGMutablePath()
+        path.move(to: CGPoint(x: c.from.x + cs * back, y: c.from.y + sn * back))
+        path.addCurve(to: CGPoint(x: c.to.x - cs * front, y: c.to.y - sn * front), control1: CGPoint(c.c1), control2: CGPoint(c.c2))
+        g.setLineCap(.round)
+        if on {
+            // Selected, it keeps its colour and shines.
+            g.addPath(path)
+            g.setStrokeColor(colours.accent.copy(alpha: 0.3) ?? colours.accent)
+            g.setLineWidth(9)
+            g.strokePath()
+        }
+        g.addPath(path)
         g.setStrokeColor(color)
         g.setLineWidth(on ? 3 : 2.2)
-        g.setLineCap(.round)
-        let (cs, sn) = (cos(c.turn), sin(c.turn))
-        g.move(to: CGPoint(c.from))
-        g.addCurve(to: CGPoint(x: c.to.x - cs * 8, y: c.to.y - sn * 8), control1: CGPoint(c.c1), control2: CGPoint(c.c2))
+        if l.style == "dashed" { g.setLineDash(phase: 0, lengths: [7, 7]) }
         g.strokePath()
+        g.setLineDash(phase: 0, lengths: [])
         g.setFillColor(color)
-        g.move(to: CGPoint(c.to))
-        g.addLine(to: CGPoint(x: c.to.x - cs * 10 + sn * 6, y: c.to.y - sn * 10 - cs * 6))
-        g.addLine(to: CGPoint(x: c.to.x - cs * 10 - sn * 6, y: c.to.y - sn * 10 + cs * 6))
-        g.fillPath()
+        func arrow(_ p: Point, _ k: Double) {
+            g.move(to: CGPoint(p))
+            g.addLine(to: CGPoint(x: p.x - k * (cs * 10 - sn * 6), y: p.y - k * (sn * 10 + cs * 6)))
+            g.addLine(to: CGPoint(x: p.x - k * (cs * 10 + sn * 6), y: p.y - k * (sn * 10 - cs * 6)))
+            g.fillPath()
+        }
+        if l.ends != "none" { arrow(c.to, 1) }
+        if l.ends == "both" { arrow(c.from, -1) }
         guard !text.isEmpty, 13 * scale >= 4 else { return }
         let look = Look(size: 13, weight: 500, height: 18)
         g.saveGState()
@@ -438,7 +455,7 @@ struct Painter {
         guard let sheet = scene.sheets[wall] else { return }
         let boxes = Dictionary(zip(sheet.cards.map(\.id), sheet.boxes)) { a, _ in a }
         for (c, r) in zip(sheet.cards, sheet.boxes) where c.type == .zone { zone(c, r) }
-        for l in sheet.lines { if let a = boxes[l.a], let b = boxes[l.b] { line(l.text, a, b) } }
+        for l in sheet.lines { if let a = boxes[l.a], let b = boxes[l.b] { line(l, a, b) } }
         for (c, r) in zip(sheet.cards, sheet.boxes) where c.type != .zone { card(c, r, depth: depth) }
     }
 

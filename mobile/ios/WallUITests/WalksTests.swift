@@ -60,6 +60,14 @@ final class Walks: XCTestCase {
         app.buttons["Done"].firstMatch.tap()
         wait(1)
         shot("07-chosen")
+        app.buttons["More"].firstMatch.tap()
+        wait(0.5)
+        shot("15-more")
+        see(app.buttons["Cut"]).tap()
+        app.buttons["add"].tap()
+        see(app.buttons["Paste"]).tap()
+        wait(1)
+        shot("16-pasted")
         app.buttons["delete"].tap()
         wait(0.5)
 
@@ -88,7 +96,7 @@ final class Walks: XCTestCase {
         app.buttons["add"].tap()
         wait(0.6)
         shot("08-add")
-        app.buttons["Camera"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: -3)).tap()
+        app.buttons["Camera"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: -5)).tap()
         wait(0.6)
 
         app.buttons["wall menu"].tap()

@@ -14,6 +14,9 @@ public enum Column {
 }
 
 extension Card {
+    /// What a column puts in order: a drawing lies over it, where it was drawn.
+    public var inOrder: Bool { type != .zone && type != .ink }
+
     public var isColumn: Bool { type == .zone && size == Column.size }
 
     /// It as wide as given: what has a shape keeps it, a palette keeps its height, and words find their own.
@@ -47,7 +50,7 @@ public func settled(_ before: [Card], _ after: [Card]) -> [Card] {
     let was = Dictionary(before.map { ($0.id, $0) }) { a, _ in a }
     let touchedNow = Dictionary(after.map { ($0.id, $0) }) { _, b in b }
     let now = before.map { touchedNow[$0.id] ?? $0 } + after.filter { was[$0.id] == nil }
-    let all = now.filter { $0.type != .zone && !$0.gone }
+    let all = now.filter { $0.inOrder && !$0.gone }
     var taken = Set<String>()
     var made: [Card] = []
     for zone in now where zone.isColumn && !zone.gone {
@@ -68,7 +71,7 @@ public func settled(_ before: [Card], _ after: [Card]) -> [Card] {
             // One that grew is where it was among the others.
             mine.append((c, (stays ? o! : c).box.middle))
         }
-        if let held, after.contains(where: { c in c.gone && was[c.id].map { held.holds($0.box.middle) } ?? false }) { touched = true }
+        if let held, after.contains(where: { c in c.gone && c.inOrder && was[c.id].map { held.holds($0.box.middle) } ?? false }) { touched = true }
         guard touched else { continue }
         // What becomes a column is read as it stood: in rows.
         let isOne = old?.isColumn ?? true
@@ -86,5 +89,9 @@ public func columnAt(_ cards: [Card], _ p: Point) -> Card? { cards.first { $0.is
 
 /// The column a card is in, or is.
 public func columnOf(_ cards: [Card], _ card: Card) -> Card? {
-    card.type == .zone ? (card.isColumn ? card : nil) : columnAt(cards, card.box.middle)
+    switch card.type {
+    case .zone: card.isColumn ? card : nil
+    case .ink: nil
+    default: columnAt(cards, card.box.middle)
+    }
 }

@@ -187,6 +187,12 @@ public struct Card: Thing, Equatable, Identifiable, Sendable {
         for name in Card.names { all[name] = self[name] }
         return all
     }
+
+    /// What a card like this one is made with: what it says, without what a card has anyway. It is not locked.
+    var like: [String: Value] {
+        let plain = Card(id: "").fields, always: Set = ["type", "x", "y", "w", "h", "z", "gone"]
+        return fields.filter { name, v in name != "locked" && (always.contains(name) || v != plain[name]) }
+    }
 }
 
 public struct Line: Thing, Equatable, Identifiable, Sendable {
@@ -195,6 +201,12 @@ public struct Line: Thing, Equatable, Identifiable, Sendable {
     public var a = ""
     public var b = ""
     public var text = ""
+    /// A colour of the pens, or "" for the one lines have.
+    public var color = ""
+    /// "dashed", or "" for a whole line.
+    public var style = ""
+    /// Where its arrows are: "" at the end, "both", or "none".
+    public var ends = ""
     public var gone = false
     public internal(set) var more: [String: Value] = [:]
 
@@ -205,6 +217,9 @@ public struct Line: Thing, Equatable, Identifiable, Sendable {
         case "a": return .string(a)
         case "b": return .string(b)
         case "text": return .string(text)
+        case "color": return .string(color)
+        case "style": return .string(style)
+        case "ends": return .string(ends)
         case "gone": return .bool(gone)
         default: return more[field]
         }
@@ -215,9 +230,19 @@ public struct Line: Thing, Equatable, Identifiable, Sendable {
         case "a": set(&a, value.string)
         case "b": set(&b, value.string)
         case "text": set(&text, value.string)
+        case "color": set(&color, value.string)
+        case "style": set(&style, value.string)
+        case "ends": set(&ends, value.string)
         case "gone": set(&gone, value.bool)
         default: more[field] = value
         }
+    }
+
+    /// What a line like this one is made with, but for where it goes.
+    var like: [String: Value] {
+        var all: [String: Value] = ["text": .string(text), "gone": .bool(false)]
+        for (name, v) in [("color", color), ("style", style), ("ends", ends)] where !v.isEmpty { all[name] = .string(v) }
+        return all
     }
 }
 

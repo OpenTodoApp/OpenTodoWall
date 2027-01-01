@@ -196,6 +196,67 @@ final class StoreTests: XCTestCase {
         XCTAssertEqual(Value.number(4).json, "4")
     }
 
+    func testWhatIsCopiedGoesAnywhere() async throws {
+        let s = try await Store.open(try Kept(":memory:"))
+        var (here, there, inner, ids) = ("", "", "", [String]())
+        s.edit { d in
+            here = d.add(.wall, ["title": .string("Here")])
+            there = d.add(.wall, ["title": .string("There")])
+            inner = d.add(.wall, ["title": .string("Inner"), "parent": .string(here)])
+            func card(_ type: String, _ x: Double, _ y: Double, _ more: [String: Value]) -> String {
+                d.add(.card, ["wall": .string(here), "type": .string(type), "x": .number(x), "y": .number(y), "w": .number(200), "h": .number(60)].merging(more) { $1 })
+            }
+            let a = card("note", 0, 0, ["text": .string("**a**"), "locked": .bool(true)])
+            let b = card("task", 400, 0, ["text": .string("b")])
+            ids = [a, b, card("wall", 0, 400, ["to": .string(inner)])]
+            d.add(.line, [
+                "wall": .string(here), "a": .string(a), "b": .string(b), "text": .string("so"),
+                "color": .string("red"), "style": .string("dashed"), "ends": .string("both"),
+            ])
+        }
+        func cards() -> [Card] { ids.compactMap { s.state.cards[$0] } }
+        XCTAssertEqual(s.words(of: cards()), "a\n\n[ ] b\n\nInner")
+        let made = s.copies(cards(), on: there, at: Point(x: 100, y: 50)).compactMap { s.card($0) }
+        XCTAssertEqual(Set(made.map { [$0.x, $0.y] }), [[100, 50], [500, 50], [100, 450]])
+        XCTAssertFalse(made.contains(where: \.locked))
+        let line = try XCTUnwrap(s.linesOf(there).first)
+        XCTAssertEqual([line.text, line.color, line.style, line.ends], ["so", "red", "dashed", "both"])
+        s.turn(line)
+        XCTAssertEqual(s.linesOf(there).map { [$0.a, $0.b] }, [[line.b, line.a]])
+        // A wall goes neither on itself nor in one it holds.
+        XCTAssertEqual(s.copies(cards(), on: inner, at: Point(x: 0, y: 0)).count, 2)
+        s.undo()
+        // Cut and pasted, they are the same cards.
+        s.lock([cards()[0]])
+        s.remove(cards())
+        XCTAssertEqual(s.cardsOf(here), [])
+        XCTAssertEqual(Set(s.bring(cards(), on: there, at: Point(x: 0, y: 900))), Set(ids))
+        XCTAssertTrue(s.isOpen(inner))
+        XCTAssertEqual(s.linesOf(there).count, 2)
+        s.undo()
+        XCTAssertEqual(s.cardsOf(there).count, 3)
+    }
+
+    func testADrawingStaysWhereItWasDrawn() async throws {
+        let s = try await Store.open(try Kept(":memory:"))
+        var (wall, ink) = ("", "")
+        s.edit { d in
+            wall = d.add(.wall, ["title": .string("W")])
+            func card(_ type: String, _ b: Box, _ more: [String: Value] = [:]) -> String {
+                d.add(.card, ["wall": .string(wall), "type": .string(type), "x": .number(b.x), "y": .number(b.y), "w": .number(b.w), "h": .number(b.h)].merging(more) { $1 })
+            }
+            _ = card("zone", Box(x: 0, y: 0, w: 314, h: 300), ["size": .string("column")])
+            _ = card("note", Box(x: 22, y: 66, w: 270, h: 60), ["text": .string("a")])
+            ink = card("ink", Box(x: 30, y: 70, w: 100, h: 20))
+        }
+        func at() -> [Double] { s.card(ink).map { [$0.x, $0.y, $0.w] } ?? [] }
+        XCTAssertEqual(at(), [30, 70, 100])
+        s.tidy(wall)
+        let zone = try XCTUnwrap(s.cardsOf(wall).first { $0.type == .zone })
+        XCTAssertEqual(at(), [zone.x + 30, zone.y + 70, 100])
+        XCTAssertNil(s.column(under: [try XCTUnwrap(s.card(ink))], at: Point(x: 100, y: 100), on: wall))
+    }
+
     func testHashes() throws {
         XCTAssertEqual(Hash.of(Data("abc".utf8)), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
         XCTAssertEqual(Hash.of(Data()), "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")

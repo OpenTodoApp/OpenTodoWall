@@ -186,6 +186,9 @@ final class Session {
     @ObservationIgnored private var resting: UIBackgroundTaskIdentifier = .invalid
     @ObservationIgnored private var copying: Task<Void, Never>?
     @ObservationIgnored private var drawing: Task<Void, Never>?
+    /// The cards copied last, to be pasted on any wall, and the turn of the system's clipboard they are at. Cut, they went from where
+    /// they were.
+    @ObservationIgnored var clip: (ids: [String], cut: Bool, turn: Int)?
     /// The names of what was too large, or could not be read.
     var refused: [String] = []
 

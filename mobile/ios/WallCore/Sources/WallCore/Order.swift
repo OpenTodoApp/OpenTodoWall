@@ -45,11 +45,13 @@ public func tidy(_ all: [Card], chosen: [Card], _ order: Order) -> [Card] {
             // By colour the order is another; as one reads, it is the one it has.
             var z = zone
             (z.x, z.y) = (x, y)
-            return settled([], [z] + (order == .colour ? pack(cards, order, x + side, y + title, column).cards : cards.map {
-                var c = $0
+            func moved(_ c: Card) -> Card {
+                var c = c
                 (c.x, c.y) = (c.x + x - zone.x, c.y + y - zone.y)
                 return c
-            }))
+            }
+            let its = cards.filter(\.inOrder), over = cards.filter { !$0.inOrder }
+            return settled([], [z] + (order == .colour ? pack(its, order, x + side, y + title, column).cards : its.map(moved))) + over.map(moved)
         }
         let p = pack(cards, order, x + side, y + title, w - 2 * side)
         var z = zone

@@ -222,7 +222,7 @@ public final class Store {
         let copy = d.add(.wall, ["title": .string(title ?? state.walls[wall]?.title ?? ""), "gone": .bool(false)])
         var now: [String: String] = [:]
         for c in cardsOf(wall) {
-            var fields = c.fields
+            var fields = c.like
             if c.type == .wall {
                 if seen.contains(c.to) || c.to == wall { continue }
                 fields["to"] = .string(copyWall(&d, c.to, seen: seen + [wall]))
@@ -232,7 +232,7 @@ public final class Store {
         }
         for l in linesOf(wall) {
             guard let a = now[l.a], let b = now[l.b] else { continue }
-            d.add(.line, ["wall": .string(copy), "a": .string(a), "b": .string(b), "text": .string(l.text), "gone": .bool(false)])
+            d.add(.line, l.like.merging(["wall": .string(copy), "a": .string(a), "b": .string(b)]) { $1 })
         }
         return copy
     }

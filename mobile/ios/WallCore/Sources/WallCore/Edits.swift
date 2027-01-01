@@ -106,7 +106,7 @@ extension Store {
 
     /// A column of some cards, or an empty one.
     public func placeColumn(_ title: String, of cards: [Card], on wall: String, near: Point) -> String {
-        let cards = cards.filter { $0.type != .zone }.ordered(reading(60))
+        let cards = cards.filter(\.inOrder).ordered(reading(60))
         let r = bounds(cards.map(\.box))
         let at = cards.isEmpty ? freeSpot(Column.width, Column.least, near: near, among: cardsOf(wall))
             : Point(x: r.x - Column.edge, y: r.y - Column.title)
@@ -131,13 +131,18 @@ extension Store {
         }
     }
 
+    /// The column that would take these cards at a point.
+    public func column(under cards: [Card], at p: Point, on wall: String) -> Card? {
+        cards.contains { $0.type == .zone } || !cards.contains(where: \.inOrder) ? nil : columnAt(cardsOf(wall), p)
+    }
+
     /// Cards that are held, as they would be if they were let go: over a column they are as wide as it.
     public func held(_ cards: [Card], _ dx: Double, _ dy: Double, at p: Point, on wall: String) -> [Card] {
-        let into = cards.contains { $0.type == .zone } ? nil : columnAt(cardsOf(wall), p)
+        let into = column(under: cards, at: p, on: wall)
         return cards.map { c in
             var next = c
             (next.x, next.y) = (c.x + dx, c.y + dy)
-            guard let into else { return next }
+            guard let into, c.inOrder else { return next }
             let mid = clamp(next.box.middle.y, into.y + 1, into.y + into.h - 1)
             next = next.wide(into.w - 2 * Column.edge)
             (next.x, next.y) = (into.x + Column.edge, mid - next.height / 2)
@@ -225,24 +230,78 @@ extension Store {
         }
     }
 
+    /// Copies of cards beside them.
     @discardableResult
     public func duplicate(_ cards: [Card], on wall: String) -> [String] {
-        let z = top(wall) + 1
+        let r = bounds(cards.map(\.box))
+        return copies(cards, on: wall, at: Point(x: r.x + 28, y: r.y + 28))
+    }
+
+    /// Those that may go on a wall, from the bottom to the top: a wall's card goes neither on its own nor on one inside it.
+    private func going(_ cards: [Card], _ wall: String) -> [Card] {
+        cards.filter { $0.type != .wall || !trail(wall).contains($0.to) }.sorted { $0.z < $1.z }
+    }
+
+    /// New cards like these on a wall, as they stand to one another, the first corner at a point, with the lines between them.
+    @discardableResult
+    public func copies(_ cards: [Card], on wall: String, at p: Point) -> [String] {
+        let go = going(cards, wall), from = bounds(go.map(\.box)), z = top(wall) + 1
+        guard !go.isEmpty else { return [] }
         var now: [String: String] = [:]
         edit { d in
-            for c in cards {
-                var fields = c.fields
+            for (i, c) in go.enumerated() {
+                var fields = c.like
                 if c.type == .wall { fields["to"] = .string(copyWall(&d, c.to)) }
-                (fields["x"], fields["y"], fields["z"]) = (.number(c.x + 28), .number(c.y + 28), .number(z))
+                (fields["wall"], fields["gone"], fields["z"]) = (.string(wall), .bool(false), .number(z + Double(i)))
+                (fields["x"], fields["y"]) = (.number(rounded(p.x + c.x - from.x)), .number(rounded(p.y + c.y - from.y)))
                 now[c.id] = d.add(.card, fields)
             }
-            for l in linesOf(wall) {
+            for l in state.lines.values where !l.gone {
                 guard let a = now[l.a], let b = now[l.b] else { continue }
-                d.add(.line, ["wall": .string(wall), "a": .string(a), "b": .string(b), "text": .string(l.text), "gone": .bool(false)])
+                d.add(.line, l.like.merging(["wall": .string(wall), "a": .string(a), "b": .string(b)]) { $1 })
             }
         }
-        return Array(now.values)
+        return go.compactMap { now[$0.id] }
     }
+
+    /// Cards that were cut are back, on this wall: the same ones, with their history and what was said about them.
+    @discardableResult
+    public func bring(_ cards: [Card], on wall: String, at p: Point) -> [String] {
+        let go = going(cards, wall), from = bounds(go.map(\.box)), z = top(wall) + 1
+        guard !go.isEmpty else { return [] }
+        let ids = Set(go.map(\.id))
+        edit { d in
+            for (i, c) in go.enumerated() {
+                d.card(c.id, [
+                    "wall": .string(wall), "gone": .bool(false), "z": .number(z + Double(i)),
+                    "x": .number(rounded(p.x + c.x - from.x)), "y": .number(rounded(p.y + c.y - from.y)),
+                ])
+                if c.type == .wall { d.wall(c.to, ["gone": .bool(false)]) }
+            }
+            for l in state.lines.values where !l.gone && ids.contains(l.a) && ids.contains(l.b) { d.line(l.id, ["wall": .string(wall)]) }
+        }
+        return go.map(\.id)
+    }
+
+    /// Cards as words, for any other app. A table on its own goes as cells, which a spreadsheet takes.
+    public func words(of cards: [Card]) -> String {
+        let many = cards.count > 1
+        return cards.ordered(reading(60)).map { c in
+            switch c.type {
+            case .table: many ? TableText.markdown(c.text) : c.text
+            case .task: many ? "[\(c.done ? "x" : " ")] \(c.text)" : c.text
+            case .link: many && !c.text.isEmpty ? "\(bare(c.text))\n\(c.url)" : c.url
+            case .palette: c.colors.joined(separator: " ")
+            case .wall: title(c.to)
+            case .image: [c.caption.isEmpty ? c.text : c.caption, c.url].filter { !$0.isEmpty }.joined(separator: "\n")
+            case .ink: ""
+            default: bare(c.text)
+            }
+        }.filter { !$0.isEmpty }.joined(separator: "\n\n")
+    }
+
+    /// Turns a line the other way.
+    public func turn(_ line: Line) { edit { $0.line(line.id, ["a": .string(line.b), "b": .string(line.a)]) } }
 
     /// Takes cards to another wall, below what is there, keeping their places beside each other.
     public func take(_ cards: [Card], from: String, to: String) {

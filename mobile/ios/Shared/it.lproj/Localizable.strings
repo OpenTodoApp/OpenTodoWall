@@ -47,9 +47,12 @@
 "Comments" = "Commenti";
 "Continue" = "Continua";
 "Copy the words" = "Copia il testo";
+"Copy" = "Copia";
 "Create account" = "Crea account";
 "Create" = "Crea";
 "Crop" = "Ritaglia";
+"Cut" = "Taglia";
+"Dashed" = "Tratteggiata";
 "Delete the column" = "Elimina la colonna";
 "Delete the row" = "Elimina la riga";
 "Delete them and sign out" = "Eliminale ed esci";
@@ -105,12 +108,14 @@
 "New column" = "Nuova colonna";
 "New section" = "Nuova sezione";
 "New wall" = "Nuovo muro";
+"No arrows" = "Senza frecce";
 "No walls yet" = "Ancora nessun muro";
 "Nobody said anything yet." = "Nessuno ha ancora detto niente.";
 "Note" = "Nota";
 "Nothing on any wall." = "Niente su nessun muro.";
 "Offline. Changes are kept on this device." = "Senza rete. Le modifiche restano su questo dispositivo.";
 "OK" = "OK";
+"One arrow" = "Una freccia";
 "Open in the browser" = "Apri nel browser";
 "Open its page" = "Apri la sua pagina";
 "Open Wall first and connect it to your server." = "Apri prima Wall e collegalo al tuo server.";
@@ -122,6 +127,7 @@
 "Palette" = "Palette";
 "Password" = "Password";
 "Password, at least 10 characters" = "Password, almeno 10 caratteri";
+"Paste" = "Incolla";
 "Photo" = "Foto";
 "Picture" = "Immagine";
 "Pin" = "Fissa";
@@ -172,6 +178,7 @@
 "The code is in the server’s log, on the line that says “code=”, or it is the one you chose when you installed it." = "Il codice è nel log del server, nella riga con “code=”, oppure è quello che hai scelto durante l’installazione.";
 "The email address or the password is wrong." = "L’indirizzo email o la password non sono giusti.";
 "The one of the .p12 file. Wall does not keep it." = "Quella del file .p12. Wall non la conserva.";
+"The other way" = "Nell'altro verso";
 "The part that stays" = "La parte che resta";
 "The recording could not begin." = "La registrazione non è partita.";
 "The server cannot be reached. Check the connection and try again." = "Il server non risponde. Controlla la connessione e riprova.";
@@ -193,6 +200,7 @@
 "Too large, or cannot be read" = "Troppo grande, o illeggibile";
 "Too many attempts. Wait a minute." = "Troppi tentativi. Aspetta un minuto.";
 "Try the demo" = "Prova la demo";
+"Two arrows" = "Due frecce";
 "Undo" = "Annulla";
 "Unlock" = "Sblocca";
 "Unpin" = "Non fissare più";
