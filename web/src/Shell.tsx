@@ -507,6 +507,10 @@ export function Shell({
       else if (list.length) void addFiles(list, at)
       else addText(e.dataTransfer?.getData('text/uri-list') || e.dataTransfer?.getData('text/plain') || '', at)
     }
+    const copiedAs = (words = '') => {
+      const clip = board.clipped
+      return words && clip && words.replaceAll('\r\n', '\n') === inWords(store, clip.ids) ? clip : undefined
+    }
     const copies = (e: ClipboardEvent) => {
       // Words that are selected on the page of a wall are copied as anywhere.
       if (isField(e) || !e.clipboardData || board.cropping || getSelection()?.toString()) return
@@ -518,7 +522,8 @@ export function Shell({
     }
     const paste = (e: ClipboardEvent) => {
       if (isField(e)) return
-      const clip = clipIn(e.clipboardData?.getData(CLIP) ?? '')
+      // A browser may keep only the words of what was copied: here they are still known.
+      const clip = clipIn(e.clipboardData?.getData(CLIP) ?? '') ?? copiedAs(e.clipboardData?.getData('text/plain'))
       if (clip && board.hasAll(clip)) return board.paste(clip)
       const list = files(e.clipboardData)
       if (list.length) void addFiles(list)
@@ -529,6 +534,10 @@ export function Shell({
     const may = (e: Event) => {
       if (!isField(e) && board.selected.size) e.preventDefault()
     }
+    // And whether something can be pasted where there is no field.
+    const takes = (e: Event) => {
+      if (!isField(e)) e.preventDefault()
+    }
     const all = {
       dragover: over,
       dragleave: leave,
@@ -538,6 +547,7 @@ export function Shell({
       cut: copies,
       beforecopy: may,
       beforecut: may,
+      beforepaste: takes,
     }
     for (const [name, f] of Object.entries(all)) addEventListener(name, f as EventListener)
     return () => {

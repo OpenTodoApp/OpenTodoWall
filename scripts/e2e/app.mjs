@@ -497,6 +497,13 @@ try {
       await rest()
     }
     const pick = (wall) => page.evaluate((w) => window.board.select(window.store.cardsOf(w).filter((c) => c.type !== 'wall').map((c) => c.id)), wall)
+    // What the browser told the app of, for when it fails in one of them.
+    await page.evaluate(() => {
+      window.told = []
+      for (const name of ['beforecopy', 'copy', 'cut', 'beforepaste', 'paste'])
+        addEventListener(name, (e) => setTimeout(() => window.told.push(name)) && window.told.push([...(e.clipboardData?.types ?? [])]))
+    })
+    const told = () => page.evaluate(() => window.told.splice(0))
     await see(pairs)
     await pick(pairs)
     await page.keyboard.press('Control+c')
@@ -504,7 +511,7 @@ try {
     await page.keyboard.press('Control+v')
     await page.waitForTimeout(200)
     const copied = await on(other)
-    check('cards are copied to another wall with the lines between them', copied.cards.length === 2 && copied.lines.join() === 'then' && copied.cards[1].x - copied.cards[0].x === 300, copied)
+    check('cards are copied to another wall with the lines between them', copied.cards.length === 2 && copied.lines.join() === 'then' && copied.cards[1].x - copied.cards[0].x === 300, [copied, await told()])
     check('and the first ones stay', (await on(pairs)).cards.length === 2)
     await page.keyboard.press('Control+x')
     await page.waitForTimeout(400)
@@ -513,7 +520,7 @@ try {
     await page.keyboard.press('Control+v')
     await page.waitForTimeout(200)
     const back = await on(pairs)
-    check('and pasted they are the same cards', back.cards.length === 4 && copied.cards.every((c) => back.cards.some((b) => b.id === c.id)) && back.lines.length === 2, back)
+    check('and pasted they are the same cards', back.cards.length === 4 && copied.cards.every((c) => back.cards.some((b) => b.id === c.id)) && back.lines.length === 2, [back, await told()])
     await page.keyboard.press('Control+z')
     await page.waitForTimeout(400)
 
