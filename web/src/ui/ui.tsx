@@ -23,11 +23,13 @@ export function Button({
   shortcut?: string
   children?: ReactNode
 } & ButtonHTMLAttributes<HTMLButtonElement>) {
+  // On a narrow window the words beside an icon are hidden, and are still its name.
+  const name = label ?? (icon && typeof children === 'string' ? children : undefined)
   return (
     <button
       type="button"
       className={`button${main ? ' main' : ''}`}
-      aria-label={label}
+      aria-label={name}
       aria-keyshortcuts={shortcut}
       data-tip={label}
       {...rest}

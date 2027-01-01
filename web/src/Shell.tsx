@@ -36,6 +36,7 @@ import { Share } from './Share'
 import { Page, partsOf } from './Page'
 import { Shelf, SHELF } from './Shelf'
 import { Side } from './Side'
+import { selection } from './spoken'
 import { Time } from './Time'
 import { Button, Icon } from './ui/ui'
 
@@ -89,6 +90,9 @@ export function Shell({
   /** The picture seen large. */
   const [looking, setLooking] = useState<string | null>(null)
   const spaceAt = useRef(0)
+  /** Which way the Tab key goes, while it does, and whether it goes past the wall: after Escape. */
+  const tabbed = useRef<'on' | 'back' | null>(null)
+  const passing = useRef(false)
   /** The cards whose bar shows how to arrange them. */
   const [arranging, setArranging] = useState('')
   const [welcome, setWelcome] = useState(!guest && !session.demo && !!session.me.welcome)
@@ -494,6 +498,7 @@ export function Shell({
   // Doing
   const remove = () => {
     const n = board?.remove()
+    stage.current?.focus()
     if (n) setToast({ text: t.removed(n), undo: true })
   }
   const tidy = (order: 'reading' | 'colour') => {
@@ -616,7 +621,7 @@ export function Shell({
     [onWall && !page, t.wholeWall, 'map', () => void board?.fit(), '0'],
     [onWall && !page, t.zoomIn, 'plus', () => board?.zoomBy(1.3), '+'],
     [onWall && !page, t.zoomOut, 'minus', () => board?.zoomBy(1 / 1.3), '-'],
-    [onWall && phone, page ? t.asWall : t.asPage, page ? 'map' : 'page', () => (page ? asBoard() : setPage(true))],
+    [onWall, page ? t.asWall : t.asPage, page ? 'map' : 'page', () => (page ? asBoard() : setPage(true))],
     [onWall, t.present, 'screen', present, 'p'],
     [onWall && mayTalk, t.comments, 'comment', () => setBeside('comments'), 'm'],
     [onWall && hasLinks, t.shelf, 'shelf', () => setBeside('shelf')],
@@ -652,14 +657,33 @@ export function Shell({
         return
       }
       if (e.altKey) return
+      const tools = (e.target as Element).closest('[role=toolbar]')
+      if (tools && (e.target as Element).matches(':focus-visible')) {
+        // Left and right go along the tools; Escape goes back to the card.
+        const all = [...tools.querySelectorAll('button')]
+        const by = k === 'arrowleft' ? -1 : k === 'arrowright' ? 1 : 0
+        const i = all.indexOf(e.target as HTMLButtonElement) + by
+        if (by) return does(() => all.at(i % all.length)?.focus())
+        if (k === 'escape' && tools === bar.current && !arranging) return does(() => stage.current?.focus())
+      }
+      if (k === 'contextmenu' || (k === 'f10' && e.shiftKey)) {
+        // Just after a card is selected its tools are there, but hidden until the wall puts them beside it.
+        return bar.current
+          ? does(() => requestAnimationFrame(() => bar.current?.querySelector('button')?.focus()))
+          : undefined
+      }
       if (board.cropping) return k === 'escape' || k === 'enter' ? does(() => board.endCrop(k === 'enter')) : undefined
       if (k === 'escape') {
         if (open) return does(closeFind)
         if (home) return showHome(false)
         if (board.pen) return board.setPen(false)
-        if (board.selected.size || board.line) return board.select([])
+        if (board.selected.size || board.line) {
+          passing.current = true
+          return board.select([])
+        }
         const up = store.door(wall)?.wall
         if (up) void board.visit(up)
+        else passing.current = true
         return
       }
       if (k === '/') return does(() => setOpen('find'))
@@ -669,9 +693,13 @@ export function Shell({
         if (!e.repeat) spaceAt.current = Date.now()
         return does(() => board.hold(true))
       }
-      if (k === 'tab' && !page && document.activeElement === stage.current && (board.selected.size || !e.shiftKey)) {
-        const [last] = board.chosen
-        if (last || !board.selected.size) return does(() => board.step(e.shiftKey))
+      if (k === 'tab') {
+        // Into the wall comes its first card, or the last when one comes from behind.
+        tabbed.current = e.shiftKey ? 'back' : 'on'
+        setTimeout(() => (tabbed.current = null))
+        const isHere = !page && document.activeElement === stage.current && !passing.current
+        if (isHere && (board.selected.size || !e.shiftKey) && board.step(e.shiftKey)) e.preventDefault()
+        return
       }
       if (k === 'enter' && !page && !onButton && board.chosen.length === 1) {
         const c = board.chosen[0]!
@@ -709,6 +737,10 @@ export function Shell({
 
   const chosen = board?.chosen ?? []
   const one = chosen.length === 1 ? chosen[0] : undefined
+  const heard =
+    board && here && !page && !home && !board.writing
+      ? selection(chosen, board.inOrder, store.linesOf(wall), (id) => store.state.walls.get(id)?.title || t.untitled)
+      : ''
   const mayChange = mayEdit && !(chosen.length && chosen.every((c) => c.locked))
   const trail = here ? store.trail(wall) : []
   const time = open === 'time'
@@ -742,13 +774,25 @@ export function Shell({
           tabIndex={0}
           role="application"
           aria-label={title}
+          aria-describedby="wall-keys"
           inert={page || home}
+          onFocus={(e) => {
+            passing.current = false
+            if (e.target === stage.current && tabbed.current && !board?.selected.size)
+              board?.step(tabbed.current === 'back')
+          }}
           onClick={(e) => {
             const tick = (e.target as Element).closest<HTMLElement>('[data-tick]')
             const card = tick?.closest<HTMLElement>('[data-id]')
             if (tick && card) board?.tick(card.dataset.id!, Number(tick.dataset.tick))
           }}
         />
+        <p id="wall-keys" hidden>
+          {t.spoken.keys}
+        </p>
+        <div className="only-read" role="status">
+          {heard}
+        </div>
         {home && board && (
           <Home
             store={store}
@@ -841,7 +885,7 @@ export function Shell({
             )}
             <div className="float">
               {phone && <Button icon="search" label={t.search} onClick={() => setOpen('find')} />}
-              {phone && (
+              {(phone || page) && (
                 <Button
                   icon={page ? 'map' : 'page'}
                   label={page ? t.asWall : t.asPage}
@@ -1270,16 +1314,18 @@ export function Shell({
             onClose={() => setOpen(null)}
           />
         )}
-        {toast && (
-          <div className="toast" role="status">
-            {toast.text}
-            {toast.undo && (
-              <button type="button" onClick={() => (board?.undo(), setToast(null))}>
-                {t.undo}
-              </button>
-            )}
-          </div>
-        )}
+        <div role="status">
+          {toast && (
+            <div className="toast">
+              {toast.text}
+              {toast.undo && (
+                <button type="button" onClick={() => (board?.undo(), setToast(null))}>
+                  {t.undo}
+                </button>
+              )}
+            </div>
+          )}
+        </div>
         {dropping && <div className="dropping">{t.drop}</div>}
         <input
           ref={setChooser}
@@ -1328,9 +1374,11 @@ function Title({ title, fixed, onName }: { title: string; fixed: boolean; onName
   const [editing, setEditing] = useState(false)
   if (!editing)
     return (
-      <button type="button" className="name" aria-current="page" onClick={() => !fixed && setEditing(true)}>
-        {title}
-      </button>
+      <h1>
+        <button type="button" className="name" aria-current="page" onClick={() => !fixed && setEditing(true)}>
+          {title}
+        </button>
+      </h1>
     )
   return (
     <input
@@ -1367,7 +1415,7 @@ function Zoom({ board }: { board: Board }) {
       <button
         type="button"
         className="button"
-        aria-label={t.wholeWall}
+        aria-label={`${Math.round(zoom * 100)}% ${t.wholeWall}`}
         data-tip={t.wholeWall}
         onClick={() => void board.fit()}
       >

@@ -39,6 +39,9 @@ until 1.0, a new 0.x may need a step, and it is written here.
 - **Very large walls:** a wall of 10,000 cards is there in about 2 seconds the first time a device opens it, and moving a
   card on it is smooth. Before, it took from 14 to 24 seconds.
 - **A task ticked right after it was written** on a wall stays ticked; the tick was taken back before.
+- **Without a mouse, and with a screen reader:** <kbd>Tab</kbd> goes from card to card and each is said, with what it is
+  connected to; <kbd>Shift</kbd> <kbd>F10</kbd> goes to what can be done with it, and <kbd>Esc</kbd> then <kbd>Tab</kbd> leave
+  the wall. Any wall can be read as a page on a computer too: find it with <kbd>/</kbd>.
 - **On a phone** a wall read as a page no longer jumps while you scroll, which could make a tap miss its box.
 - **On a phone** the note you write stays above the keyboard, and iOS no longer zooms into it.
 

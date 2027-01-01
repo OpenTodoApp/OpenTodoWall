@@ -1288,12 +1288,21 @@ export class Board {
     this.store.edit((d) => this.carried(this.free).forEach((c) => d.card(c.id, { x: c.x + dx, y: c.y + dy })))
   }
 
-  /** The next card, as one reads the wall: the Tab key. */
-  step(back: boolean) {
-    const cards = [...this.cards].sort(reading(60))
-    if (!cards.length) return
+  private read: { cards: Card[]; now: Card[] } | undefined
+  /** The cards as one reads the wall. */
+  get inOrder(): Card[] {
+    const { cards } = this
+    if (this.read?.cards !== cards) this.read = { cards, now: [...cards].sort(reading(60)) }
+    return this.read.now
+  }
+
+  /** The next card, as one reads the wall: the Tab key. After the last there is none, and Tab goes on to what is beside the
+   * wall. */
+  step(back: boolean): Card | undefined {
+    const cards = this.inOrder
     const i = cards.findIndex((c) => this.selected.has(c.id))
-    const next = cards[(i + (back ? (i < 0 ? 0 : -1) : 1) + cards.length) % cards.length]!
+    const next = i < 0 ? cards.at(back ? -1 : 0) : cards[i + (back ? -1 : 1)]
+    if (!next) return
     this.select([next.id])
     const r = rectOf(next)
     const seen = this.window
@@ -1339,6 +1348,7 @@ export class Board {
       if (shot) Object.assign(shot.style, { flex: 'none', height: `${c.h}px` })
     }
     field.dir = 'auto'
+    field.setAttribute('aria-label', t.spoken.kinds[c.type] ?? t.note)
     const el = this.nodes.get(id)?.el
     if (c.type === 'zone' || !el) {
       field.style.transform = `translate(${c.x + 22}px,${c.y + 14}px)`
