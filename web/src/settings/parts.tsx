@@ -49,11 +49,16 @@ export const Problem = ({ children }: { children?: string }) =>
 /** A small form over the page, to change one thing. It closes once the server took it. */
 export function Ask({
   title,
+  does = t.save,
+  danger,
   onSave,
   onClose,
   children,
 }: {
   title: string
+  /** What its button says. */
+  does?: string
+  danger?: boolean
   onSave: (values: Record<string, string>) => Promise<void>
   onClose: () => void
   children: ReactNode
@@ -92,8 +97,8 @@ export function Ask({
         <Problem>{problem}</Problem>
         <footer>
           <Button onClick={() => dialog.current?.close()}>{t.cancel}</Button>
-          <Button main type="submit" disabled={busy}>
-            {t.save}
+          <Button main type="submit" className={`button main${danger ? ' danger' : ''}`} disabled={busy}>
+            {does}
           </Button>
         </footer>
       </form>

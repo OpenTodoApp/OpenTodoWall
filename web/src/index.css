@@ -463,6 +463,10 @@ dialog.panel :is(header, footer) {
   align-items: center;
   justify-content: space-between;
 }
+.panel .button.danger {
+  color: var(--color-surface);
+  background: var(--color-danger);
+}
 dialog.panel p:empty {
   display: none;
 }
@@ -2214,6 +2218,44 @@ dialog.panel[open]::backdrop,
 }
 .setting.used meter.full::-moz-meter-bar {
   background: var(--color-danger);
+}
+
+/* What would be deleted for good */
+.unused {
+  max-height: 264px;
+  margin: 0;
+  padding: 0 12px;
+  overflow: auto;
+  list-style: none;
+  border: 1px solid var(--color-line);
+  border-radius: 10px;
+}
+.unused li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+}
+.unused li + li {
+  border-top: 1px solid var(--color-line);
+}
+.unused :is(img, .icon) {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 6px;
+  object-fit: cover;
+}
+.unused .icon {
+  padding: 8px;
+  color: var(--color-muted);
+}
+.unused span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* One of a few */

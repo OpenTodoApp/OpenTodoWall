@@ -64,3 +64,27 @@ A section SHALL show the space pictures and files take, and let the owner choose
 
 - **WHEN** a limit outside of these is sent
 - **THEN** the answer is 400 `room`, and nothing changes
+
+### Requirement: Space back
+
+The same section SHALL say how much space pictures and files take that only deleted cards and walls show, and list them, with their size, before they go. They SHALL be deleted, for good, only when the owner confirms, and only those that were listed and are still not used. What was last sent in the past 7 days SHALL stay, as its card may still be on its way.
+
+#### Scenario: A deleted film
+
+- **WHEN** the owner deleted the card of a film of 40 MB that was added a month ago, and confirms
+- **THEN** 40 MB are free, and the card, brought back, has no film
+
+#### Scenario: Used again
+
+- **WHEN** a file on the list is on a card again by the time the owner confirms
+- **THEN** it stays
+
+#### Scenario: Signed out
+
+- **WHEN** someone signed out asks for the list or to delete
+- **THEN** the answer is 401 `signed_out`
+
+#### Scenario: In the demo
+
+- **WHEN** a visitor of the demo asks to delete
+- **THEN** the answer is 403 `demo`

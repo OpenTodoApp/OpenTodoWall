@@ -1,25 +1,42 @@
 import { useEffect, useState } from 'react'
-import { api, type Limits, type Person } from '../api'
+import { api, type Limits, type Person, type UnusedFile } from '../api'
 import { MB } from '../data/files'
 import { sayRefusal } from '../Gate'
 import { t } from '../i18n'
-import { Problem, Row, Section } from './parts'
+import { Button, Icon } from '../ui/ui'
+import { Ask, Problem, Row, Section } from './parts'
 
 const GB = 1024 * MB
 const FILES = [10, 25, 50, 100, 200].map((n) => n * MB)
 const SPACES = [...[5, 10, 25, 50, 100, 250].map((n) => n * GB), 0]
 
 const said = (bytes: number) => {
-  const [n, unit] = bytes < GB ? [bytes / MB, 'MB'] : [bytes / GB, 'GB']
+  const [n, unit] = bytes < GB ? [bytes && Math.max(0.1, bytes / MB), 'MB'] : [bytes / GB, 'GB']
   return `${n.toLocaleString(t.language, { maximumFractionDigits: n < 10 ? 1 : 0 })} ${unit}`
 }
 
 /** How much the server takes, and how much is there. */
-export function Room({ me, onMe, onRoomier }: { me: Person; onMe: (me: Person) => void; onRoomier: () => void }) {
+export function Room({
+  me,
+  onMe,
+  onSaid,
+  onRoomier,
+}: {
+  me: Person
+  onMe: (me: Person) => void
+  onSaid: (text: string) => void
+  onRoomier: () => void
+}) {
   const [now, setNow] = useState<{ used: number; limits: Limits }>()
+  const [unused, setUnused] = useState<UnusedFile[]>([])
+  const [clearing, setClearing] = useState(false)
   const [problem, setProblem] = useState('')
   useEffect(() => {
     api.room().then(setNow, (e) => setProblem(sayRefusal(e)))
+    api.unused().then(
+      ({ files }) => setUnused(files),
+      (e) => setProblem(sayRefusal(e)),
+    )
   }, [])
   if (!now) return <Problem>{problem}</Problem>
   const { used, limits } = now
@@ -44,6 +61,7 @@ export function Room({ me, onMe, onRoomier }: { me: Person; onMe: (me: Person) =
       ))}
     </select>
   )
+  const toFree = said(unused.reduce((sum, f) => sum + f.size, 0))
   const full = limits.space > 0 && used >= limits.space * 0.9
   return (
     <>
@@ -65,6 +83,11 @@ export function Room({ me, onMe, onRoomier }: { me: Person; onMe: (me: Person) =
         <Row name={t.mostSpace} line={t.mostSpaceLine} htmlFor="space" stack>
           {choose('space', SPACES, limits.space, (space) => void change({ space }))}
         </Row>
+        {unused.length > 0 && (
+          <Row name={t.unused(toFree)} line={t.unusedLine}>
+            <Button onClick={() => setClearing(true)}>{t.freeUp}</Button>
+          </Row>
+        )}
       </Section>
       <Section title={t.whatYouAdd}>
         <Row name={t.heavyPhotos} line={t.heavyPhotosLine} stack>
@@ -87,6 +110,36 @@ export function Room({ me, onMe, onRoomier }: { me: Person; onMe: (me: Person) =
         </Row>
       </Section>
       <Problem>{problem}</Problem>
+      {clearing && (
+        <Ask
+          title={t.freeUpTitle(toFree)}
+          does={t.deleteForGood}
+          danger
+          onClose={() => setClearing(false)}
+          onSave={async () => {
+            const { freed } = await api.clearUnused(unused.map((f) => f.hash))
+            setNow(await api.room())
+            setUnused((await api.unused()).files)
+            onSaid(t.freed(said(freed)))
+            onRoomier()
+          }}
+        >
+          <p>{t.freeUpLine}</p>
+          <ul className="unused" tabIndex={0} aria-label={t.filesIn(unused.length)}>
+            {unused.map((f) => (
+              <li key={f.hash}>
+                {f.picture ? (
+                  <img src={`/api/v1/pictures/${f.hash}?small`} alt="" loading="lazy" />
+                ) : (
+                  <Icon name="file" />
+                )}
+                <span dir="auto">{f.name || (f.picture ? t.picture : t.aFile)}</span>
+                <small>{said(f.size)}</small>
+              </li>
+            ))}
+          </ul>
+        </Ask>
+      )}
     </>
   )
 }

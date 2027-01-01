@@ -167,6 +167,7 @@ func TestDemoTakesSmallPictures(t *testing.T) {
 	sum := sha256.Sum256(big)
 	r.want(r.call("PUT", "/api/v1/pictures/"+hex.EncodeToString(sum[:]), string(big)), 413, "too_large")
 	r.want(r.call("PUT", "/api/v1/room", `{"originals":true,"file":104857600,"space":0,"picture":0}`), 403, "demo")
+	r.want(r.call("POST", "/api/v1/room/clear", `{"hashes":[]}`), 403, "demo")
 }
 
 func TestWhoAsks(t *testing.T) {
