@@ -760,9 +760,13 @@ try {
   await page.getByRole('alert').waitFor()
   check('another address takes the password', (await page.getByRole('dialog').count()) === 1)
   await page.getByRole('button', { name: 'Cancel' }).click()
+  // Another language opens the page again, which Playwright's WebKit does not always finish (see revisit).
+  const again = () => ENGINE === 'webkit' && revisit(page)
   await page.getByLabel('Language').selectOption('Italiano')
+  await again()
   await page.getByRole('heading', { name: 'Profilo' }).waitFor()
   await page.getByLabel('Lingua').selectOption('')
+  await again()
   await page.getByRole('heading', { name: 'Profile' }).waitFor()
   await page.setViewportSize({ width: 390, height: 844 })
   await page.getByRole('button', { name: 'Settings' }).first().click()
