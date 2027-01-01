@@ -10,6 +10,11 @@ export interface Waiting {
 }
 
 const STORES = { held: 'key', outbox: 'n', pictures: 'hash', about: 'name' } as const
+/** A file as its bytes. Safari keeps no files in a private window. */
+type Bytes = { bytes: ArrayBuffer; type: string }
+const bytesOf = async (b: Blob): Promise<Bytes> => ({ bytes: await b.arrayBuffer(), type: b.type })
+const fileOf = (b: Blob | Bytes) => (b instanceof Blob ? b : new Blob([b.bytes], { type: b.type }))
+
 type StoreName = keyof typeof STORES
 type Held = Change & { key: string }
 type Sent = Change & { n: number }
@@ -17,7 +22,7 @@ type Sent = Change & { n: number }
 const done = (tx: IDBTransaction) =>
   new Promise<void>((ok, no) => {
     tx.oncomplete = () => ok()
-    tx.onabort = tx.onerror = () => no(tx.error)
+    tx.onabort = () => no(tx.error) // an error ends here too, and only now says which
   })
 
 const answer = <T>(r: IDBRequest<T>) =>
@@ -26,10 +31,36 @@ const answer = <T>(r: IDBRequest<T>) =>
     r.onerror = () => no(r.error)
   })
 
+export const LEFT = ' left by '
+/** What windows that are gone could not write to the database of this name (Store.leave). */
+export function leftBy(db: string): [string, Change[]][] {
+  try {
+    return Object.keys(localStorage)
+      .filter((name) => name.startsWith(db + LEFT))
+      .map((name) => [name, JSON.parse(localStorage.getItem(name)!) as Change[]])
+  } catch {
+    return [] // no storage
+  }
+}
+
 export class DB {
-  private constructor(private readonly db: IDBDatabase) {}
+  private constructor(
+    private db: IDBDatabase,
+    readonly name: string,
+  ) {
+    // Safari closes a database by itself at times, when the app was in the background.
+    db.onclose = () =>
+      void DB.connect(this.name).then(
+        (again) => (this.db = again),
+        () => {},
+      )
+  }
 
   static async open(name = 'wall'): Promise<DB> {
+    return new DB(await DB.connect(name), name)
+  }
+
+  private static async connect(name: string): Promise<IDBDatabase> {
     const r = indexedDB.open(name, 1)
     r.onupgradeneeded = () => {
       for (const [store, keyPath] of Object.entries(STORES))
@@ -37,7 +68,7 @@ export class DB {
     }
     const db = await answer(r)
     db.onversionchange = () => db.close()
-    return new DB(db)
+    return db
   }
 
   private tx(names: StoreName[], mode: IDBTransactionMode = 'readwrite') {
@@ -49,7 +80,7 @@ export class DB {
   }
 
   /** Keeps changes; those made here also wait for the server. */
-  async keep(changes: Change[], mine: boolean, seq?: number) {
+  async keep(changes: Change[], mine: boolean, upTo?: { seq: number; last: string }) {
     const tx = this.tx(['held', 'outbox', 'about'])
     const held = tx.objectStore('held')
     for (const c of changes) {
@@ -60,7 +91,7 @@ export class DB {
       }
       if (mine) tx.objectStore('outbox').add(c)
     }
-    if (seq !== undefined) tx.objectStore('about').put({ name: 'seq', value: seq })
+    if (upTo) for (const [name, value] of Object.entries(upTo)) tx.objectStore('about').put({ name, value })
     await done(tx)
   }
 
@@ -72,6 +103,16 @@ export class DB {
   async sent(changes: Sent[]) {
     const tx = this.tx(['outbox'])
     for (const c of changes) tx.objectStore('outbox').delete(c.n)
+    await done(tx)
+  }
+
+  /** Everything here waits for the server once more: it has lost some of it (Sync.pull). */
+  async sendAll() {
+    const tx = this.tx(['held', 'outbox'])
+    const all = tx.objectStore('held').getAll() as IDBRequest<Held[]>
+    all.onsuccess = () => {
+      for (const { key: _, seq: __, ...c } of all.result) tx.objectStore('outbox').add(c)
+    }
     await done(tx)
   }
 
@@ -103,14 +144,23 @@ export class DB {
     await done(tx)
   }
 
-  pictures(): Promise<Waiting[]> {
-    return answer<Waiting[]>(this.tx(['pictures'], 'readonly').objectStore('pictures').getAll())
+  async pictures(): Promise<Waiting[]> {
+    type Kept = { hash: string; file: Blob | Bytes; small?: Blob | Bytes }
+    const kept = await answer<Kept[]>(this.tx(['pictures'], 'readonly').objectStore('pictures').getAll())
+    return kept.map(({ hash, file, small }) => ({ hash, file: fileOf(file), small: small && fileOf(small) }))
   }
 
-  async addPicture(p: Waiting) {
-    const tx = this.tx(['pictures'])
-    tx.objectStore('pictures').put(p)
-    await done(tx)
+  async addPicture({ hash, file, small }: Waiting) {
+    const put = async (p: object) => {
+      const tx = this.tx(['pictures'])
+      tx.objectStore('pictures').put(p)
+      await done(tx)
+    }
+    try {
+      await put({ hash, file, small })
+    } catch {
+      await put({ hash, file: await bytesOf(file), small: small && (await bytesOf(small)) })
+    }
   }
 
   async pictureSent(hash: string) {
@@ -125,6 +175,7 @@ export class DB {
     const tx = this.tx(names)
     for (const name of names) tx.objectStore(name).clear()
     await done(tx)
+    for (const [name] of leftBy(this.name)) localStorage.removeItem(name)
   }
 
   close() {

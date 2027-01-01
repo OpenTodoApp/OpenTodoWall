@@ -40,7 +40,7 @@ const big = (text: string, x: number, y: number, w: number): Piece => ({
 const columns = (lines: string[], y: number, papers: string[] = []) =>
   lines.flatMap((line, i): Piece[] => {
     const n = Math.floor(i / 2)
-    if (i % 2 === 0) return [{ key: `c${n}`, type: 'zone', text: line, x: n * 344, y, w: 320 }]
+    if (i % 2 === 0) return [{ key: `c${n}`, type: 'zone', text: line, x: n * 338, y, w: 314 }]
     return line
       .split('|')
       .map((text, k) => ({ key: `c${n}-${k}`, column: `c${n}`, type: 'note', text, color: papers[n] ?? '' }))

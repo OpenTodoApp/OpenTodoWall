@@ -5,6 +5,37 @@ until 1.0, a new 0.x may need a step, and it is written here.
 
 ## Unreleased
 
+- **Columns:** sections that keep their cards one under the other. Drag a card in and the others make room; a note that
+  grows moves those under it. Columns from Milanote stay columns.
+- **Bold, italic, struck-through words and links** in notes, with <kbd>⌘B</kbd>, <kbd>⌘I</kbd>, <kbd>⌘⇧X</kbd> and
+  <kbd>⌘K</kbd> or the bar over the note. Paste an address on a word to link it. What you copy from a page, and what comes
+  from Milanote and Markdown, keeps its look.
+- **Pictures up close:** press <kbd>Space</kbd> to see one as large as the window, and go through the others with the
+  arrows. Crop a picture on the wall, without losing the rest of it. Write a caption under it.
+- **Arrange:** line cards up, give them the same room, put them in front or behind (<kbd>]</kbd> and <kbd>[</kbd>), and lock
+  one so that it stays: a background, a floor plan.
+- **A better pen:** six colours, three widths, a highlighter and an eraser (<kbd>E</kbd>); with <kbd>Shift</kbd> the line is
+  straight. What you drew stays selected when you are done, and you can press the cards a drawing goes around.
+- **All walls** (<kbd>W</kbd>): every wall as it is now, the last one worked on first. Pin the ones you want at the top,
+  duplicate or delete them from there. Opened again, Wall goes on where you left it.
+- **One field for everything** (<kbd>⌘K</kbd> or <kbd>/</kbd>): go to a wall by its name, do anything the app does, or find a
+  card.
+- Cards come and go softly, a wall goes on for a moment after your finger, and the tools name their keys when you rest on
+  them. All of it is still if your device asks for less motion.
+- Drag a card to the edge of the window and the wall moves on. Cards glide to their places.
+- **Packages for Debian, Ubuntu and Fedora,** with a service, and a button that deploys to Render.
+- **Dokploy's template** works on the address Dokploy gives it, which has no https until you turn it on.
+- **Safari and Firefox:** every change is now tried in the engines of both. Pictures can be added in a private window of
+  Safari, and a pinch on a Mac's trackpad zooms the wall there instead of the page.
+- **Nothing you write gets lost:** closing the page in the middle of a note keeps it. When two people write in one note at
+  the same time, both stay. On a device without room left, changes go straight to the server.
+- **A slow or silent server** no longer keeps Wall from opening: after a moment it opens with what is on the device.
+- **Undoing a duplicate** takes the copy away; before, a card duplicated stayed.
+- **After going back to a backup** the server gets back from your devices what the copy did not have.
+- **A task ticked right after it was written** on a wall stays ticked; the tick was taken back before.
+- **On a phone** a wall read as a page no longer jumps while you scroll, which could make a tap miss its box.
+- **On a phone** the note you write stays above the keyboard, and iOS no longer zooms into it.
+
 ## 0.1.0 - 2026-12-31
 
 - **Your wall.** Notes, lists, headlines, pictures, colours, links, drawings, sections and walls inside walls, on a

@@ -1,4 +1,5 @@
 import { isNear } from './board/colour'
+import { bare } from './board/inline'
 import type { Card } from './data/model'
 import type { Store } from './data/store'
 
@@ -53,6 +54,18 @@ export const colourNamed = (word: string): string | undefined => NAMES[word.trim
 /** Letters without case and accents: "caffe" finds "Caffè". */
 const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 
+/** Those with a word that begins with each word written, the ones that begin with what is written first. */
+export function matching<T>(all: T[], query: string, name: (one: T) => string): T[] {
+  const whole = plain(query).trim()
+  if (!whole) return all
+  const words = whole.split(/\s+/)
+  return all
+    .map((one) => ({ one, name: plain(name(one)) }))
+    .filter((o) => words.every((w) => ` ${o.name}`.includes(` ${w}`)))
+    .sort((a, b) => Number(b.name.startsWith(whole)) - Number(a.name.startsWith(whole)))
+    .map((o) => o.one)
+}
+
 export interface Found {
   card: Card
   wall: string
@@ -71,7 +84,10 @@ export function find(store: Store, query: string, color?: string): Found[] {
     let ok = open.get(card.wall)
     if (ok === undefined) open.set(card.wall, (ok = store.isOpen(card.wall)))
     if (!ok) continue
-    const text = card.type === 'wall' ? (store.state.walls.get(card.to)?.title ?? '') : card.text.replaceAll('\t', '  ')
+    const text =
+      card.type === 'wall'
+        ? (store.state.walls.get(card.to)?.title ?? '')
+        : bare([card.text, card.caption].filter(Boolean).join('\n')).replaceAll('\t', '  ')
     const all = plain(`${text} ${card.url} ${card.type === 'palette' ? card.colors.join(' ') : ''}`)
     if ((wanted && isNear(card.colors, wanted)) || (!color && words.length > 0 && words.every((w) => all.includes(w))))
       found.push({ card, wall: card.wall, text })

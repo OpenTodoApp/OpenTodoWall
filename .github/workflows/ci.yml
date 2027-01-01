@@ -74,13 +74,40 @@ jobs:
           ./scripts/try-deploy.sh opentodowall
       - name: The installer, and the commands of docs/server.md
         run: ./scripts/try-install.sh opentodowall
-  app:
-    name: App (two devices in a browser)
+  packages:
+    name: Linux packages (install, update, remove)
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      # The package is the release's, but for the web app, which the service does not need to start.
+      - env:
+          CGO_ENABLED: '0'
+        run: |
+          mkdir -p web/dist dist && touch web/dist/.keep
+          for arch in amd64 arm64; do
+            for program in opentodowall otw; do GOARCH=$arch go build -o "dist/$program-linux-$arch" "./cmd/$program"; done
+          done
+          ./scripts/release/linux-packages.sh 0.0.1 dist
+      - run: ./scripts/check-packages.sh dist/opentodowall_0.0.1_amd64.deb
+  app:
+    name: App (two devices in ${{ matrix.engine }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, firefox, webkit] # webkit is the engine of Safari
     container: mcr.microsoft.com/playwright:v1.56.1-noble@sha256:f1e7e01021efd65dd1a2c56064be399f3e4de00fd021ac561325f2bfbb2b837a
     env:
       SHOTS: shots
+      ENGINE: ${{ matrix.engine }}
+      HOME: /root # Firefox starts only in a home of its own
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -98,11 +125,11 @@ jobs:
       - run: go build -buildvcs=false -o opentodowall ./cmd/opentodowall
       - run: npm i -g --no-audit --no-fund playwright@"$(cat .playwright-version)"
       - name: Every feature, on a computer and on a phone
-        run: export PLAYWRIGHT="$(npm root -g)/playwright"; node scripts/e2e/app.mjs && node scripts/e2e/demo.mjs && node scripts/e2e/family.mjs && node scripts/e2e/guests.mjs && node scripts/e2e/bring.mjs
+        run: export PLAYWRIGHT="$(npm root -g)/playwright"; node scripts/e2e/app.mjs && node scripts/e2e/demo.mjs && node scripts/e2e/family.mjs && node scripts/e2e/guests.mjs && node scripts/e2e/bring.mjs && node scripts/e2e/touch.mjs && node scripts/e2e/safe.mjs
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: shots
+          name: shots-${{ matrix.engine }}
           path: shots
           retention-days: 7
   specs:

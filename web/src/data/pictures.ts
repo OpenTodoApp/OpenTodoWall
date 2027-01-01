@@ -23,6 +23,8 @@ type Level = 'tiny' | 'small'
 export class Pictures {
   /** Told when a bitmap asked for has arrived. */
   onLoad: () => void = () => {}
+  /** The small walls of the first page, which wait for pictures too. */
+  readonly waiting = new Set<() => void>()
   private urls = new Map<string, { file: string; small: string }>()
   private blobs = new Map<string, { file: Blob; small?: Blob }>()
   private bitmaps: Record<Level, Map<string, ImageBitmap>> = { tiny: new Map(), small: new Map() }
@@ -142,6 +144,7 @@ export class Pictures {
         this.asked.delete(`small ${oldest}`)
       }
       this.onLoad()
+      for (const tell of this.waiting) tell()
     } catch {
       // Not here, and no network: asked for again in a while.
       setTimeout(() => this.asked.delete(`${level} ${hash}`), 10_000)

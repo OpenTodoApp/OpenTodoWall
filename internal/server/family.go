@@ -419,7 +419,8 @@ func text(h store.Held) string {
 // card compares one card with its task. What changed since they last agreed wins; when both did, OpenTodo's.
 func (c *comparing) card(ctx context.Context, id string, f map[string]store.Held, was store.Agreed, known bool) error {
 	title, done, taskID := strings.TrimSpace(text(f["text"])), string(f["done"].Value) == "true", text(f["task"])
-	if taskID == "" {
+	made := taskID == ""
+	if made {
 		if title == "" {
 			return nil // still being written
 		}
@@ -482,7 +483,7 @@ func (c *comparing) card(ctx context.Context, id string, f map[string]store.Held
 		}
 	}
 	now := store.Agreed{Task: taskID, Title: t.Title, Done: t.Done(), Due: t.Day()}
-	if known && now == was {
+	if known && !made && now == was {
 		return nil
 	}
 	return ours(c.Store.Agree(ctx, id, now))

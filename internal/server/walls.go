@@ -46,8 +46,8 @@ func (s *Server) wallRoutes() {
 // schema is what can be written: the fields of each kind of thing. Only ever added to; the app's half is
 // web/src/data/model.ts.
 var schema = map[string]map[string]bool{
-	"wall": fields("title", "gone"),
-	"card": fields("wall", "type", "x", "y", "w", "h", "z", "gone", "text", "color", "picture", "colors", "url", "to", "path", "size", "task", "done", "due", "file"),
+	"wall": fields("title", "gone", "pinned"),
+	"card": fields("wall", "type", "x", "y", "w", "h", "z", "gone", "text", "color", "picture", "colors", "url", "to", "path", "size", "task", "done", "due", "file", "crop", "caption", "locked", "stroke"),
 	"line": fields("wall", "a", "b", "text", "gone"),
 	// guest is the server's to say; when is the time it was written, in milliseconds.
 	"comment": fields("wall", "card", "text", "by", "when", "done", "gone", "guest"),
@@ -146,11 +146,27 @@ func (s *Server) changes(w http.ResponseWriter, r *http.Request, _ *visitor) err
 	if err != nil {
 		return err
 	}
+	// A device that saw more than there is, or something else, asks a server that went back to a backup: it gets everything,
+	// and sends what it has.
+	again := false
+	if seq > 0 {
+		known, err := s.Store.Last(r.Context(), seq, r.URL.Query().Get("last"))
+		if err != nil {
+			return err
+		}
+		if !known {
+			seq, again = 0, true
+		}
+	}
 	list, more, err := s.Store.Since(r.Context(), seq, maxPage)
 	if err != nil {
 		return err
 	}
-	s.answer(w, http.StatusOK, map[string]any{"changes": list, "more": more})
+	page := map[string]any{"changes": list, "more": more}
+	if again {
+		page["again"] = true
+	}
+	s.answer(w, http.StatusOK, page)
 	return nil
 }
 

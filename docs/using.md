@@ -15,11 +15,18 @@ it. To use a wall of your own as a template, press **Duplicate this wall** at th
   else is saved with its name.
 - **Links:** paste one. The card shows its address; Wall never visits the page.
 - **Notes:** double-click where you want to write, or press <kbd>N</kbd>. `# ` makes a heading, `- ` a bullet and `[ ] ` a box
-  to tick.
+  to tick. Select some words for **bold** (<kbd>Ctrl</kbd> or <kbd>⌘</kbd> with <kbd>B</kbd>), *italic* (<kbd>I</kbd>) or a link
+  (<kbd>K</kbd>), or paste an address on them. They are written as in Markdown: `**bold**`, `*italic*`, `~~gone~~`,
+  `[name](https://…)`.
 - **Tables:** press **Table** or <kbd>B</kbd>, or paste cells from a spreadsheet. <kbd>Tab</kbd> goes to the next cell and
   <kbd>Enter</kbd> to the one below, and both add what is missing at the end. The first row holds the names. A row or a column
   you empty goes away. With a table selected, **Download** saves it for a spreadsheet (CSV).
-- **Drawings:** <kbd>D</kbd>, then draw. <kbd>Esc</kbd> when you are done.
+- **Drawings:** <kbd>D</kbd>, then draw, with the colour and the width you choose at the bottom. <kbd>Shift</kbd> makes a
+  straight line, <kbd>E</kbd> takes the eraser. <kbd>Esc</kbd> when you are done. Once you draw with a pen, a finger moves the
+  wall.
+
+Select a picture to **crop** it, to write a **caption** under it, or to see it as large as the window (<kbd>Space</kbd>, or press
+it twice), where the arrows go to the next one. The file stays whole: crop it again and the rest is there.
 
 Select a note to give it another paper: white, yellow, blue, green or pink.
 
@@ -27,6 +34,12 @@ Select a note to give it another paper: white, yellow, blue, green or pink.
 
 Drag with <kbd>Space</kbd> held, scroll, or use two fingers. Zoom with <kbd>Ctrl</kbd> or <kbd>⌘</kbd> and the wheel, by
 pinching, or with <kbd>+</kbd> and <kbd>-</kbd>. <kbd>0</kbd> shows the whole wall.
+
+## Arrange them
+
+Select some cards and press **Arrange** to line them up by an edge or their middles, or to give them the same room. There
+you also put a card in front of the others or behind them (<kbd>]</kbd> and <kbd>[</kbd>), and **lock** it: it stays where it
+is when you drag, tidy up or select all, as a background does. Press it to unlock it.
 
 ## Connect cards
 
@@ -37,6 +50,13 @@ the line. Select a line to give it a name.
 
 Select some cards and press **Section**: they get a frame with a name, and move together. Sections are also the titles of
 the page on a phone, and the steps of a [presentation](sharing.md#present).
+
+## Columns
+
+Press **Column** for a section that keeps its cards in order: one under the other, as wide as the column. Drag a card into
+it and the others make room; drag it to the next column and the gap closes. With a card of a column selected,
+<kbd>N</kbd> writes the next one, and the arrows up and down change its place. Select some cards, or a section, and press
+**Column** to make one of them; press it again and it is a section where you place cards as you like.
 
 ## Walls inside walls
 
@@ -50,9 +70,18 @@ A deleted wall waits in **Deleted walls** at the side, where it can be restored.
 <kbd>T</kbd> puts the wall in columns, <kbd>C</kbd> sorts it by colour. With cards selected, only those move. One undo puts
 everything back where it was.
 
-## Search
+## All your walls
 
-<kbd>/</kbd> searches every wall, by word or by colour: write “blue”, or press a dot. With a picture selected, **Similar** finds
+**All walls** at the side, or <kbd>W</kbd>, shows each as it is now, the last one worked on first. The dots beside a name pin a
+wall at the top, duplicate it or delete it.
+
+## Search, and do anything
+
+<kbd>/</kbd>, or <kbd>Ctrl</kbd> or <kbd>⌘</kbd> with <kbd>K</kbd>, opens one field for everything. Write the first letters of a
+wall to go there, or of what you want to do, such as “tidy” or “align”: the arrows choose and <kbd>Enter</kbd> does it, and the
+key beside it is quicker next time.
+
+It searches the cards of every wall too, by word or by colour: write “blue”, or press a dot. With a picture selected, **Similar** finds
 those with the same colours, and **Take its colours** puts its palette on the wall.
 
 ## History
@@ -89,14 +118,15 @@ That file comes back in the same way: drop it on a wall. [Bring what you have](i
 | --- | --- | --- | --- |
 | <kbd>N</kbd> | Note | <kbd>T</kbd> | Tidy up |
 | <kbd>L</kbd> | List | <kbd>C</kbd> | Tidy up by colour |
-| <kbd>H</kbd> | Headline | <kbd>/</kbd> | Search |
-| <kbd>B</kbd> | Table | | |
-| <kbd>D</kbd> | Draw | <kbd>0</kbd> | The whole wall |
+| <kbd>H</kbd> | Headline | <kbd>/</kbd> | Search, and do anything |
+| <kbd>B</kbd> | Table | <kbd>]</kbd> <kbd>[</kbd> | To the front, to the back |
+| <kbd>D</kbd> <kbd>E</kbd> | Draw, erase | <kbd>0</kbd> | The whole wall |
 | <kbd>K</kbd> | Task, with OpenTodo connected | <kbd>+</kbd> <kbd>-</kbd> | Zoom |
 | <kbd>M</kbd> | Comments | <kbd>P</kbd> | Present |
+| <kbd>W</kbd> | All walls | | |
 | <kbd>Enter</kbd> | Write in a card, or open a wall | <kbd>Tab</kbd> | The next card |
 | <kbd>Delete</kbd> | Delete | Arrows | Move what is selected; further with <kbd>Shift</kbd> |
-| <kbd>Space</kbd> and drag | Move around | <kbd>Esc</kbd> | Let go, then out to the wall around |
+| <kbd>Space</kbd> | See a picture large; held, drag to move around | <kbd>Esc</kbd> | Let go, then out to the wall around |
 
 With <kbd>Ctrl</kbd> or <kbd>⌘</kbd>: <kbd>Z</kbd> undo, <kbd>Shift</kbd> <kbd>Z</kbd> redo, <kbd>D</kbd> duplicate, <kbd>A</kbd>
 select all. Hold <kbd>Alt</kbd> while dragging to put a card down without it lining up with the others, and <kbd>Shift</kbd>

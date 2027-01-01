@@ -1,18 +1,27 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
-import { linked, table } from './board/cards'
+import { table } from './board/cards'
 import { contentOf } from './board/paint'
 import { gridOf } from './board/grid'
 import { naturalWidth } from './board/table'
 import { headed, inside, reading, wordsOf } from './board/geometry'
+import { bare, runsOf } from './board/inline'
 import { styleOf, toggleLine } from './board/text'
+import { pasted, pressed } from './board/writing'
+import { cropOf, partStyle } from './board/crop'
+import { Marks } from './ui/Marks'
 import type { Card } from './data/model'
+import { merge } from './data/merge'
 import { about, aboutLine } from './data/files'
 import type { Pictures } from './data/pictures'
 import type { Store } from './data/store'
 import { t } from './i18n'
 import { isDark } from './board/colour'
 import { Icon } from './ui/ui'
+
+/** From so many cards on, those out of sight are not laid out until they come near. The heights they are given meanwhile are
+ * a guess, and the page moves a little when the real ones come. */
+const MANY = 300
 
 /** A wall as a page, for a phone and for whoever listens to it: the same cards in reading order, section by section. */
 export function Page({
@@ -64,15 +73,28 @@ export function Page({
     switch (c.type) {
       case 'image':
         return (
-          <button
-            key={c.id}
-            type="button"
-            className="card card-image"
-            onClick={() => onPicture(c.id)}
-            style={{ aspectRatio: `${c.w}/${c.h}`, backgroundColor: c.colors[0] }}
-          >
-            <img src={pictures.url(c.picture, true)} alt={c.text || t.picture} loading="lazy" decoding="async" />
-          </button>
+          <figure key={c.id} className="card card-image">
+            <button
+              type="button"
+              className="shot"
+              data-picture={c.id}
+              onClick={() => onPicture(c.id)}
+              style={{ aspectRatio: `${c.w}/${c.h}`, backgroundColor: c.colors[0] }}
+            >
+              <img
+                src={pictures.url(c.picture, cropOf(c).w > 0.5)}
+                alt={c.caption || c.text || t.picture}
+                loading="lazy"
+                decoding="async"
+                style={partStyle(c)}
+              />
+            </button>
+            {c.caption && (
+              <figcaption dir="auto">
+                <Words text={c.caption} />
+              </figcaption>
+            )}
+          </figure>
         )
       case 'palette':
         return (
@@ -90,7 +112,7 @@ export function Page({
         )
       case 'ink':
         return (
-          <div key={c.id} className="card card-ink">
+          <div key={c.id} className={`card card-ink ink-${c.color} stroke-${c.stroke}`}>
             <svg viewBox={`0 0 ${c.size}`} style={{ maxHeight: 240, maxWidth: c.w }} role="img" aria-label={t.drawing}>
               <path d={c.path} />
             </svg>
@@ -175,19 +197,7 @@ export function Page({
             }}
           />
         ) : writing === c.id ? (
-          <textarea
-            key={c.id}
-            className="card card-note"
-            autoFocus
-            dir="auto"
-            defaultValue={c.text}
-            rows={c.text.split('\n').length + 1}
-            onBlur={(e) => {
-              const text = e.target.value.trimEnd()
-              store.edit((d) => d.card(c.id, text.trim() ? { text } : { gone: true }))
-              setWriting(null)
-            }}
-          />
+          <NoteField key={c.id} id={c.id} color={c.color} store={store} onDone={() => setWriting(null)} />
         ) : (
           <Note
             key={c.id}
@@ -205,7 +215,7 @@ export function Page({
   }
 
   return (
-    <div className="page">
+    <div className={`page${all.length > MANY ? ' many' : ''}`}>
       {parts.map(({ zone, blocks }) => {
         const shown = blocks.map((b) => b.map(card)).filter((b) => b.some(Boolean))
         if (found && !shown.length) return null
@@ -267,6 +277,64 @@ function TableCard({ card, readonly, onWrite }: { card: Card; readonly: boolean;
   )
 }
 
+const Words = ({ text }: { text: string }) =>
+  runsOf(text).map(({ text, bold, italic, strike, url }, i) => {
+    let el: React.ReactNode = text
+    if (bold) el = <strong>{el}</strong>
+    if (italic) el = <em>{el}</em>
+    if (strike) el = <s>{el}</s>
+    return url ? (
+      <a key={i} href={url} target="_blank" rel="noopener noreferrer">
+        {el}
+      </a>
+    ) : (
+      <Fragment key={i}>{el}</Fragment>
+    )
+  })
+
+/** The words of a note while they are written. Leaving the page keeps them, and what someone else writes meanwhile stays. */
+function NoteField({ id, color, store, onDone }: { id: string; color: string; store: Store; onDone: () => void }) {
+  const field = useRef<HTMLTextAreaElement>(null)
+  const [first] = useState(() => store.state.cards.get(id)!.text)
+  const before = useRef(first)
+  const keep = useCallback(
+    (last: boolean) => {
+      const text = field.current!.value.trimEnd()
+      const now = (store.state.cards.get(id)?.text ?? '').trimEnd()
+      if (text.trim()) store.edit((d) => d.card(id, { text: merge(before.current.trimEnd(), text, now) }))
+      else if (last) store.edit((d) => d.card(id, { gone: true }))
+      before.current = text
+    },
+    [id, store],
+  )
+  useEffect(() => {
+    const leave = () => keep(false)
+    store.leaving.add(leave)
+    return () => void store.leaving.delete(leave)
+  }, [store, keep])
+  return (
+    <div className="written-note">
+      <div className="float marks" role="toolbar" aria-label={t.edit}>
+        <Marks />
+      </div>
+      <textarea
+        ref={field}
+        className={`card card-note${color ? ` paper-${color}` : ''}`}
+        autoFocus
+        onKeyDown={(e) => (e.key === 'Escape' ? e.currentTarget.blur() : pressed(e.nativeEvent, e.currentTarget))}
+        onPaste={(e) => pasted(e.nativeEvent, e.currentTarget)}
+        dir="auto"
+        defaultValue={first}
+        rows={first.split('\n').length + 1}
+        onBlur={() => {
+          keep(true)
+          onDone()
+        }}
+      />
+    </div>
+  )
+}
+
 function Note({
   card,
   readonly,
@@ -290,7 +358,7 @@ function Note({
           if (style === 'heading')
             return (
               <h3 key={i} dir="auto">
-                {text}
+                <Words text={text} />
               </h3>
             )
           const done = style === 'done'
@@ -303,26 +371,14 @@ function Note({
                   className="tick"
                   role="checkbox"
                   aria-checked={done}
-                  aria-label={text}
+                  aria-label={bare(text)}
                   disabled={readonly}
                   onClick={() => onTick(i)}
                 >
                   <Icon name="check" />
                 </button>
               )}
-              <span>
-                {text
-                  ? linked(text).map((part, k) =>
-                      typeof part === 'string' ? (
-                        part
-                      ) : (
-                        <a key={k} href={(part as HTMLAnchorElement).href} target="_blank" rel="noopener noreferrer">
-                          {part.textContent}
-                        </a>
-                      ),
-                    )
-                  : ' '}
-              </span>
+              <span>{text ? <Words text={text} /> : ' '}</span>
             </p>
           )
         })}

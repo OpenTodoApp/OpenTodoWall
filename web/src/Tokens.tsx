@@ -48,7 +48,7 @@ export function Tokens() {
       {all.map((token) => (
         <div key={token.id}>
           <p>
-            {token.name}
+            {token.phone ? t.phoneKey(token.name) : token.name}
             <br />
             <small>{token.used ? t.lastUsed(day(new Date(token.used * 1000))) : t.neverUsed}</small>
           </p>

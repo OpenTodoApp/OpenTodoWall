@@ -3,7 +3,7 @@
 import { createServer } from 'node:http'
 import { readFileSync } from 'node:fs'
 import { addressFor, originOf, pressed } from '../../extension/add.js'
-import { enter, HOME, start } from './server.mjs'
+import { revisit, ENGINE, enter, HOME, start, hear } from './server.mjs'
 
 const shots = process.env.SHOTS
 let failed = 0
@@ -64,7 +64,7 @@ try {
   const first = await app.browser.newContext({ viewport: { width: 1280, height: 800 }, locale: 'en-GB' })
   const page = await first.newPage()
   page.setDefaultTimeout(6000)
-  page.on('pageerror', (e) => errors.push(e.message))
+  hear(page, errors)
   const shot = async (p, name) => {
     if (!shots) return
     await p.waitForTimeout(350)
@@ -181,15 +181,30 @@ try {
 
   const phone = await (await app.browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, colorScheme: 'dark', locale: 'it-IT' })).newPage()
   phone.setDefaultTimeout(6000)
-  phone.on('pageerror', (e) => errors.push(e.message))
+  hear(phone, errors)
   await phone.addInitScript(() => (window.wallTest = true))
+  // Where a box on the page is, in every frame until it is ticked
+  await phone.addInitScript(() => {
+    window.places = []
+    const look = () => {
+      const box = document.querySelector('.page [aria-label="Order the lamps"]')
+      const y = box && Math.round(box.getBoundingClientRect().y + document.querySelector('.page').scrollTop)
+      if (box?.ariaChecked === 'true') return
+      if (box && !window.places.includes(y)) window.places.push(y)
+      requestAnimationFrame(look)
+    }
+    look()
+  })
   await phone.goto(HOME)
   await phone.getByLabel('Indirizzo email').fill('ada@example.com')
   await phone.getByLabel('Password').fill('correct horse battery')
   await phone.keyboard.press('Enter')
   await phone.waitForFunction(() => window.board?.wall)
   await phone.getByRole('checkbox', { name: 'Order the lamps' }).click()
-  check('ticked on the phone, done in OpenTodo', await until(() => [...tasks.values()].find((t) => t.title === 'Order the lamps').completed_at))
+  const places = await phone.evaluate(() => window.places)
+  check('the page is there at once, and does not move under the finger', places.length === 1, places)
+  check('ticked on the phone, done in OpenTodo', await until(() => [...tasks.values()].find((t) => t.title === 'Order the lamps').completed_at),
+    { tasks: [...tasks.values()].filter((t) => t.title === 'Order the lamps'), phone: await phone.evaluate(() => [...window.store.state.cards.values()].filter((c) => c.text === 'Order the lamps').map((c) => [c.done, c.task, window.store.state.at(c.id, 'done')])) })
   await shot(phone, 'family-phone')
   await phone.getByRole('button', { name: 'Muri' }).first().click()
   await shot(phone, 'family-phone-side')
@@ -204,30 +219,32 @@ try {
   await phone.getByText('Call the carpenter').click()
   check('added from the shelf on the phone', await phone.evaluate(() => window.store.cardsOf(window.board.wall).some((c) => c.task === 't1')))
 
-  // Shared from another app of the phone: it sends a form, which the service worker takes
-  await phone.evaluate(() => navigator.serviceWorker.ready)
-  await phone.reload()
-  await phone.waitForFunction(() => window.board?.wall && navigator.serviceWorker.controller)
-  await phone.evaluate(async () => {
-    const form = Object.assign(document.createElement('form'), { method: 'POST', action: '/add', enctype: 'multipart/form-data' })
-    const text = Object.assign(document.createElement('input'), { name: 'text', value: 'Lampada https://example.com/shared' })
-    const files = Object.assign(document.createElement('input'), { type: 'file', name: 'pictures' })
-    const list = new DataTransfer()
-    list.items.add(new File([await (await fetch('/icon-192.png')).blob()], 'lampada.png', { type: 'image/png' }))
-    files.files = list.files
-    form.append(text, files)
-    document.body.append(form)
-    form.submit()
-  })
-  await phone.getByRole('heading', { name: 'Aggiungi a un muro' }).waitFor()
-  await phone.locator('.coming img').waitFor()
-  await shot(phone, 'family-phone-share')
-  await phone.getByRole('dialog').getByRole('button', { name: 'Aggiungi', exact: true }).click()
-  await phone.waitForFunction(() => {
-    const all = window.store.cardsOf(window.board.wall)
-    return all.some((c) => c.url === 'https://example.com/shared') && all.some((c) => c.text === 'lampada')
-  })
-  check('a picture and a link shared on the phone', true)
+  // Shared from another app of the phone: it sends a form, which the service worker takes. Safari has no such menu.
+  if (ENGINE !== 'webkit') {
+    await phone.evaluate(() => navigator.serviceWorker.ready)
+    await revisit(phone)
+    await phone.waitForFunction(() => window.board?.wall && navigator.serviceWorker.controller)
+    await phone.evaluate(async () => {
+      const form = Object.assign(document.createElement('form'), { method: 'POST', action: '/add', enctype: 'multipart/form-data' })
+      const text = Object.assign(document.createElement('input'), { name: 'text', value: 'Lampada https://example.com/shared' })
+      const files = Object.assign(document.createElement('input'), { type: 'file', name: 'pictures' })
+      const list = new DataTransfer()
+      list.items.add(new File([await (await fetch('/icon-192.png')).blob()], 'lampada.png', { type: 'image/png' }))
+      files.files = list.files
+      form.append(text, files)
+      document.body.append(form)
+      form.submit()
+    })
+    await phone.getByRole('heading', { name: 'Aggiungi a un muro' }).waitFor()
+    await phone.locator('.coming img').waitFor()
+    await shot(phone, 'family-phone-share')
+    await phone.getByRole('dialog').getByRole('button', { name: 'Aggiungi', exact: true }).click()
+    await phone.waitForFunction(() => {
+      const all = window.store.cardsOf(window.board.wall)
+      return all.some((c) => c.url === 'https://example.com/shared') && all.some((c) => c.text === 'lampada')
+    })
+    check('a picture and a link shared on the phone', true)
+  }
   check('no errors in the page', !errors.length, errors)
 } finally {
   await app.end()

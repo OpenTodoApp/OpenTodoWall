@@ -1,3 +1,4 @@
+import { HEX, MARKER, widthOfInk } from './board/ink'
 import { rectOf, wordsOf } from './board/geometry'
 import { asMarkdown } from './board/table'
 import { SMALL } from './board/text'
@@ -84,7 +85,7 @@ export async function asCanvas(wall: string, source: Source, pictures: Pictures)
       else if (c.type === 'ink') {
         const file = `pictures/${c.id}.svg`
         const [w, h] = c.size.split(' ')
-        const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}"><path d="${c.path.replace(/[^MLQ\d. -]/g, '')}" fill="none" stroke="#808080" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}"><path d="${c.path.replace(/[^MLQ\d. -]/g, '')}" fill="none" stroke="${HEX[c.color] ?? HEX['']}" stroke-width="${widthOfInk(c)}" stroke-linecap="round" stroke-linejoin="round"${c.stroke === 'marker' ? ` opacity="${MARKER}"` : ''}/></svg>`
         files.set(file, new TextEncoder().encode(svg))
         nodes.push({ ...box, type: 'file', file })
       } else

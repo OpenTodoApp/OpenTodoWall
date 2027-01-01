@@ -3,6 +3,10 @@ import type { Card } from '../data/model'
 import { hueOf, isNear, standOut } from './colour'
 import { lens, meets, rectOf, snap } from './geometry'
 import { breakLines, LOOKS, nextLine, toggleLine } from './text'
+import { passes, thinned } from './ink'
+import { aligned } from './arrange'
+import { cropOf, cropped, partStyle } from './crop'
+import { settled } from './columns'
 import { tidy } from './tidy'
 
 const card = (id: string, more: Partial<Card> = {}): Card => ({
@@ -14,14 +18,18 @@ const card = (id: string, more: Partial<Card> = {}): Card => ({
   w: 200,
   h: 100,
   z: 0,
+  locked: false,
   gone: false,
   text: '',
   color: '',
   picture: '',
   colors: [],
+  crop: '',
+  caption: '',
   url: '',
   to: '',
   path: '',
+  stroke: '',
   size: '',
   task: '',
   done: false,
@@ -92,6 +100,36 @@ describe('tidying', () => {
   })
 })
 
+describe('a column', () => {
+  const zone = card('z', { type: 'zone', size: 'column', w: 314, h: 400 })
+  const three = ['a', 'b', 'c'].map((id, i) => card(id, { x: 22, y: 66 + i * 112, w: 270 }))
+  const all = [zone, ...three]
+  const step = (...cards: Card[]) => settled(all, new Map(cards.map((c) => [c.id, c])))
+  const ys = (made: Map<string, Card>) => ['a', 'b', 'c'].map((id) => made.get(id)?.y)
+  it('closes the gap of a card that leaves, and one that is deleted', () => {
+    expect(ys(step({ ...three[0]!, x: 900 }))).toEqual([undefined, 66, 178])
+    expect(ys(step({ ...three[1]!, gone: true }))).toEqual([66, undefined, 178])
+  })
+  it('makes room where a card is put, and keeps the order when one grows', () => {
+    expect(ys(step({ ...three[2]!, y: 100 }))).toEqual([66, 290, 178])
+    expect(ys(step({ ...three[0]!, h: 500 }))).toEqual([66, 578, 690])
+  })
+  it('keeps the shape of a picture, and is as tall as what is in it', () => {
+    const made = step(card('d', { x: 30, y: 395, w: 540, h: 200, type: 'image' }))
+    expect(made.size).toBe(0)
+    const inside = step(card('d', { x: 30, y: 250, w: 108, h: 40, type: 'image' }))
+    expect(inside.get('d')).toMatchObject({ x: 22, w: 270, h: 100 })
+    expect(inside.get('z')!.h).toBe(66 + 4 * 112 - 12 + 22)
+  })
+  it('leaves others alone', () => {
+    expect(step(card('d', { x: 900 })).size).toBe(0)
+  })
+  it('takes its cards with it', () => {
+    const made = step({ ...zone, x: 1000 }, ...three.map((c) => ({ ...c, x: c.x + 1000 })))
+    expect(made.get('b')).toMatchObject({ x: 1022, y: 178 })
+  })
+})
+
 it('finds colours that look alike', () => {
   expect(isNear(['#0a4678'], '#054372')).toBe(true)
   expect(isNear(['#96351e'], '#054372')).toBe(false)
@@ -100,6 +138,63 @@ it('finds colours that look alike', () => {
     i % 4 === 3 ? 255 : i < 400 ? [200, 0, 0][i % 4]! : [0, 0, 200][i % 4]!,
   )
   expect(standOut(half).sort()).toEqual(['#0000c8', '#c80000'])
+})
+
+describe('arranging', () => {
+  const at = (id: string, x: number, y: number, w = 100) => card(id, { x, y, w, h: 50 })
+  const xs = (m: Map<string, { x: number; y: number }>) => [...m].map(([id, { x }]) => `${id}${x}`).sort()
+  const three = [at('a', 0, 0), at('b', 110, 10), at('c', 400, 30, 200)]
+  it('lines cards up', () => {
+    expect(xs(aligned(three, three, 'left'))).toEqual(['a0', 'b0', 'c0'])
+    expect(xs(aligned(three, three, 'right'))).toEqual(['a500', 'b500', 'c400'])
+    expect([...aligned(three, three, 'middle').values()].map((p) => p.y)).toEqual([15, 15, 15])
+  })
+  it('gives them the same room, and some when there is none', () => {
+    expect(xs(aligned(three, three, 'across'))).toEqual(['a0', 'b200', 'c400'])
+    const heap = [at('a', 0, 0), at('b', 10, 0), at('c', 20, 0)]
+    expect(xs(aligned(heap, heap, 'across'))).toEqual(['a0', 'b120', 'c240'])
+  })
+  it('takes along what is in a section', () => {
+    const zone = card('z', { type: 'zone', x: 300, y: 0, w: 200, h: 200 })
+    const all = [zone, at('in', 320, 20), at('a', 0, 0)]
+    expect(xs(aligned(all, [zone, all[1]!, all[2]!], 'left'))).toEqual(['a0', 'in20', 'z0'])
+  })
+})
+
+describe('a drawing', () => {
+  const ring = card('i', {
+    type: 'ink',
+    x: 100,
+    y: 100,
+    w: 200,
+    h: 200,
+    size: '100 100',
+    path: 'M0 0L100 0L100 100L0 100L0 0',
+  })
+  it('is pressed on its line, not in what it goes around', () => {
+    expect(passes(ring, { x: 200, y: 102 }, 5)).toBe(true)
+    expect(passes(ring, { x: 300, y: 250 }, 5)).toBe(true)
+    expect(passes(ring, { x: 200, y: 200 }, 5)).toBe(false)
+  })
+  it('keeps the points that say something', () => {
+    const line = Array.from({ length: 101 }, (_, i) => ({ x: i / 10, y: 0 }))
+    expect(thinned(line, 2).map((p) => p.x)).toEqual([0, 2, 4, 6, 8, 10])
+  })
+})
+
+describe('a picture', () => {
+  const all = { x: 100, y: 50, w: 400, h: 200 }
+  it('is cropped to a part, and is whole again', () => {
+    const c = cropped(all, { x: 100, y: 50, w: 200, h: 100 })
+    expect(c).toEqual({ x: 200, y: 100, w: 200, h: 100, crop: '0.25 0.25 0.5 0.5' })
+    expect(cropOf(c)).toEqual({ x: 0.25, y: 0.25, w: 0.5, h: 0.5 })
+    expect(partStyle(c)).toMatchObject({ width: '200%', height: '200%', left: '-50%', top: '-50%' })
+    expect(cropped(all, { x: 0.3, y: 0, w: 399.5, h: 200 })).toEqual({ ...all, crop: '' })
+  })
+  it('is shown whole when what says the part is nonsense', () => {
+    for (const crop of ['', 'a', '0 0 2 1', '0 0 0 0', '-1 0 1 1', '0.5 0 0.9 1', '0 0 1'])
+      expect(cropOf({ crop })).toEqual({ x: 0, y: 0, w: 1, h: 1 })
+  })
 })
 
 it('lines a card up with its neighbours, within reach', () => {

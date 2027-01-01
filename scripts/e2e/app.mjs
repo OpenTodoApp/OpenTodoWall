@@ -2,7 +2,7 @@
 //   make e2e
 import { deflateSync, crc32 } from 'node:zlib'
 import { mkdirSync, readFileSync } from 'node:fs'
-import { enter, HOME, OWNER, start } from './server.mjs'
+import { revisit, ENGINE, enter, HOME, OWNER, start, watch, hear } from './server.mjs'
 
 const shots = process.env.SHOTS
 if (shots) mkdirSync(shots, { recursive: true })
@@ -38,8 +38,10 @@ const FILES = [
 const app = await start()
 const errors = []
 const listen = (page, where) => {
-  page.on('pageerror', (e) => errors.push(`${where}: ${e.message}`))
-  page.on('console', (m) => m.type() === 'error' && !/Failed to load resource|ERR_CONNECTION|EventSource/.test(m.text()) && errors.push(`${where}: ${m.text()}`))
+  hear(page, errors, `${where}: `)
+  // For a screenshot Playwright adds a stylesheet of its own to the page, which the page's policy refuses in WebKit.
+  const expected = new RegExp(`Failed to load resource|ERR_CONNECTION|EventSource|interactive-widget|/news\\?me=${shots && ENGINE === 'webkit' ? '|Refused to apply a stylesheet' : ''}`)
+  page.on('console', (m) => m.type() === 'error' && !expected.test(m.text()) && errors.push(`${where}: ${m.text()}`))
 }
 try {
   const first = await app.browser.newContext({ viewport: { width: 1280, height: 800 }, locale: 'en-GB', acceptDownloads: true })
@@ -54,14 +56,14 @@ try {
   await page.goto(`${HOME}/#code=${OWNER.code}`)
   await page.getByLabel('Code').waitFor()
   check('a link with the code fills it in', (await page.getByLabel('Code').inputValue()) === OWNER.code)
-  check('and the address no longer has it', !page.url().includes('code'))
+  check('and the address no longer has it', !(await page.evaluate(() => location.hash)))
   await shot(page, 'setup')
   await enter(page, true, true)
   await shot(page, 'welcome')
   check('the welcome has ways to support Wall', (await page.getByRole('dialog').locator('a').evaluateAll((l) => l.map((a) => a.host))).join() === 'buymeacoffee.com,github.com,github.com')
   await page.getByRole('button', { name: 'Open my wall' }).click()
   await page.waitForTimeout(300)
-  await page.reload()
+  await revisit(page)
   await page.waitForFunction(() => window.board?.wall)
   check('and does not come back', !(await page.getByRole('dialog').count()))
   const cards = () => page.evaluate(() => window.store.cardsOf(window.board.wall).map(({ type, x, y, w, h, text, colors, color }) => ({ type, x, y, w, h, text, colors, color })))
@@ -141,6 +143,156 @@ try {
   check('a section holds what is in it when tidied', zone?.text === 'Ideas' && all.every((c) => c === zone || (c.x > zone.x && c.x + c.w < zone.x + zone.w && c.y > zone.y)), all)
   await shot(page, 'wall')
 
+  // Columns
+  const outside = await page.evaluate(() => window.board.wall)
+  await page.evaluate(() => {
+    let id
+    window.store.edit((d) => {
+      id = d.add('wall', { title: 'Columns' })
+      for (const [i, text] of ['Todo', 'Done'].entries()) d.add('card', { type: 'zone', size: 'column', text, wall: id, x: i * 340, y: 0, w: 314, h: 130 })
+      for (const [i, text] of ['one', 'two', 'three'].entries()) d.add('card', { type: 'note', text, wall: id, x: 22, y: 20 + i / 10, w: 200, z: i })
+    })
+    window.board.open(id)
+  })
+  await rest()
+  await page.waitForTimeout(300)
+  const order = async (x) => (await cards()).filter((c) => c.type === 'note' && c.x === x).sort((a, b) => a.y - b.y).map((c) => c.text).join()
+  check('a column puts its cards in order, as wide as it is', (await order(22)) === 'one,two,three' && (await cards()).every((c) => c.type === 'zone' || c.w === 270), await cards())
+  const point = (text) => page.evaluate((text) => {
+    const r = [...document.querySelectorAll('[data-id]')].find((e) => e.textContent.trim() === text).getBoundingClientRect()
+    return [r.x + r.width / 2, r.y + r.height / 2]
+  }, text)
+  const drag = async (from, to) => {
+    await page.mouse.move(...from)
+    await page.mouse.down()
+    await page.mouse.move(...to, { steps: 6 })
+    await page.waitForTimeout(250)
+    await page.mouse.up()
+    await page.waitForTimeout(350)
+  }
+  const [two, three] = [await point('two'), await point('three')]
+  await drag(three, [two[0], two[1] - 12])
+  check('a card dragged between two others stays there', (await order(22)) === 'one,three,two', await cards())
+  await page.keyboard.press('ArrowUp')
+  await page.waitForTimeout(350)
+  check('and goes up with the arrows', (await order(22)) === 'three,one,two', await cards())
+  const scale = await page.evaluate(() => window.board.cam.z)
+  await drag(await point('one'), [(await point('two'))[0] + 340 * scale, (await point('three'))[1]])
+  check('a card goes to the next column, and the gap closes', (await order(22)) === 'three,two' && (await order(362)) === 'one', await cards())
+  const tall = async (text) => (await cards()).find((c) => c.text === text).h
+  const [before1] = [await tall('Done')]
+  await page.keyboard.press('n')
+  await page.keyboard.type('four')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('and more')
+  await page.keyboard.press('Escape')
+  await page.waitForTimeout(350)
+  check('a new note goes under the one selected, and the column grows', (await order(362)) === 'one,four\nand more' && (await tall('Done')) > before1, await cards())
+  await shot(page, 'columns')
+
+  // Pictures: cropped, named, seen large
+  {
+  const back = await page.evaluate(() => window.board.wall)
+  await page.evaluate((to) => window.board.open(to), outside)
+  await rest()
+  const sea = () => page.evaluate(() => {
+    const c = [...window.store.state.cards.values()].find((c) => c.text === 'sea' && !c.gone)
+    return { ...c }
+  })
+  const first0 = await sea()
+  await page.evaluate((id) => window.board.select([id]), first0.id)
+  const bar = page.getByRole('toolbar', { name: 'Edit' })
+  await bar.getByRole('button', { name: 'Crop' }).click()
+  await page.waitForTimeout(700)
+  const corner = await page.locator('.crop-se').boundingBox()
+  const whole = await page.locator('.crop').boundingBox()
+  await page.mouse.move(corner.x + corner.width / 2, corner.y + corner.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(whole.x + whole.width / 2, whole.y + whole.height / 2, { steps: 4 })
+  await page.mouse.up()
+  await shot(page, 'crop')
+  await bar.getByRole('button', { name: 'Done' }).click()
+  await page.waitForTimeout(500)
+  const cut = await sea()
+  check('a picture is cropped where it is', cut.crop.split(' ').every((n, i) => Math.abs(n - [0, 0, 0.5, 0.5][i]) < 0.01) && Math.abs(cut.w * 2 - first0.w) < 3 && cut.x === first0.x, cut)
+  await bar.getByRole('button', { name: 'Caption' }).click()
+  await page.keyboard.type('The sea at **six**')
+  await page.keyboard.press('Enter')
+  await rest()
+  check('and has words under it', (await page.locator(`[data-id="${first0.id}"] .caption`).innerText()) === 'The sea at six' && (await sea()).h === cut.h)
+  await page.keyboard.press('Space')
+  await page.waitForTimeout(500)
+  check('the space bar shows it large', (await page.getByRole('dialog', { name: 'The sea at six' }).count()) === 1)
+  await shot(page, 'look')
+  await page.keyboard.press('ArrowRight')
+  await page.waitForTimeout(800)
+  const other = await page.locator('.look').getAttribute('aria-label')
+  await page.keyboard.press('Escape')
+  await page.waitForTimeout(500)
+  check('the arrows go to the next one, and the wall stays there', other !== 'The sea at six' && !(await page.locator('.look').count()) && (await page.evaluate(() => window.board.chosen[0].text)) === other, other)
+  for (let i = 0; i < 2; i++) await page.evaluate(() => window.board.undo())
+  await page.waitForTimeout(600)
+  check('and two undos take both back', !(await sea()).crop && !(await sea()).caption && (await sea()).w === first0.w)
+  await page.evaluate((to) => window.board.open(to), back)
+  await rest()
+  }
+
+  // Arranging, and a card that stays
+  {
+    const last = (await cards()).filter((c) => c.type === 'note').slice(-2)
+    const ids = await page.evaluate((texts) => window.store.cardsOf(window.board.wall).filter((c) => texts.includes(c.text)).map((c) => c.id), last.map((c) => c.text))
+    await page.evaluate((id) => window.board.select([id]), ids[0])
+    const bar = page.getByRole('toolbar', { name: 'Edit' })
+    await bar.getByRole('button', { name: 'Arrange' }).click()
+    await bar.getByRole('button', { name: 'Lock' }).click()
+    await page.waitForTimeout(200)
+    const where = () => page.evaluate((id) => { const c = window.store.state.cards.get(id); return [c.x, c.y, c.locked, c.gone].join() }, ids[0])
+    const was = await where()
+    const r = await page.locator(`[data-id="${ids[0]}"]`).boundingBox()
+    await page.mouse.move(r.x + 20, r.y + 12)
+    await page.mouse.down()
+    await page.mouse.move(r.x + 120, r.y + 140, { steps: 4 })
+    await page.mouse.up()
+    await page.evaluate((id) => window.board.select([id]), ids[0])
+    await page.keyboard.press('Delete')
+    check('a locked card is not moved, nor deleted', was.endsWith('true,false') && (await where()) === was, [was, await where()])
+    await page.waitForTimeout(150) // the bar goes with the selection, a frame later
+    await page.mouse.click(r.x + 20, r.y + 12)
+    await bar.getByRole('button', { name: 'Unlock' }).click()
+    check('until a press and Unlock', (await where()).endsWith('false,false'))
+  }
+
+  // Marks in words
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('n')
+  await page.keyboard.type('a bold word, and ')
+  await page.keyboard.press('Control+b')
+  await page.keyboard.type('more')
+  await page.keyboard.press('Control+b')
+  await page.evaluate(() => document.activeElement.setSelectionRange(2, 6))
+  await page.getByRole('toolbar', { name: 'Edit' }).getByRole('button', { name: 'Italic' }).click()
+  await page.evaluate(() => {
+    document.activeElement.setSelectionRange(9, 13)
+    const clipboardData = new DataTransfer()
+    clipboardData.setData('text/plain', 'https://open-todo.app/')
+    // Firefox leaves out the data of a ClipboardEvent made by a script.
+    const paste = new Event('paste', { bubbles: true, cancelable: true })
+    document.activeElement.dispatchEvent(Object.defineProperty(paste, 'clipboardData', { value: clipboardData }))
+  })
+  await shot(page, 'marks')
+  await page.keyboard.press('Escape')
+  await rest()
+  const marked = (await cards()).find((c) => c.text.startsWith('a '))
+  check('marks by key, by button, and an address pasted on a word', marked?.text === 'a *bold* [word](https://open-todo.app/), and **more**', marked)
+  const seen = page.locator('.card-note', { hasText: 'word' })
+  check('the note shows them', (await seen.innerText()).replace(/\s+/g, ' ').trim() === 'a bold word, and more' && (await seen.locator('em').innerText()) === 'bold' && (await seen.locator('a').getAttribute('href')) === 'https://open-todo.app/')
+  await page.evaluate((outside) => {
+    const id = window.board.wall
+    window.board.open(outside)
+    window.store.edit((d) => d.wall(id, { gone: true }))
+  }, outside)
+  await rest()
+
   // Drawing
   await page.keyboard.press('d')
   await page.mouse.move(1000, 200)
@@ -149,6 +301,31 @@ try {
   await page.mouse.up()
   await page.keyboard.press('Escape')
   check('a drawing', (await cards()).some((c) => c.type === 'ink'))
+  {
+    const inks = () => page.evaluate(() => window.store.cardsOf(window.board.wall).filter((c) => c.type === 'ink').map((c) => `${c.color} ${c.stroke}`).sort().join())
+    const before = await inks()
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('d')
+    const pens = page.getByRole('toolbar', { name: 'Draw' })
+    await pens.getByRole('button', { name: 'Blue' }).click()
+    await pens.getByRole('button', { name: 'Highlighter' }).click()
+    const line = async (y) => {
+      await page.mouse.move(700, y)
+      await page.mouse.down()
+      await page.mouse.move(900, y + 10, { steps: 8 })
+      await page.mouse.up()
+    }
+    await line(500)
+    check('a pen has colours and widths', (await inks()).includes('blue marker'), await inks())
+    await shot(page, 'pen')
+    await pens.getByRole('button', { name: 'Eraser' }).click()
+    await page.mouse.move(800, 440)
+    await page.mouse.down()
+    await page.mouse.move(800, 560, { steps: 12 })
+    await page.mouse.up()
+    check('and a rubber takes a line away', (await inks()) === before, [before, await inks()])
+    await pens.getByRole('button', { name: 'Done' }).click()
+  }
 
   // A table
   const before = (await cards()).length
@@ -170,7 +347,9 @@ try {
     page.evaluate((text) => {
       const data = new DataTransfer()
       data.setData('text/plain', text)
-      document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
+      const paste = new Event('paste', { bubbles: true, cancelable: true })
+      // Firefox leaves out the data of a ClipboardEvent made by a script.
+      document.activeElement.dispatchEvent(Object.defineProperty(paste, 'clipboardData', { value: data }))
     }, text)
   await paste('Lamp\tPrice\tWhere\r\nMoon\t40 €\t"Over the\ntable"\r\nSun\t1,250 €\tHall\r\n')
   check('cells from a spreadsheet are a table', (await table())?.text === 'Lamp\tPrice\tWhere\nMoon\t40 €\tOver the table\nSun\t1,250 €\tHall', await table())
@@ -190,7 +369,7 @@ try {
   await page.evaluate(() => {
     const data = new DataTransfer()
     data.setData('text/plain', 'https://example.com/a-place-to-stay')
-    dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true }))
+    dispatchEvent(Object.defineProperty(new Event('paste', { bubbles: true }), 'clipboardData', { value: data }))
   })
   check('a pasted address is a link', (await cards()).some((c) => c.type === 'link' && c.text === 'a place to stay'))
 
@@ -236,14 +415,56 @@ try {
   await shot(page, 'find')
   await page.keyboard.press('Escape')
 
+  // Doing anything, and all the walls
+  {
+    const field = page.locator('.find input')
+    await page.keyboard.press('Control+k')
+    await page.keyboard.type('kitch')
+    await page.keyboard.press('Enter')
+    await page.waitForFunction(() => document.querySelector('.name')?.textContent === 'Kitchen')
+    check('a wall is opened by the first letters of its name', !(await field.isVisible()))
+    await page.goBack()
+    await page.waitForFunction(() => document.querySelector('.name')?.textContent === 'My wall')
+    await page.keyboard.press('Control+k')
+    await page.keyboard.type('all w')
+    await page.keyboard.press('Enter')
+    await page.locator('.home').waitFor()
+    const names = () => page.locator('.tile b').allTextContents()
+    const painted = () => page.evaluate(() => {
+      const c = document.querySelector('.tile canvas')
+      return new Set(c.getContext('2d').getImageData(0, 0, c.width, c.height).data).size > 20
+    })
+    await page.waitForTimeout(700)
+    check('the walls are all there, as they are', page.url().endsWith('/walls') && (await names())[0] === 'My wall' && (await painted()), await names())
+    await shot(page, 'walls')
+    const many = (await names()).length
+    await page.locator('.tile').first().hover()
+    await page.getByRole('button', { name: 'More for My wall' }).click()
+    await page.getByRole('button', { name: 'Duplicate', exact: true }).click()
+    await page.waitForFunction(() => document.querySelector('.name')?.textContent === 'My wall, copy')
+    await page.keyboard.press('w')
+    await page.getByRole('button', { name: 'More for My wall', exact: true }).click()
+    await page.getByRole('button', { name: 'Pin', exact: true }).click()
+    await page.waitForTimeout(100)
+    check('a pinned wall comes before the one just made', (await names()).slice(0, 2).join() === 'My wall,My wall, copy', await names())
+    await page.getByRole('button', { name: 'More for My wall, copy' }).click()
+    await page.getByRole('button', { name: 'Delete', exact: true }).click()
+    await page.waitForTimeout(100)
+    check('and a wall goes away from there', (await names()).length === many, await names())
+    await page.locator('.tile .open').first().click()
+    await page.waitForFunction(() => document.querySelector('.name')?.textContent === 'My wall' && !document.querySelector('.home'))
+    await page.waitForTimeout(600)
+    await sent()
+  }
+
   // Without a network
   await page.evaluate(() => navigator.serviceWorker.ready)
   await page.waitForTimeout(600)
-  await page.reload()
+  await revisit(page)
   await page.waitForFunction(() => window.store?.state.cards.size > 5)
   await page.waitForTimeout(3600) // the small pictures are copied once the app has been still for a while
   await app.stop()
-  await page.reload()
+  await revisit(page)
   await page.locator('.name').waitFor()
   await page.waitForTimeout(500)
   check('the app opens without its server', (await page.locator('.name').textContent()) === 'My wall')
@@ -258,9 +479,10 @@ try {
   await page.getByText('Offline. Changes are kept').waitFor()
   await shot(page, 'offline')
   await app.again()
-  const second = await app.browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'it-IT', colorScheme: 'dark' })
+  const second = await app.browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, ...(ENGINE !== 'firefox' && { isMobile: true }), hasTouch: true, locale: 'it-IT', colorScheme: 'dark' })
   const phone = await second.newPage()
   phone.setDefaultTimeout(6000)
+  await watch(phone)
   listen(phone, 'phone')
   await phone.goto(HOME)
   await phone.getByLabel('Indirizzo email').fill('ada@example.com')
@@ -280,6 +502,18 @@ try {
   await phone.getByRole('button', { name: 'Vedi come muro' }).click()
   await phone.waitForTimeout(600)
   await shot(phone, 'phone-wall')
+  // Only Chromium takes the touches of a test.
+  if (ENGINE === 'chromium') {
+    const hand = await second.newCDPSession(phone)
+    const touch = (type, y) => hand.send('Input.dispatchTouchEvent', { type, touchPoints: y ? [{ x: 20, y }] : [] })
+    const at = () => phone.evaluate(() => window.board.cam.y)
+    await touch('touchStart', 600)
+    for (let y = 585; y > 450; y -= 15) await touch('touchMove', y)
+    await touch('touchEnd')
+    const left = await at()
+    await phone.waitForTimeout(300)
+    check('the wall goes on for a moment after a finger', (await at()) < left - 20, [left, await at()])
+  }
   await phone.getByRole('button', { name: 'Muri' }).click()
   await shot(phone, 'phone-side')
 

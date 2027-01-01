@@ -54,7 +54,7 @@ it('opens a canvas with its groups, colours, lines, pictures and the canvas insi
   const { store, cards } = await placed(plan, new Map([['lamp.png', found]]))
   const by = (type: string) => cards.find((c) => c.type === type)!
   expect(plan.walls.size).toBe(2)
-  expect(by('note')).toMatchObject({ text: '# Lamp\n[x] brass\n- the shop', color: 'green', x: 20, y: 60 })
+  expect(by('note')).toMatchObject({ text: '# Lamp\n[x] **brass**\n- the shop', color: 'green', x: 20, y: 60 })
   expect(by('image')).toMatchObject({ text: 'lamp', picture: found.picture })
   expect(by('link').text).toBe('example.com')
   expect(by('palette').colors).toEqual(['#aabbcc', '#112233'])
@@ -111,7 +111,7 @@ it('makes a wall of a long page, a column for each headline, and a note of a sho
   expect(zones[0]!.h).toBeGreaterThan(inFirst[2]!.y)
 
   const short = await placed(await planOf([file('a.md', 'Buy *tea*'), file('b.txt', 'and milk')]))
-  expect(short.cards.map((c) => c.text)).toEqual(['Buy tea', 'and milk'])
+  expect(short.cards.map((c) => c.text)).toEqual(['Buy *tea*', 'and milk'])
 })
 
 const at = (parentId: string, x: number, y: number, section = 'CANVAS', index = 0) => ({
@@ -220,7 +220,7 @@ it('takes a Milanote board over: places, columns, colours, pictures, lines, boar
       ],
     ]),
   )
-  const by = (text: string) => cards.find((c) => c.text === text)!
+  const by = (text: string) => cards.find((c) => (c.caption || c.text) === text)!
   const column = by('Light')
   expect(column).toMatchObject({ type: 'zone', x: 100, y: 50, w: 340 })
   const [first, second, under] = [by('# First'), by('second'), by('under the column')]
@@ -276,14 +276,14 @@ it('reads the text of both editors Milanote had', () => {
   const list = { type: 'bulletList', content: [{ type: 'listItem', content: [p('one'), p('more')] }] }
   const check = { type: 'checkListItem', attrs: { checked: true }, content: [p('done')] }
   const link = p('here', [{ type: 'link', attrs: { href: 'https://a.example/' } }])
-  expect(wordsOf(doc(list, check, link))).toBe('- one\nmore\n[x] done\nhere (https://a.example/)')
+  expect(wordsOf(doc(list, check, link))).toBe('- one\nmore\n[x] done\n[here](https://a.example/)')
   const blocks = [
     { text: 'Title', type: 'header-one' },
     { text: 'see it', type: 'unstyled', entityRanges: [{ offset: 4, length: 2, key: 0 }] },
     { text: 'x', type: 'unordered-list-item' },
   ]
   expect(wordsOf({ blocks, entityMap: { 0: { data: { url: 'https://b.example/' } } } })).toBe(
-    '# Title\nsee it (https://b.example/)\n- x',
+    '# Title\nsee [it](https://b.example/)\n- x',
   )
   expect(() => milanotePlan(null)).toThrow()
 })
@@ -297,7 +297,7 @@ it('finds the nearest paper', () => {
     '',
     '',
   ])
-  expect(plain('**a** and `b` 2*3*4 [x](https://e.example)')).toBe('a and b 2*3*4 x (https://e.example)')
+  expect(plain('**a** and `b` 2*3*4 [x](https://e.example)')).toBe('**a** and b 2*3*4 [x](https://e.example)')
 })
 
 it('begins from a template, and copies a wall with the walls in it', async () => {
