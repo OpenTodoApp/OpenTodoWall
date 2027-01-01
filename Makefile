@@ -18,12 +18,14 @@ build:
 
 # Uses every feature of the built app in a browser, on a computer and on a phone, with and without a network. Needs
 # Playwright and its Chromium: npm i -g playwright@$(cat .playwright-version) && playwright install chromium
+# ENGINE=firefox or ENGINE=webkit (Safari's) uses that engine instead, once it is installed in the same way.
 app: build
 	PLAYWRIGHT="$${PLAYWRIGHT:-$$(npm root -g)/playwright}" node scripts/e2e/app.mjs
 	PLAYWRIGHT="$${PLAYWRIGHT:-$$(npm root -g)/playwright}" node scripts/e2e/demo.mjs
 	PLAYWRIGHT="$${PLAYWRIGHT:-$$(npm root -g)/playwright}" node scripts/e2e/family.mjs
 	PLAYWRIGHT="$${PLAYWRIGHT:-$$(npm root -g)/playwright}" node scripts/e2e/guests.mjs
 	PLAYWRIGHT="$${PLAYWRIGHT:-$$(npm root -g)/playwright}" node scripts/e2e/bring.mjs
+	PLAYWRIGHT="$${PLAYWRIGHT:-$$(npm root -g)/playwright}" node scripts/e2e/touch.mjs
 
 # Moves and zooms a wall of 1,000 cards, on a computer and on a phone four times slower. Not in CI: its runners share
 # their processors, so a time measured there means little.

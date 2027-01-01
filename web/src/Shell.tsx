@@ -1011,7 +1011,7 @@ export function Shell({
           <Welcome
             onClose={() => {
               setWelcome(false)
-              // Without a network it is shown once more: nothing else depends on it.
+              // Without a network the server is told the next time (App.tsx).
               void api.welcomed().catch(() => {})
               void db.setAbout('me', { ...session.me, welcome: false })
             }}

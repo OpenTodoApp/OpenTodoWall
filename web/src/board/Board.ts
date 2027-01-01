@@ -164,8 +164,15 @@ export class Board {
     on('pointerup', this.up)
     on('pointercancel', this.cancel)
     on('wheel', this.wheel, { passive: false })
-    const size = new ResizeObserver(() => this.resize())
+    for (const name of ['gesturestart', 'gesturechange', 'gestureend']) {
+      stage.addEventListener(name, this.gesture, { passive: false })
+      this.stops.push(() => stage.removeEventListener(name, this.gesture))
+    }
+    const size = new ResizeObserver(() => (this.resize(), this.clear()))
     size.observe(stage)
+    // A phone's keyboard covers the wall on iOS, and makes it smaller on Android.
+    const phone = window.visualViewport
+    phone?.addEventListener('resize', this.clear)
     const night = matchMedia('(prefers-color-scheme: dark)')
     const recolour = () => {
       this.colours = coloursOf(stage)
@@ -175,6 +182,7 @@ export class Board {
     pictures.onLoad = () => this.repaint()
     this.stops.push(
       () => size.disconnect(),
+      () => phone?.removeEventListener('resize', this.clear),
       () => night.removeEventListener('change', recolour),
       store.subscribe(() => this.changed()),
     )
@@ -883,6 +891,20 @@ export class Board {
     if (dx || dy) void this.fly({ z: cam.z, x: cam.x + dx, y: cam.y + dy }, this.writing ? 0 : 350)
   }
 
+  /** Keeps the card being written clear of a phone's keyboard. */
+  private clear = () => {
+    const c = this.writing && this.card(this.writing)
+    const seen = window.visualViewport
+    if (!c || !seen || seen.scale > 1.01) return
+    const { cam, room } = this
+    const r = this.rect(c)
+    const end = Math.min(this.view.h, seen.offsetTop + seen.height - this.corner.y) - 16
+    const low = cam.y + (r.y + r.h) * cam.z - end
+    const spare = cam.y + r.y * cam.z - room.top
+    // Of a card taller than what is left, one sees the end: that is where one writes.
+    if (low > 0) this.look({ ...cam, y: cam.y - (r.h * cam.z > end - room.top ? low : Math.min(low, spare)) })
+  }
+
   /** A new table, with room to begin. */
   addTable() {
     const [id] = this.add([{ type: 'table', text: '\t\t\n\t\t\n\t\t', w: 480 }])
@@ -1531,6 +1553,17 @@ export class Board {
     this.flight++
     const [dx, dy] = e.shiftKey && !e.deltaX ? [e.deltaY * k, 0] : [e.deltaX * k, e.deltaY * k]
     this.look({ ...this.cam, x: this.cam.x - dx, y: this.cam.y - dy })
+  }
+
+  /** A pinch on the trackpad of a Mac in Safari, which tells it in events of its own. On iOS the same events come with the
+   * fingers, which move() follows already; there this only keeps the page from being zoomed. */
+  private pinched = 1
+  private gesture = (e: Event) => {
+    e.preventDefault()
+    const { scale, clientX, clientY } = e as Event & { scale: number; clientX: number; clientY: number }
+    if (e.type === 'gesturechange' && !this.pointers.size && scale > 0)
+      this.zoomAt(this.here({ clientX, clientY }), scale / this.pinched)
+    this.pinched = e.type === 'gesturechange' ? scale : 1
   }
 
   /** Ticks a box in a note. */

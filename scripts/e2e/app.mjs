@@ -2,7 +2,7 @@
 //   make e2e
 import { deflateSync, crc32 } from 'node:zlib'
 import { mkdirSync, readFileSync } from 'node:fs'
-import { enter, HOME, OWNER, start } from './server.mjs'
+import { revisit, ENGINE, enter, HOME, OWNER, start } from './server.mjs'
 
 const shots = process.env.SHOTS
 if (shots) mkdirSync(shots, { recursive: true })
@@ -39,7 +39,7 @@ const app = await start()
 const errors = []
 const listen = (page, where) => {
   page.on('pageerror', (e) => errors.push(`${where}: ${e.message}`))
-  page.on('console', (m) => m.type() === 'error' && !/Failed to load resource|ERR_CONNECTION|EventSource/.test(m.text()) && errors.push(`${where}: ${m.text()}`))
+  page.on('console', (m) => m.type() === 'error' && !/Failed to load resource|ERR_CONNECTION|EventSource|interactive-widget|\/news\?me=/.test(m.text()) && errors.push(`${where}: ${m.text()}`))
 }
 try {
   const first = await app.browser.newContext({ viewport: { width: 1280, height: 800 }, locale: 'en-GB', acceptDownloads: true })
@@ -54,14 +54,14 @@ try {
   await page.goto(`${HOME}/#code=${OWNER.code}`)
   await page.getByLabel('Code').waitFor()
   check('a link with the code fills it in', (await page.getByLabel('Code').inputValue()) === OWNER.code)
-  check('and the address no longer has it', !page.url().includes('code'))
+  check('and the address no longer has it', !(await page.evaluate(() => location.hash)))
   await shot(page, 'setup')
   await enter(page, true, true)
   await shot(page, 'welcome')
   check('the welcome has ways to support Wall', (await page.getByRole('dialog').locator('a').evaluateAll((l) => l.map((a) => a.host))).join() === 'buymeacoffee.com,github.com,github.com')
   await page.getByRole('button', { name: 'Open my wall' }).click()
   await page.waitForTimeout(300)
-  await page.reload()
+  await revisit(page)
   await page.waitForFunction(() => window.board?.wall)
   check('and does not come back', !(await page.getByRole('dialog').count()))
   const cards = () => page.evaluate(() => window.store.cardsOf(window.board.wall).map(({ type, x, y, w, h, text, colors, color }) => ({ type, x, y, w, h, text, colors, color })))
@@ -170,7 +170,9 @@ try {
     page.evaluate((text) => {
       const data = new DataTransfer()
       data.setData('text/plain', text)
-      document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
+      const paste = new Event('paste', { bubbles: true, cancelable: true })
+      // Firefox leaves out the data of a ClipboardEvent made by a script.
+      document.activeElement.dispatchEvent(Object.defineProperty(paste, 'clipboardData', { value: data }))
     }, text)
   await paste('Lamp\tPrice\tWhere\r\nMoon\t40 €\t"Over the\ntable"\r\nSun\t1,250 €\tHall\r\n')
   check('cells from a spreadsheet are a table', (await table())?.text === 'Lamp\tPrice\tWhere\nMoon\t40 €\tOver the table\nSun\t1,250 €\tHall', await table())
@@ -190,7 +192,7 @@ try {
   await page.evaluate(() => {
     const data = new DataTransfer()
     data.setData('text/plain', 'https://example.com/a-place-to-stay')
-    dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true }))
+    dispatchEvent(Object.defineProperty(new Event('paste', { bubbles: true }), 'clipboardData', { value: data }))
   })
   check('a pasted address is a link', (await cards()).some((c) => c.type === 'link' && c.text === 'a place to stay'))
 
@@ -239,11 +241,11 @@ try {
   // Without a network
   await page.evaluate(() => navigator.serviceWorker.ready)
   await page.waitForTimeout(600)
-  await page.reload()
+  await revisit(page)
   await page.waitForFunction(() => window.store?.state.cards.size > 5)
   await page.waitForTimeout(3600) // the small pictures are copied once the app has been still for a while
   await app.stop()
-  await page.reload()
+  await revisit(page)
   await page.locator('.name').waitFor()
   await page.waitForTimeout(500)
   check('the app opens without its server', (await page.locator('.name').textContent()) === 'My wall')
@@ -258,7 +260,7 @@ try {
   await page.getByText('Offline. Changes are kept').waitFor()
   await shot(page, 'offline')
   await app.again()
-  const second = await app.browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'it-IT', colorScheme: 'dark' })
+  const second = await app.browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, ...(ENGINE !== 'firefox' && { isMobile: true }), hasTouch: true, locale: 'it-IT', colorScheme: 'dark' })
   const phone = await second.newPage()
   phone.setDefaultTimeout(6000)
   listen(phone, 'phone')

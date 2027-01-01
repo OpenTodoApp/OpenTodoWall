@@ -5,6 +5,10 @@ until 1.0, a new 0.x may need a step, and it is written here.
 
 ## Unreleased
 
+- **Safari and Firefox:** every change is now tried in the engines of both. Pictures can be added in a private window of
+  Safari, and a pinch on a Mac's trackpad zooms the wall there instead of the page.
+- **On a phone** the note you write stays above the keyboard, and iOS no longer zooms into it.
+
 ## 0.1.0 - 2026-12-31
 
 - **Your wall.** Notes, lists, headlines, pictures, colours, links, drawings, sections and walls inside walls, on a

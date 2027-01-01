@@ -25,17 +25,24 @@ export class Refusal extends Error {
   }
 }
 
-type Call = (method: string, path: string, body?: unknown, signal?: AbortSignal) => Promise<Response>
+type Call = (
+  method: string,
+  path: string,
+  body?: unknown,
+  signal?: AbortSignal,
+  keepalive?: boolean,
+) => Promise<Response>
 
 /** Asks the part of the API at `base`: the owner's, or that of a guest's link. */
 const at =
   (base: string): Call =>
-  async (method, path, body, signal) => {
+  async (method, path, body, signal, keepalive) => {
     let r: Response
     try {
       r = await fetch(`${base}${path}`, {
         method,
         signal,
+        keepalive, // goes on when the page is left
         body: body === undefined || body instanceof Blob ? body : JSON.stringify(body),
       })
     } catch {
@@ -161,7 +168,7 @@ export const api = {
     json<{ me: Person }>(call('POST', '/setup', { code, name, email, password })),
   signIn: (email: string, password: string) => json<{ me: Person }>(call('POST', '/signin', { email, password })),
   demo: () => json<{ me: Person }>(call('POST', '/demo')),
-  welcomed: () => call('POST', '/welcomed'),
+  welcomed: () => call('POST', '/welcomed', undefined, undefined, true),
   signOut: () => call('POST', '/signout'),
   password: (old: string, next: string) => call('POST', '/password', { old, new: next }),
   /** The owner's other apps, to go to. */
