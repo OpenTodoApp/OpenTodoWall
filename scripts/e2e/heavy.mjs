@@ -4,6 +4,7 @@ import { crc32, deflateSync } from 'node:zlib'
 import { createHash, randomFillSync } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { enter, hear, HOME, start } from './server.mjs'
 
 const shots = process.env.SHOTS
@@ -132,12 +133,15 @@ try {
   check('and downloaded as it was', hash === two.original, hash)
   await page.keyboard.press('Escape')
 
-  await page.route('**/api/v1/pictures/*', (r) => (r.request().method() === 'PUT' ? r.fulfill({ status: 507, json: { error: { code: 'no_room', message: '' } } }) : r.continue()))
-  await add(png('late', photo(200, 100)))
+  // Less than the settings allow, so that the server itself says no: what a route answers does not reach WebKit behind a
+  // service worker.
+  const db = new DatabaseSync(join(app.data, 'wall.db'))
+  db.prepare("UPDATE settings SET value = ? WHERE name = 'room'").run(Buffer.from(JSON.stringify({ file: 10 * MB, space: 1 })))
+  db.close()
+  await add(png('late', photo(1000, 700)))
   await page.getByText('The server has no space left for pictures and files').first().waitFor()
   check('without room on the server a picture waits on the device', (await page.evaluate(async () => (await window.store.db.pictures()).length)) === 1)
   check('and its card does not', !(await page.evaluate(async () => (await window.store.db.outbox(1)).length)))
-  await page.unroute('**/api/v1/pictures/*')
   await page.goto(`${HOME}/settings/room`)
   await page.getByLabel('Space limit').selectOption('25 GB')
   await sent()
