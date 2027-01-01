@@ -75,6 +75,15 @@ const en = {
   cut: 'Cut',
   paste: 'Paste',
   sendTo: 'Move to a wall',
+  tray: 'Unsorted',
+  aside: 'Put aside',
+  saveTemplate: 'Save as a template',
+  yourTemplates: 'Your templates',
+  savedTemplate: 'Saved among your templates.',
+  newFrom: 'New wall from this',
+  trayWrite: 'Write or paste',
+  trayEmpty: 'Drop here what has no place yet.',
+  trayPlace: (name: string) => `Put on the wall: ${name}`,
   sentTo: (n: number, wall: string) => `${n === 1 ? 'Moved' : `${n} moved`} to ${wall}`,
   templates: {
     mood: {
@@ -502,6 +511,15 @@ const it: Words = {
   cut: 'Taglia',
   paste: 'Incolla',
   sendTo: 'Sposta in un muro',
+  tray: 'Da sistemare',
+  aside: 'Metti da parte',
+  saveTemplate: 'Salva come modello',
+  yourTemplates: 'I tuoi modelli',
+  savedTemplate: 'Salvato tra i tuoi modelli.',
+  newFrom: 'Nuovo muro da questo',
+  trayWrite: 'Scrivi o incolla',
+  trayEmpty: 'Lascia qui quello che non ha ancora un posto.',
+  trayPlace: (name: string) => `Metti sul muro: ${name}`,
   sentTo: (n, wall) => `${n === 1 ? 'Spostata' : `${n} spostate`} in ${wall}`,
   templates: {
     mood: {

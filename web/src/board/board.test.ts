@@ -8,6 +8,7 @@ import { passes, thinned } from './ink'
 import { aligned } from './arrange'
 import { cropOf, cropped, partStyle } from './crop'
 import { settled } from './columns'
+import { roomFor } from './room'
 import { tidy } from './tidy'
 
 const card = (id: string, more: Partial<Card> = {}): Card => ({
@@ -20,6 +21,7 @@ const card = (id: string, more: Partial<Card> = {}): Card => ({
   h: 100,
   z: 0,
   locked: false,
+  aside: false,
   gone: false,
   text: '',
   color: '',
@@ -37,6 +39,21 @@ const card = (id: string, more: Partial<Card> = {}): Card => ({
   due: '',
   file: '',
   ...more,
+})
+
+describe('room', () => {
+  it('is made under what grows, all the way down, and nowhere else', () => {
+    const all = [
+      card('z', { type: 'zone', x: -20, y: -20, w: 240, h: 360 }),
+      card('a', { h: 100 }),
+      card('b', { y: 110, h: 100 }),
+      card('c', { y: 220, h: 100 }),
+      card('beside', { x: 400, y: 110 }),
+      card('far', { y: 900 }),
+    ]
+    const made = roomFor(all, [{ ...all[1]!, h: 200 }])
+    expect(Object.fromEntries(made)).toEqual({ b: { y: 220 }, c: { y: 340 }, z: { h: 480 } })
+  })
 })
 
 describe('words', () => {

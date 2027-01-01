@@ -11,6 +11,8 @@ export interface Wall {
   /** Its symbol and its colour, by the names in ui/badge.ts; '' for those it has by itself. */
   icon: string
   color: string
+  /** To begin others from: it is not among the walls one works on. */
+  template: boolean
   gone: boolean
 }
 
@@ -28,6 +30,8 @@ export interface Card {
   z: number
   /** Stays where it is, and as it is. */
   locked: boolean
+  /** Beside its wall, with no place on it yet. */
+  aside: boolean
   gone: boolean
   text: string
   /** The paper of a note: '', yellow, blue, green or pink. The colour of a drawing: board/ink.ts. */
@@ -102,7 +106,15 @@ export interface Change {
   step: string
 }
 
-const newWall = (id: string): Wall => ({ id, title: '', pinned: false, icon: '', color: '', gone: false })
+const newWall = (id: string): Wall => ({
+  id,
+  title: '',
+  pinned: false,
+  icon: '',
+  color: '',
+  template: false,
+  gone: false,
+})
 const newLine = (id: string): Line => ({
   id,
   wall: '',
@@ -135,6 +147,7 @@ export const newCard = (id: string): Card => ({
   h: 0,
   z: 0,
   locked: false,
+  aside: false,
   gone: false,
   text: '',
   color: '',

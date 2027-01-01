@@ -32,7 +32,7 @@ interface Row {
 /** A key as it is written on a keyboard. */
 export const keyName = (key: string) => (key === 'delete' ? '⌫' : key.replace(/.$/, (k) => k.toUpperCase()))
 
-const iconOf = (c: Card): IconName =>
+export const iconOf = (c: Card): IconName =>
   (
     ({
       wall: 'wall',

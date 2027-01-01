@@ -78,6 +78,8 @@
   {"kind":"card","id":"demo-c1","set":{"wall":"demo-casa","type":"note","x":760,"y":0,"w":300,"z":3,"text":"# Living room\nGreen and brass, little else. Curtains down to the floor."}},
   {"kind":"card","id":"demo-c2","set":{"wall":"demo-casa","type":"note","x":760,"y":170,"w":300,"z":4,"text":"# Curtains\n[ ] Fabric samples for the curtains\n[ ] Call the carpenter"}},
   {"kind":"card","id":"demo-cr","set":{"wall":"demo-casa","type":"image","x":320,"y":423,"w":420,"z":5,"h":256,"picture":"95e6c59e06cbcac37b7e7fb048f8d8fd0f25e47036b1acbd52dd8c74ec8fffd5","colors":["#8d3727","#4f4428","#7f735c","#415c5b","#a7a792"],"text":"Croquet Scene, Winslow Homer"}},
-  {"kind":"line","id":"demo-cl1","set":{"wall":"demo-casa","a":"demo-se","b":"demo-c2"}}
+  {"kind":"line","id":"demo-cl1","set":{"wall":"demo-casa","a":"demo-se","b":"demo-c2"}},
+  {"kind":"card","id":"demo-a1","set":{"wall":"demo-marea","type":"note","aside":true,"x":0,"y":0,"w":280,"z":0,"text":"Ask the harbour master about the lights on the pier"}},
+  {"kind":"card","id":"demo-a2","set":{"wall":"demo-marea","type":"link","aside":true,"x":0,"y":0,"w":300,"z":0,"text":"Tide tables for June","url":"https://en.wikipedia.org/wiki/Tide_table"}}
 ]}
 ]

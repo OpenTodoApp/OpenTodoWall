@@ -256,6 +256,12 @@ export class Store {
   copyWall(d: Draft, wall: string, title = this.state.walls.get(wall)?.title ?? '', seen: string[] = []): string {
     const { icon = '', color = '' } = this.state.walls.get(wall) ?? {}
     const copy = d.add('wall', { title, ...(icon && { icon }), ...(color && { color }) })
+    this.copyOnto(d, wall, copy, seen)
+    return copy
+  }
+
+  /** What is on a wall, on another one too. */
+  copyOnto(d: Draft, wall: string, copy: string, seen: string[] = []) {
     const now = new Map<string, string>()
     for (const c of this.cardsOf(wall)) {
       if (c.type === 'wall' && (seen.includes(c.to) || c.to === wall)) continue
@@ -266,7 +272,6 @@ export class Store {
       const [a, b] = [now.get(l.a), now.get(l.b)]
       if (a && b) d.add('line', { ...this.likeLine(l), wall: copy, a, b })
     }
-    return copy
   }
 
   // What is on the walls
@@ -299,11 +304,21 @@ export class Store {
     return this.trail(wall).every((id) => this.state.walls.get(id)?.gone === false)
   }
 
+  /** Whether a wall is a template, or is in one. */
+  isOfTemplate(wall: string): boolean {
+    return !!this.state.walls.get(this.trail(wall)[0]!)?.template
+  }
+
+  /** The templates the owner made, the oldest first. */
+  templates(): Wall[] {
+    return [...this.state.walls.values()].filter((w) => !w.gone && w.template).sort(byAge(this.state))
+  }
+
   /** The walls in no other wall: the pinned ones, then the oldest first. */
   tops(): Wall[] {
     const older = byAge(this.state)
     return [...this.state.walls.values()]
-      .filter((w) => !w.gone && !this.door(w.id))
+      .filter((w) => !w.gone && !w.template && !this.door(w.id))
       .sort((a, b) => Number(b.pinned) - Number(a.pinned) || older(a, b))
   }
 
@@ -323,10 +338,18 @@ export class Store {
       for (const [id, at] of [...this.worked])
         for (const up of this.trail(id)) this.worked.set(up, Math.max(this.worked.get(up) ?? 0, at))
     }
-    const all = inner ? [...this.state.walls.values()].filter((w) => this.isOpen(w.id)) : this.tops()
+    const all = inner
+      ? [...this.state.walls.values()].filter((w) => this.isOpen(w.id) && !this.isOfTemplate(w.id))
+      : this.tops()
     return all
       .map((wall) => ({ wall, at: this.worked.get(wall.id) ?? 0 }))
       .sort((a, b) => Number(b.wall.pinned) - Number(a.wall.pinned) || b.at - a.at)
+  }
+
+  /** When a wall, or one in it, was last worked on. */
+  workedOn(wall: string): number {
+    this.recent()
+    return this.worked.get(wall) ?? 0
   }
 
   /** The walls that were deleted, the last one first. */
@@ -344,6 +367,11 @@ export class Store {
     return this.on().lines.get(wall) ?? []
   }
 
+  /** What waits beside a wall, the last put there first. */
+  asideOf(wall: string): Card[] {
+    return this.on().aside.get(wall) ?? []
+  }
+
   /** What was said about the cards of a wall that are there, the oldest first. */
   commentsOf(wall: string): Comment[] {
     return this.on().comments.get(wall) ?? []
@@ -352,6 +380,7 @@ export class Store {
   private onAt = -1
   private onNow = {
     cards: new Map<string, Card[]>(),
+    aside: new Map<string, Card[]>(),
     lines: new Map<string, Line[]>(),
     comments: new Map<string, Comment[]>(),
   }
@@ -364,9 +393,12 @@ export class Store {
   }
 }
 
+const isOff = (c?: Card) => !!c && (c.gone || c.aside)
+
 /** The cards and lines of each wall that are not gone, the cards from the bottom to the top. */
 export function byWall(state: State) {
   const cards = new Map<string, Card[]>()
+  const aside = new Map<string, Card[]>()
   const lines = new Map<string, Line[]>()
   const comments = new Map<string, Comment[]>()
   const push = <T>(map: Map<string, T[]>, key: string, value: T) => {
@@ -374,17 +406,19 @@ export function byWall(state: State) {
     if (list) list.push(value)
     else map.set(key, [value])
   }
-  for (const c of state.cards.values()) if (!c.gone) push(cards, c.wall, c)
+  for (const c of state.cards.values()) if (!c.gone) push(c.aside ? aside : cards, c.wall, c)
+  const since = (c: Card) => state.at(c.id, 'aside') ?? ''
+  for (const list of aside.values()) list.sort((a, b) => (since(a) < since(b) ? 1 : -1))
   for (const list of cards.values())
     list.sort((a, b) => Number(b.type === 'zone') - Number(a.type === 'zone') || a.z - b.z || (a.id < b.id ? -1 : 1))
   for (const l of state.lines.values())
-    if (!l.gone && !state.cards.get(l.a)?.gone && !state.cards.get(l.b)?.gone) push(lines, l.wall, l)
+    if (!l.gone && !isOff(state.cards.get(l.a)) && !isOff(state.cards.get(l.b))) push(lines, l.wall, l)
   for (const c of state.comments.values()) {
     const card = state.cards.get(c.card)
-    if (!c.gone && c.text && card && !card.gone) push(comments, card.wall, c)
+    if (!c.gone && c.text && card && !isOff(card)) push(comments, card.wall, c)
   }
   for (const list of comments.values()) list.sort((a, b) => a.when - b.when)
-  return { cards, lines, comments }
+  return { cards, aside, lines, comments }
 }
 
 const byAge = (state: State) => (a: Wall, b: Wall) => {

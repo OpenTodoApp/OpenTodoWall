@@ -25,7 +25,7 @@ What an attacker could try, what stops them, the test that shows it, and what is
 | Threat | What stops it | Test |
 | --- | --- | --- |
 | Guessing a link | Its secret is 256 random bits; the address holds it after `#`, so it is not in the logs of servers and proxies | `TestGuestSeesOneWall` |
-| Reading other walls | A guest's routes are their own, and only the cookie of that link counts there. What the link reaches is worked out for each request, for changes, pictures and who is here | `TestGuestSeesOneWall`, `TestWhoIsHere` |
+| Reading other walls | A guest's routes are their own, and only the cookie of that link counts there. What the link reaches is worked out for each request, for changes, pictures and who is here. What waits beside a wall is never sent | `TestGuestSeesOneWall`, `TestWhoIsHere` |
 | Making a way to another wall | A guest cannot point a card at what the link does not reach, move a card there, or bring back what the owner deleted | `TestGuestEdits` |
 | Doing more than the link allows | The role is checked on every change; tasks, and deleting the shared wall, are the owner's | `TestGuestEdits`, `TestComments` |
 | Passing for the owner | The server marks each comment of a guest. Beside a cursor is only the name they gave | `TestComments` |

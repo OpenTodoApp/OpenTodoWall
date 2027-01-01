@@ -2,6 +2,7 @@ import { onTheme } from './theme'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { coloursOf, contentOf, paintAll } from './board/paint'
 import type { Source } from './board/paint'
+import type { Wall } from './data/model'
 import type { Pictures } from './data/pictures'
 import type { Store } from './data/store'
 import { ago, t } from './i18n'
@@ -18,6 +19,7 @@ export function Home({
   onWall,
   onNew,
   onCopy,
+  onTemplate,
   onDelete,
   onMenu,
   onFind,
@@ -30,14 +32,66 @@ export function Home({
   onWall: (id: string, tile: HTMLElement | null) => void
   onNew: () => void
   onCopy: (id: string) => void
+  onTemplate: (id: string) => void
   onDelete: (id: string) => void
   onMenu: () => void
   onFind: () => void
 }) {
   const [menu, setMenu] = useState('')
   const all = store.recent()
+  const own = store.templates()
 
   const close = useCallback(() => setMenu(''), [])
+
+  const tile = (wall: Wall, at: number) => {
+    const title = wall.title || t.untitled
+    const badge = badgeOf(wall)
+    return (
+      <li key={wall.id} className="tile">
+        <button
+          type="button"
+          className="open"
+          aria-current={wall.id === from ? 'page' : undefined}
+          onClick={(e) => onWall(wall.id, e.currentTarget.querySelector('canvas'))}
+        >
+          <span className="cover" style={{ '--tint': BADGES[badge.colour][1] } as React.CSSProperties}>
+            <Small wall={wall.id} at={at} source={source} pictures={pictures} />
+            {!store.cardsOf(wall.id).length && <Badge of={badge} />}
+          </span>
+          <Badge of={badge} />
+          <b>{title}</b>
+          <small>
+            {wall.pinned && <Icon name="star" />}
+            {ago(at)}
+          </small>
+        </button>
+        <Button
+          icon="more"
+          className="button etc"
+          label={t.moreOf(title)}
+          aria-expanded={menu === wall.id}
+          onClick={() => setMenu(menu === wall.id ? '' : wall.id)}
+        />
+        {menu === wall.id && (
+          <WallMenu store={store} wall={wall} onClose={close}>
+            <Button icon="copy" onClick={() => (close(), onCopy(wall.id))}>
+              {wall.template ? t.newFrom : t.duplicate}
+            </Button>
+            {!wall.template && (
+              <Button icon="template" onClick={() => (close(), onTemplate(wall.id))}>
+                {t.saveTemplate}
+              </Button>
+            )}
+            {(wall.template || all.length > 1) && (
+              <Button icon="trash" onClick={() => (close(), onDelete(wall.id))}>
+                {t.delete}
+              </Button>
+            )}
+          </WallMenu>
+        )}
+      </li>
+    )
+  }
 
   return (
     <section className="home">
@@ -49,58 +103,29 @@ export function Home({
           {t.newWall}
         </Button>
       </header>
-      <ul>
-        {all.map(({ wall, at }) => {
-          const title = wall.title || t.untitled
-          const badge = badgeOf(wall)
-          return (
-            <li key={wall.id} className="tile">
-              <button
-                type="button"
-                className="open"
-                aria-current={wall.id === from ? 'page' : undefined}
-                onClick={(e) => onWall(wall.id, e.currentTarget.querySelector('canvas'))}
-              >
-                <span className="cover" style={{ '--tint': BADGES[badge.colour][1] } as React.CSSProperties}>
-                  <Small wall={wall.id} at={at} source={source} pictures={pictures} />
-                  {!store.cardsOf(wall.id).length && <Badge of={badge} />}
-                </span>
-                <Badge of={badge} />
-                <b>{title}</b>
-                <small>
-                  {wall.pinned && <Icon name="star" />}
-                  {ago(at)}
-                </small>
-              </button>
-              <Button
-                icon="more"
-                className="button etc"
-                label={t.moreOf(title)}
-                aria-expanded={menu === wall.id}
-                onClick={() => setMenu(menu === wall.id ? '' : wall.id)}
-              />
-              {menu === wall.id && (
-                <WallMenu store={store} wall={wall} onClose={close}>
-                  <Button icon="copy" onClick={() => (close(), onCopy(wall.id))}>
-                    {t.duplicate}
-                  </Button>
-                  {all.length > 1 && (
-                    <Button icon="trash" onClick={() => (close(), onDelete(wall.id))}>
-                      {t.delete}
-                    </Button>
-                  )}
-                </WallMenu>
-              )}
-            </li>
-          )
-        })}
-      </ul>
+      <ul>{all.map(({ wall, at }) => tile(wall, at))}</ul>
+      {own.length > 0 && (
+        <>
+          <h2>{t.yourTemplates}</h2>
+          <ul>{own.map((wall) => tile(wall, store.workedOn(wall.id)))}</ul>
+        </>
+      )}
     </section>
   )
 }
 
 /** A wall, small. It is painted when it comes in sight, and again when something on it or its pictures changes. */
-function Small({ wall, at, source, pictures }: { wall: string; at: number; source: Source; pictures: Pictures }) {
+export function Small({
+  wall,
+  at,
+  source,
+  pictures,
+}: {
+  wall: string
+  at: number
+  source: Source
+  pictures: Pictures
+}) {
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     const el = ref.current!

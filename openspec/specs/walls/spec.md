@@ -97,6 +97,15 @@ An empty wall SHALL offer templates, each drawn small as it will be. Choosing on
 - **WHEN** the person makes a new wall and chooses Brainstorm
 - **THEN** the wall is called Brainstorm and has the question with ideas around it
 
+### Requirement: Templates of one's own
+
+The owner SHALL be able to save a wall as a template: a copy, with the walls inside it, that stays as it is when the wall changes. An empty wall SHALL offer the owner's templates before the others. A template SHALL be shown under all the walls, where it is opened, changed and deleted as a wall, and SHALL NOT be listed or searched among the walls. Guests SHALL see none.
+
+#### Scenario: Begin from one
+
+- **WHEN** the owner presses their template on an empty wall
+- **THEN** the wall has all that is on it, in one step, and its name and look unless the owner named the wall
+
 ### Requirement: Duplicating
 
 A wall SHALL be duplicated with its cards, lines and the walls inside it. The copy SHALL share nothing with the first: a change to one is not seen on the other. Comments stay with the first.

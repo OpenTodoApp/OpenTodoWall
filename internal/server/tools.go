@@ -121,7 +121,7 @@ type thing struct {
 
 	Wall, Type, Title, Text, URL, Color, Picture, To, A, B, Due, Size, Card, By, Caption string
 	X, Y, W, H, Z, When                                                                  float64
-	Gone, Done                                                                           bool
+	Gone, Done, Aside, Template                                                          bool
 }
 
 type wallsNow struct {
@@ -157,6 +157,7 @@ func (s *Server) now(ctx context.Context) (*wallsNow, error) {
 			}
 			_ = json.Unmarshal(one, t) // a value of another shape counts as none, as in the app
 		}
+		t.Gone = t.Gone || t.Aside // what waits beside a wall is not on it
 	}
 	return now, nil
 }
@@ -235,13 +236,15 @@ func (s *Server) listWalls(ctx context.Context, _ struct{}) (any, error) {
 		Title string `json:"title"`
 		In    string `json:"in,omitempty"`
 		Cards int    `json:"cards"`
+		// Template is one to begin others from.
+		Template bool `json:"template,omitempty"`
 	}
 	all := []wall{}
 	for _, w := range now.all {
 		if w.kind != "wall" || !now.open(w.id) {
 			continue
 		}
-		one := wall{ID: w.id, Title: w.Title, Cards: len(now.cards(w.id))}
+		one := wall{ID: w.id, Title: w.Title, Cards: len(now.cards(w.id)), Template: w.Template}
 		if d := now.door(w.id); d != nil {
 			one.In = d.Wall
 		}

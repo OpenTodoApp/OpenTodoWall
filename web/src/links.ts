@@ -1,4 +1,5 @@
 import { api } from './api'
+import { roomFor } from './board/room'
 import type { Card } from './data/model'
 import type { Pictures } from './data/pictures'
 import type { Store } from './data/store'
@@ -42,11 +43,20 @@ export async function showPages(store: Store, pictures: Pictures, cards: Card[])
       }
     }),
   )
-  store.edit((d) =>
-    got.forEach((fields, i) => {
+  store.edit((d) => {
+    const grown = got.flatMap((fields, i) => {
       // It may have been deleted while its page was asked.
-      if (fields && !store.state.cards.get(cards[i]!.id)?.gone) d.card(cards[i]!.id, fields)
-    }),
-  )
+      const c = store.state.cards.get(cards[i]!.id)
+      if (!fields || !c || c.gone) return []
+      d.card(c.id, fields)
+      return { ...c, ...fields }
+    })
+    for (const wall of new Set(grown.map((c) => c.wall)))
+      for (const [id, place] of roomFor(
+        store.cardsOf(wall),
+        grown.filter((c) => c.wall === wall && !c.aside),
+      ))
+        d.card(id, place)
+  })
   return got.filter((g) => !g || !Object.keys(g).length).length
 }
