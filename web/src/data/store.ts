@@ -156,7 +156,7 @@ export class Store {
     const before = after.map((w) => {
       // What did not exist before is gone after an undo; its other fields stay, for a redo.
       const was = this.state.value(w.kind, w.entity, w.field)
-      return { ...w, value: was ?? w.value }
+      return { ...w, value: was ?? (w.field === 'gone' || w.value) }
     })
     for (const w of after)
       if (

@@ -406,6 +406,10 @@ try {
   await page.goBack()
   await sent()
 
+  await page.getByRole('button', { name: 'Tidy up', exact: true }).hover()
+  check('a button under the mouse says its name and its key', (await page.locator('.tip').textContent()) === 'Tidy upT')
+  await page.mouse.move(640, 300)
+
   // Searching
   await page.keyboard.press('/')
   await page.keyboard.type('oak')
@@ -635,7 +639,13 @@ try {
   await phone.locator('.trail').click({ position: { x: 5, y: 5 } })
   await page.waitForFunction(() => window.store.cardsOf(window.board.wall).some((c) => c.text.endsWith('twice')))
   check('and what the phone writes arrives here by itself', true)
-  await phone.getByRole('button', { name: 'Vedi come muro' }).click()
+  // A tool on the page of a wall goes to the wall, and the note is ready to be written.
+  await phone.getByRole('button', { name: 'Nota', exact: true }).click()
+  await phone.keyboard.type('dal foglio')
+  await phone.keyboard.press('Escape')
+  const fromPage = await phone.evaluate(() => window.store.cardsOf(window.board.wall).find((c) => c.text === 'dal foglio')?.id)
+  check('a note begun on the page takes what is typed', !!fromPage && !(await phone.locator('.page').count()))
+  await phone.evaluate((id) => window.store.edit((d) => d.card(id, { gone: true })), fromPage)
   await phone.waitForTimeout(600)
   await shot(phone, 'phone-wall')
   // Only Chromium takes the touches of a test.

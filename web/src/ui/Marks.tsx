@@ -21,7 +21,7 @@ export const Marks = () =>
       key={name}
       icon={name}
       label={t.marks[name]}
-      title={key ? `${t.marks[name]} ${MOD}${key}` : t.marks[name]}
+      shortcut={key ? MOD + key : undefined}
       // The field keeps the keyboard.
       onPointerDown={(e) => e.preventDefault()}
       onClick={() => {

@@ -60,6 +60,20 @@ On a small screen a wall SHALL open as a page, its cards in reading order under 
 - **WHEN** a wall with a section opens on a phone
 - **THEN** the section's name is a title with its cards below it
 
+#### Scenario: A tool on the page
+
+- **WHEN** the person presses "Note" while a wall is shown as a page
+- **THEN** the wall is shown with a new note, and what is typed goes in it
+
+### Requirement: Names of the tools
+
+A button SHALL say its name, and the key that does the same, when a mouse rests on it. No two tools SHALL look alike.
+
+#### Scenario: Only symbols
+
+- **WHEN** the window is too narrow for the words, and the mouse rests on a tool
+- **THEN** its name is shown over it at once
+
 ### Requirement: Beginning
 
 An empty wall SHALL offer templates, each drawn small as it will be. Choosing one SHALL put its cards on the wall in one step, and give the wall its name unless the person named it.
