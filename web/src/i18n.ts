@@ -52,6 +52,8 @@ const en = {
   unpin: 'Unpin',
   moreOf: (title: string) => `More for ${title}`,
   selectAll: 'Select all',
+  sendTo: 'Move to a wall',
+  sentTo: (n: number, wall: string) => `${n === 1 ? 'Moved' : `${n} moved`} to ${wall}`,
   templates: {
     mood: {
       name: 'Moodboard',
@@ -388,6 +390,8 @@ const it: Words = {
   unpin: 'Non fissare più',
   moreOf: (title) => `Altro per ${title}`,
   selectAll: 'Seleziona tutto',
+  sendTo: 'Sposta in un muro',
+  sentTo: (n, wall) => `${n === 1 ? 'Spostata' : `${n} spostate`} in ${wall}`,
   templates: {
     mood: {
       name: 'Moodboard',

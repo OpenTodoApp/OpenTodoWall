@@ -6,12 +6,14 @@ until 1.0, a new 0.x may need a step, and it is written here.
 ## Unreleased
 
 - **Columns:** sections that keep their cards one under the other. Drag a card in and the others make room; a note that
-  grows moves those under it. Columns from Milanote stay columns.
+  grows moves those under it, and you can draw over them. Columns from Milanote stay columns.
 - **Bold, italic, struck-through words and links** in notes, with <kbd>⌘B</kbd>, <kbd>⌘I</kbd>, <kbd>⌘⇧X</kbd> and
   <kbd>⌘K</kbd> or the bar over the note. Paste an address on a word to link it. What you copy from a page, and what comes
   from Milanote and Markdown, keeps its look.
 - **Pictures up close:** press <kbd>Space</kbd> to see one as large as the window, and go through the others with the
   arrows. Crop a picture on the wall, without losing the rest of it. Write a caption under it.
+- **Copy, cut and paste cards** between walls and tabs, with their lines, sections and the walls inside them; in another app
+  they are text. Drop cards on a wall to move them there, or choose it by its name (**Move to a wall**).
 - **Arrange:** line cards up, give them the same room, put them in front or behind (<kbd>]</kbd> and <kbd>[</kbd>), and lock
   one so that it stays: a background, a floor plan.
 - **A better pen:** six colours, three widths, a highlighter and an eraser (<kbd>E</kbd>); with <kbd>Shift</kbd> the line is

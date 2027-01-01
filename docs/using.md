@@ -41,6 +41,14 @@ Select some cards and press **Arrange** to line them up by an edge or their midd
 you also put a card in front of the others or behind them (<kbd>]</kbd> and <kbd>[</kbd>), and **lock** it: it stays where it
 is when you drag, tidy up or select all, as a background does. Press it to unlock it.
 
+## Copy and move them
+
+<kbd>⌘C</kbd>, <kbd>⌘X</kbd> and <kbd>⌘V</kbd> work on cards as on words, also from one wall to another or to another tab:
+lines, sections and walls inside go along. Pasted in another app, they are text.
+
+To move cards to another wall, drop them on its card, or press <kbd>⌘K</kbd> and choose **Move to a wall**. Hold
+<kbd>Alt</kbd> to lay a card over a wall's card instead.
+
 ## Connect cards
 
 Select a card and drag the handle beside it to another one. Let go over the empty wall, and a new note is there at the end of
@@ -137,5 +145,5 @@ the menu key) goes to everything that can be done with it; the arrows go along t
 | <kbd>Space</kbd> | See a picture large; held, drag to move around | <kbd>Esc</kbd> | Let go, then out to the wall around |
 
 With <kbd>Ctrl</kbd> or <kbd>⌘</kbd>: <kbd>Z</kbd> undo, <kbd>Shift</kbd> <kbd>Z</kbd> redo, <kbd>D</kbd> duplicate, <kbd>A</kbd>
-select all. Hold <kbd>Alt</kbd> while dragging to put a card down without it lining up with the others, and <kbd>Shift</kbd>
+select all, <kbd>C</kbd> copy, <kbd>X</kbd> cut, <kbd>V</kbd> paste. Hold <kbd>Alt</kbd> while dragging to put a card down without it lining up with the others, and <kbd>Shift</kbd>
 while clicking to select more than one.

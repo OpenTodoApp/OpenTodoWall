@@ -62,7 +62,7 @@ What lies in a section SHALL move with it.
 
 ### Requirement: Columns
 
-A section MAY be a column: its cards SHALL stand one under the other, as wide as it, and it SHALL be as tall as they need. A card dropped, written or pasted in it SHALL take the place it is dropped at, or the one after the card selected, and the others SHALL make room while it is held over them. Growing, shrinking, moving or deleting a card SHALL move those under it, in the same step. A section SHALL become a column and a column a section, with its cards.
+A section MAY be a column: its cards SHALL stand one under the other, as wide as it, and it SHALL be as tall as they need. A card dropped, written or pasted in it SHALL take the place it is dropped at, or the one after the card selected, and the others SHALL make room while it is held over them. Growing, shrinking, moving or deleting a card SHALL move those under it, in the same step. A section SHALL become a column and a column a section, with its cards. A drawing over a column SHALL stay where it was drawn, and move only with the column.
 
 #### Scenario: Another order
 
@@ -92,6 +92,22 @@ A picture SHALL be cropped on the wall, with the whole of it around the frame, a
 
 - **WHEN** a picture is shown large and the person presses the right arrow, or swipes
 - **THEN** the next one is shown, and closing it leaves that one selected on the wall
+
+### Requirement: Copying and moving
+
+Cards chosen SHALL be copied or cut and pasted on the same wall, another one, or another tab, with the lines between them, what is in their sections and the walls inside them, in the places they have to one another. What is cut and pasted SHALL be the same cards, with their history and comments. For any other app they SHALL be words. Cards SHALL also move to another wall when they are dropped on its card, or when it is chosen by its name. A wall SHALL never go in itself or in one it holds.
+
+What is copied SHALL name cards of this Wall and nothing else, so that a page cannot write cards through the clipboard.
+
+#### Scenario: To another wall
+
+- **WHEN** the person copies two notes with a line between them, opens another wall and pastes
+- **THEN** two new notes are there with their line, and one undo takes them away
+
+#### Scenario: Dropped on a wall
+
+- **WHEN** the person drags a card over the card of a wall and lets go
+- **THEN** that wall shows that it takes it, the card goes there under what it holds, and one undo brings it back
 
 ### Requirement: Arranging
 

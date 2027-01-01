@@ -15,6 +15,7 @@ import { isBoard, planOf } from './bring/files'
 import { INKS } from './board/ink'
 import { ALIGNS } from './board/arrange'
 import { fromHTML } from './board/inline'
+import { CLIP, clipIn, wordsOut } from './board/clip'
 import { Marks } from './ui/Marks'
 import { isColumn } from './board/columns'
 import { asCsv, naturalWidth, pastedTable } from './board/table'
@@ -85,7 +86,7 @@ export function Shell({
   const atHome = useRef(home)
   useEffect(() => void (atHome.current = home), [home])
   const [side, setSide] = useState(!phone && !guest)
-  const [open, setOpen] = useState<'find' | 'time' | 'export' | 'account' | 'about' | 'present' | null>(null)
+  const [open, setOpen] = useState<'find' | 'time' | 'export' | 'account' | 'about' | 'present' | 'send' | null>(null)
   const [state, setState] = useState(sync.state)
   /** The picture seen large. */
   const [looking, setLooking] = useState<string | null>(null)
@@ -131,6 +132,8 @@ export function Shell({
   useEffect(() => {
     const b = new Board(stage.current!, store, pictures)
     b.readonly = !mayEdit
+    b.guest = !!guest
+    b.onSent = (n, to) => setToast({ text: t.sentTo(n, store.state.walls.get(to)?.title || t.untitled), undo: true })
     b.onChange = () => setTick((n) => n + 1)
     b.onWall = (id) => {
       setWall(id)
@@ -476,19 +479,47 @@ export function Shell({
       else if (list.length) void addFiles(list, at)
       else addText(e.dataTransfer?.getData('text/uri-list') || e.dataTransfer?.getData('text/plain') || '', at)
     }
+    const copies = (e: ClipboardEvent) => {
+      // Words that are selected on the page of a wall are copied as anywhere.
+      if (isField(e) || !e.clipboardData || board.cropping || getSelection()?.toString()) return
+      const clip = board.clip(e.type === 'cut')
+      if (!clip) return
+      e.preventDefault()
+      const cards = clip.ids.map((id) => store.state.cards.get(id)!)
+      e.clipboardData.setData(CLIP, JSON.stringify(clip))
+      e.clipboardData.setData(
+        'text/plain',
+        wordsOut(cards, (id) => store.state.walls.get(id)?.title ?? ''),
+      )
+    }
     const paste = (e: ClipboardEvent) => {
       if (isField(e)) return
+      const clip = clipIn(e.clipboardData?.getData(CLIP) ?? '')
+      if (clip && board.hasAll(clip)) return board.paste(clip)
       const list = files(e.clipboardData)
       if (list.length) void addFiles(list)
       else
         addText(fromHTML(e.clipboardData?.getData('text/html') ?? '') ?? e.clipboardData?.getData('text/plain') ?? '')
     }
-    const all = { dragover: over, dragleave: leave, drop, paste } as const
+    // Safari asks first whether there is something to copy when no words are selected.
+    const may = (e: Event) => {
+      if (!isField(e) && board.selected.size) e.preventDefault()
+    }
+    const all = {
+      dragover: over,
+      dragleave: leave,
+      drop,
+      paste,
+      copy: copies,
+      cut: copies,
+      beforecopy: may,
+      beforecut: may,
+    }
     for (const [name, f] of Object.entries(all)) addEventListener(name, f as EventListener)
     return () => {
       for (const [name, f] of Object.entries(all)) removeEventListener(name, f as EventListener)
     }
-  }, [board, addFiles, addText])
+  }, [board, store, addFiles, addText])
 
   // Doing
   const remove = () => {
@@ -599,6 +630,7 @@ export function Shell({
     [writes, t.rubber, 'rubber', () => (asBoard(), board?.setPen(true), board?.take({ rub: true })), 'e'],
     [writes && !page, t.tidy, 'tidy', () => tidy('reading'), 't'],
     [writes && !page, t.byColour, 'drop', () => tidy('colour'), 'c'],
+    [loose, t.sendTo, 'into', () => setOpen('send')],
     [loose, t.duplicate, 'copy', () => board!.duplicate()],
     [free, t.layers.front, 'front', () => board!.layer(true), ']'],
     [free, t.layers.behind, 'behind', () => board!.layer(false), '['],
@@ -1214,6 +1246,24 @@ export function Shell({
             onQuery={(q) => (setQuery(q), setColor(undefined))}
             onColor={(c) => (setColor(c), setQuery(''))}
             onGo={(w, card) => void goTo(w, card)}
+            onClose={closeFind}
+          />
+        )}
+        {open === 'send' && board && (
+          <Find
+            store={store}
+            pictures={pictures}
+            commands={[]}
+            found={[]}
+            query={query}
+            wall={wall}
+            only={t.sendTo}
+            onQuery={setQuery}
+            onGo={(to) => {
+              closeFind()
+              const n = board.send(to)
+              if (n) board.onSent(n, to)
+            }}
             onClose={closeFind}
           />
         )}

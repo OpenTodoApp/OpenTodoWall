@@ -457,6 +457,92 @@ try {
     await sent()
   }
 
+  // Copying, cutting, and moving to another wall
+  {
+    const [pairs, other] = await page.evaluate(() => {
+      const { store } = window
+      let ids = []
+      store.edit((d) => {
+        const [wall, to] = [d.add('wall', { title: 'Pairs' }), d.add('wall', { title: 'Other' })]
+        const a = d.add('card', { wall, text: 'copied **one**', x: 0, y: 0, w: 240 })
+        const b = d.add('card', { wall, text: '[ ] two', x: 300, y: 0, w: 240, z: 1 })
+        d.add('line', { wall, a, b, text: 'then' })
+        d.add('card', { wall, type: 'wall', to, x: 0, y: 300, w: 300, h: 220, z: 2 })
+        ids = [wall, to]
+      })
+      return ids
+    })
+    const on = (wall) => page.evaluate((w) => ({
+      cards: window.store.cardsOf(w).filter((c) => c.type !== 'wall').map((c) => ({ id: c.id, text: c.text, x: c.x, y: c.y })).sort((a, b) => a.x - b.x),
+      lines: window.store.linesOf(w).map((l) => l.text),
+    }), wall)
+    const see = async (wall) => {
+      await page.keyboard.press('Control+k')
+      await page.keyboard.type(await page.evaluate((w) => window.store.state.walls.get(w).title, wall))
+      await page.keyboard.press('Enter')
+      await page.waitForFunction((w) => window.board.wall === w, wall)
+      await rest()
+    }
+    const pick = (wall) => page.evaluate((w) => window.board.select(window.store.cardsOf(w).filter((c) => c.type !== 'wall').map((c) => c.id)), wall)
+    await see(pairs)
+    await pick(pairs)
+    await page.keyboard.press('Control+c')
+    await see(other)
+    await page.keyboard.press('Control+v')
+    await page.waitForTimeout(200)
+    const copied = await on(other)
+    check('cards are copied to another wall with the lines between them', copied.cards.length === 2 && copied.lines.join() === 'then' && copied.cards[1].x - copied.cards[0].x === 300, copied)
+    check('and the first ones stay', (await on(pairs)).cards.length === 2)
+    await page.keyboard.press('Control+x')
+    await page.waitForTimeout(400)
+    check('cut, they go', (await on(other)).cards.length === 0)
+    await see(pairs)
+    await page.keyboard.press('Control+v')
+    await page.waitForTimeout(200)
+    const back = await on(pairs)
+    check('and pasted they are the same cards', back.cards.length === 4 && copied.cards.every((c) => back.cards.some((b) => b.id === c.id)) && back.lines.length === 2, back)
+    await page.keyboard.press('Control+z')
+    await page.waitForTimeout(400)
+
+    await page.evaluate(() => window.board.fit())
+    await rest()
+    const first = (await on(pairs)).cards[0].id
+    await page.evaluate((id) => window.board.select([id]), first)
+    const spot = (id) => page.evaluate((id) => {
+      const r = document.querySelector(`[data-id="${id}"]`).getBoundingClientRect()
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 }
+    }, id)
+    const door = await page.evaluate((w) => window.store.cardsOf(w).find((c) => c.type === 'wall').id, pairs)
+    const [from, to] = [await spot(first), await spot(door)]
+    await page.mouse.move(from.x, from.y)
+    await page.mouse.down()
+    await page.mouse.move(to.x - 20, to.y, { steps: 6 })
+    await page.mouse.move(to.x, to.y)
+    check('a wall shows that it takes the card', (await page.locator('.card.takes').count()) === 1)
+    await shot(page, 'takes')
+    await page.mouse.up()
+    await page.waitForTimeout(400)
+    check('a card dropped on a wall goes there', (await on(other)).cards[0]?.id === first && (await page.locator('.toast').textContent()).includes('Moved to Other'), await on(other))
+    await page.keyboard.press('Control+z')
+    await page.waitForTimeout(400)
+    check('and one undo brings it back with its line', (await on(pairs)).cards.length === 2 && (await on(pairs)).lines.length === 1)
+
+    await pick(pairs)
+    await page.keyboard.press('Control+k')
+    await page.keyboard.type('move to')
+    await page.keyboard.press('Enter')
+    await page.getByRole('combobox', { name: 'Move to a wall' }).waitFor()
+    await page.keyboard.type('oth')
+    await shot(page, 'move-to')
+    await page.keyboard.press('Enter')
+    await page.waitForTimeout(400)
+    const sentThere = await on(other)
+    check('and some are sent to a wall by its name', sentThere.cards.length === 2 && sentThere.lines.length === 1, sentThere)
+    await page.evaluate(([a, b]) => window.store.edit((d) => [a, b].forEach((w) => d.wall(w, { gone: true }))), [pairs, other])
+    await see(await page.evaluate(() => [...window.store.state.walls.values()].find((w) => w.title === 'My wall' && !w.gone).id))
+    await sent()
+  }
+
   // Without a network
   await page.evaluate(() => navigator.serviceWorker.ready)
   await page.waitForTimeout(600)

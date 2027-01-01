@@ -1,9 +1,9 @@
-import { newID } from '../data/clock'
 import { merge } from '../data/merge'
 import type { Card, Line } from '../data/model'
 import type { Pictures } from '../data/pictures'
 import type { Store } from '../data/store'
-import { COLUMN, columnOf, EDGE, isColumn, settled, stacked, TITLE as NAME, WIDTH } from './columns'
+import { below, copy, move, type Clip } from './clip'
+import { COLUMN, columnOf, EDGE, inOrder, isColumn, settled, stacked, TITLE as NAME, WIDTH } from './columns'
 import { t } from '../i18n'
 import { aligned, type Align } from './arrange'
 import { MARKER, passes, STROKES, thinned, type Stroke } from './ink'
@@ -18,6 +18,7 @@ import {
   curve,
   HEAD,
   heightOfCard,
+  holds,
   inside,
   isWords,
   lens,
@@ -61,7 +62,7 @@ const TITLE = 56
 
 type Drag =
   | { kind: 'pan'; from: Point; cam: Camera; moved: boolean; tap: boolean }
-  | { kind: 'move'; from: Point; cards: Card[]; moved: boolean; lands?: Card[] }
+  | { kind: 'move'; from: Point; cards: Card[]; moved: boolean; lands?: Card[]; into?: Card }
   | { kind: 'size'; from: Point; card: Card; rect: Rect; moved: boolean }
   | { kind: 'line'; from: string; to: Point; over?: Card; moved: boolean }
   | { kind: 'lasso'; from: Point; to: Point; keep: Set<string>; moved: boolean }
@@ -162,6 +163,10 @@ export class Board {
   private lastTap = { at: 0, p: { x: 0, y: 0 } }
   private calm: ReturnType<typeof setTimeout> | undefined
   private field: HTMLElement | null = null
+  /** Whether whoever is here came with a link. */
+  guest = false
+  /** Told when cards dropped on a wall's card went there. */
+  onSent: (cards: number, wall: string) => void = () => {}
   cropping: Cropper | null = null
   /** Where one looked before the picture came near to be cropped. */
   private cropFrom: Camera | null = null
@@ -582,6 +587,8 @@ export class Board {
       classList.toggle('rubbed', this.drag?.kind === 'rub' && this.drag.gone.has(c.id))
       classList.toggle('cropping', this.cropping?.card.id === c.id)
       classList.toggle('selected', this.selected.has(c.id))
+      classList.toggle('takes', this.drag?.kind === 'move' && this.drag.into?.id === c.id)
+      classList.toggle('going', this.drag?.kind === 'move' && !!this.drag.into && this.selected.has(c.id))
       classList.toggle('lifted', this.drag?.kind === 'move' && this.drag.moved && this.selected.has(c.id))
       const said = this.past ? undefined : this.said.get(c.id)
       if (said) n.el.dataset.said = String(said)
@@ -1116,7 +1123,7 @@ export class Board {
 
   /** A column of what is selected, or an empty one. */
   addColumn(title: string) {
-    const cards = this.chosen.filter((c) => c.type !== 'zone').sort(reading(60))
+    const cards = this.chosen.filter(inOrder).sort(reading(60))
     const r = cards.length ? bounds(cards.map(rectOf)) : undefined
     const p = r ? { x: r.x - EDGE, y: r.y - NAME } : this.freeSpot({ w: WIDTH, h: 130 })
     const zone = { type: 'zone' as const, size: COLUMN, x: Math.round(p.x), y: Math.round(p.y), w: WIDTH, h: 130 }
@@ -1167,19 +1174,66 @@ export class Board {
   duplicate() {
     const cards = this.chosen
     if (this.fixed || !cards.length) return
-    const { top } = this
-    const now = new Map<string, string>()
+    const { x, y } = bounds(cards.map(rectOf))
+    let ids: string[] = []
     this.store.edit((d) => {
-      for (const { id, ...c } of cards) {
-        const to = c.type === 'wall' ? this.store.copyWall(d, c.to) : c.to
-        now.set(id, d.add('card', { ...c, to, x: c.x + 28, y: c.y + 28, z: top + 1 }))
-      }
-      for (const l of this.live.lines(this.wall)) {
-        const [a, b] = [now.get(l.a), now.get(l.b)]
-        if (a && b) d.line(newID(), { wall: l.wall, a, b, text: l.text })
-      }
+      ids = copy(this.store, d, cards, this.wall, { x: x + 28, y: y + 28 }, this.guest)
     })
-    this.select(now.values())
+    this.select(ids)
+  }
+
+  /** What is selected, to be pasted somewhere, with what is in the sections among it. Cut, it goes from here. */
+  clip(cut = false): Clip | undefined {
+    const cards = this.carried(cut ? this.free : this.chosen)
+    if (!cards.length || (cut && this.fixed)) return undefined
+    this.clipped = { site: location.origin, ids: cards.map((c) => c.id), cut }
+    if (cut) {
+      this.selected = new Set(this.clipped.ids)
+      this.remove()
+    }
+    return this.clipped
+  }
+  /** What was copied last, for a menu, which cannot read what the system keeps. */
+  clipped: Clip | undefined
+  private cardsIn(clip: Clip): Card[] {
+    return clip.ids.flatMap((id) => this.store.state.cards.get(id) ?? [])
+  }
+  hasAll(clip: Clip) {
+    return this.cardsIn(clip).length === clip.ids.length
+  }
+
+  paste(clip: Clip, at?: Point) {
+    const cards = this.cardsIn(clip)
+    if (this.fixed || !cards.length) return
+    const r = bounds(cards.map(rectOf))
+    const to = at ?? this.freeSpot(r)
+    let ids: string[] = []
+    // Cut and not yet pasted, they are the cards themselves, with their history and what was said about them.
+    const themselves = clip.cut && !this.guest && cards.every((c) => c.gone)
+    this.store.edit((d) => {
+      ids = themselves
+        ? move(this.store, d, cards, this.wall, to)
+        : copy(this.store, d, cards, this.wall, to, this.guest)
+    })
+    this.select(ids)
+    const { window: seen } = this
+    if (to.x < seen.x || to.y < seen.y || to.x + r.w > seen.x + seen.w || to.y + r.h > seen.y + seen.h)
+      void this.fitTo({ ...r, ...to }, this.cam.z)
+  }
+
+  /** Sends cards to another wall, under what is there, and says how many went. */
+  send(wall: string, cards = this.carried(this.free)): number {
+    if (this.fixed || wall === this.wall) return 0
+    let ids: string[] = []
+    this.glide(
+      () =>
+        this.store.edit((d) => {
+          ids = move(this.store, d, cards, wall, below(this.store, wall))
+        }),
+      220,
+    )
+    if (ids.length) this.select([])
+    return ids.length
   }
 
   paper(color: string) {
@@ -1279,7 +1333,9 @@ export class Board {
     if (one && column) {
       // In a column up and down change its order.
       const mid = (c: Card) => c.y + rectOf(c).h / 2
-      const rest = inside(column, this.cards).filter((c) => (dy < 0 ? mid(c) < mid(one) : mid(c) > mid(one)))
+      const rest = inside(column, this.cards.filter(inOrder)).filter((c) =>
+        dy < 0 ? mid(c) < mid(one) : mid(c) > mid(one),
+      )
       const next = rest.sort((a, b) => (mid(a) - mid(b)) * Math.sign(dy))[0]
       if (!dy || !next) return
       const y = mid(next) + Math.sign(dy) - rectOf(one).h / 2
@@ -1710,8 +1766,10 @@ export class Board {
     let [dx, dy] = [w.x - drag.from.x, w.y - drag.from.y]
     this.guides = []
     const loose = !drag.cards.some((c) => c.type === 'zone')
-    const into = loose ? columnOf(this.near.zones, w) : undefined
-    if (!into && !free && this.cam.z > 0.2) {
+    // Over the card of another wall they go on that wall, but with Alt, which lays them over it.
+    drag.into = free ? undefined : this.doorAt(w, drag.cards)
+    const into = loose && !drag.into && drag.cards.some(inOrder) ? columnOf(this.near.zones, w) : undefined
+    if (!into && !drag.into && !free && this.cam.z > 0.2) {
       const mine = new Set(drag.cards.map((c) => c.id))
       const seen = this.window
       const others = this.near.in(seen).filter((c) => !mine.has(c.id))
@@ -1721,10 +1779,11 @@ export class Board {
       dy += s.dy
       this.guides = s.guides
     }
-    const wide = into && into.w - 2 * EDGE
+    const width = into && into.w - 2 * EDGE
     drag.lands = drag.cards.map((c) => {
       const r = rectOf(c)
       let now = { ...r, x: r.x + dx, y: r.y + dy }
+      const wide = inOrder(c) ? width : undefined
       const shaped = loose && !!c.h && c.type !== 'palette'
       if (shaped && (wide || this.sizes.has(c.id))) {
         const aim = (wide ?? r.w) / r.w
@@ -1742,6 +1801,20 @@ export class Board {
       return { ...c, x: into.x + EDGE, w: wide, h, y: mid - tall / 2 }
     })
     this.makeRoom(drag.lands)
+  }
+
+  private doorAt(w: Point, cards: Card[]): Card | undefined {
+    const mine = new Set(cards.map((c) => c.id))
+    const over = this.near
+      .in({ ...w, w: 1, h: 1 })
+      .filter((c) => c.type !== 'zone' && !mine.has(c.id) && holds(this.rect(c), w))
+      .sort((a, b) => b.z - a.z)[0]
+    if (over?.type !== 'wall' || cards.some((c) => c.type === 'wall' && this.store.trail(over.to).includes(c.to)))
+      return undefined
+    // In a column the edges of a wall's card are for the order.
+    const r = this.rect(over)
+    if (columnOf(this.near.zones, over) && Math.abs(w.y - r.y - r.h / 2) > r.h / 4) return undefined
+    return over
   }
 
   /** Shows what the columns would be if these cards were as given: the others go there, a place waits for these. */
@@ -1784,7 +1857,7 @@ export class Board {
       for (const c of drag.cards) {
         const size = this.sizes.get(c.id)
         if (size === undefined) continue
-        const aim = into ? (into.w - 2 * EDGE) / c.w : 1
+        const aim = into && inOrder(c) ? (into.w - 2 * EDGE) / c.w : 1
         if (size === aim) continue
         this.sizes.set(c.id, Math.abs(aim - size) < 0.004 ? aim : size + (aim - size) * k)
         moving = true
@@ -1943,6 +2016,12 @@ export class Board {
         const { top } = this
         const mine = new Set(drag.cards.map((c) => c.id))
         const { near } = this
+        if (drag.into) {
+          const { to } = drag.into
+          const n = this.send(to, drag.cards)
+          if (n) this.onSent(n, to)
+          return
+        }
         const put = () =>
           this.store.edit((d) => {
             for (const c of drag.lands ?? []) {

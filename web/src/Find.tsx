@@ -50,8 +50,9 @@ export function Find({
   query,
   color,
   wall,
+  only,
   onQuery,
-  onColor,
+  onColor = () => {},
   onGo,
   onClose,
 }: {
@@ -60,11 +61,13 @@ export function Find({
   commands: Command[]
   found: Found[]
   query: string
-  color: string | undefined
+  color?: string
   /** The wall shown, which one does not look for. */
   wall: string
+  /** Only a wall is asked for, and what for. */
+  only?: string
   onQuery: (query: string) => void
-  onColor: (color: string | undefined) => void
+  onColor?: (color: string | undefined) => void
   onGo: (wall: string, card?: string) => void
   onClose: () => void
 }) {
@@ -79,7 +82,7 @@ export function Find({
     ...group(
       walls
         .filter(({ wall: w }) => w.id !== wall)
-        .slice(0, isBare ? 4 : 8)
+        .slice(0, only ? MOST : isBare ? 4 : 8)
         .map(({ wall: w }) => ({
           id: w.id,
           icon: 'wall',
@@ -109,7 +112,7 @@ export function Find({
   }, [on])
 
   return (
-    <div className="float find" role="dialog" aria-label={t.search}>
+    <div className="float find" role="dialog" aria-label={only ?? t.search}>
       <input
         autoFocus
         type="search"
@@ -118,8 +121,8 @@ export function Find({
         aria-controls="found"
         aria-activedescendant={rows[on] && `found-${on}`}
         value={query}
-        placeholder={t.searchHint}
-        aria-label={t.searchHint}
+        placeholder={only ?? t.searchHint}
+        aria-label={only ?? t.searchHint}
         autoComplete="off"
         enterKeyHint="go"
         onChange={(e) => {
@@ -142,18 +145,20 @@ export function Find({
         }}
       />
       <Button icon="close" label={t.close} onClick={onClose} />
-      <div className="dots">
-        {DOTS.map((d) => (
-          <button
-            key={d}
-            type="button"
-            aria-label={t.color(d)}
-            aria-pressed={d === (color ?? colourNamed(query))}
-            style={{ backgroundColor: d }}
-            onClick={() => (setAt(0), onColor(color === d ? undefined : d))}
-          />
-        ))}
-      </div>
+      {!only && (
+        <div className="dots">
+          {DOTS.map((d) => (
+            <button
+              key={d}
+              type="button"
+              aria-label={t.color(d)}
+              aria-pressed={d === (color ?? colourNamed(query))}
+              style={{ backgroundColor: d }}
+              onClick={() => (setAt(0), onColor(color === d ? undefined : d))}
+            />
+          ))}
+        </div>
+      )}
       <ul ref={list} id="found" role="listbox" aria-label={t.search}>
         {rows.map((r, i) => (
           <li
