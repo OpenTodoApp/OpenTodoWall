@@ -3,6 +3,7 @@ import type { Card } from '../data/model'
 import { hueOf, isNear, standOut } from './colour'
 import { lens, meets, rectOf, snap } from './geometry'
 import { breakLines, LOOKS, nextLine, toggleLine } from './text'
+import { passes, thinned } from './ink'
 import { aligned } from './arrange'
 import { cropOf, cropped, partStyle } from './crop'
 import { settled } from './columns'
@@ -28,6 +29,7 @@ const card = (id: string, more: Partial<Card> = {}): Card => ({
   url: '',
   to: '',
   path: '',
+  stroke: '',
   size: '',
   task: '',
   done: false,
@@ -156,6 +158,27 @@ describe('arranging', () => {
     const zone = card('z', { type: 'zone', x: 300, y: 0, w: 200, h: 200 })
     const all = [zone, at('in', 320, 20), at('a', 0, 0)]
     expect(xs(aligned(all, [zone, all[1]!, all[2]!], 'left'))).toEqual(['a0', 'in20', 'z0'])
+  })
+})
+
+describe('a drawing', () => {
+  const ring = card('i', {
+    type: 'ink',
+    x: 100,
+    y: 100,
+    w: 200,
+    h: 200,
+    size: '100 100',
+    path: 'M0 0L100 0L100 100L0 100L0 0',
+  })
+  it('is pressed on its line, not in what it goes around', () => {
+    expect(passes(ring, { x: 200, y: 102 }, 5)).toBe(true)
+    expect(passes(ring, { x: 300, y: 250 }, 5)).toBe(true)
+    expect(passes(ring, { x: 200, y: 200 }, 5)).toBe(false)
+  })
+  it('keeps the points that say something', () => {
+    const line = Array.from({ length: 101 }, (_, i) => ({ x: i / 10, y: 0 }))
+    expect(thinned(line, 2).map((p) => p.x)).toEqual([0, 2, 4, 6, 8, 10])
   })
 })
 

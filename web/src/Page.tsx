@@ -107,7 +107,7 @@ export function Page({
         )
       case 'ink':
         return (
-          <div key={c.id} className="card card-ink">
+          <div key={c.id} className={`card card-ink ink-${c.color} stroke-${c.stroke}`}>
             <svg viewBox={`0 0 ${c.size}`} style={{ maxHeight: 240, maxWidth: c.w }} role="img" aria-label={t.drawing}>
               <path d={c.path} />
             </svg>

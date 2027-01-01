@@ -21,7 +21,9 @@ it. To use a wall of your own as a template, press **Duplicate this wall** at th
 - **Tables:** press **Table** or <kbd>B</kbd>, or paste cells from a spreadsheet. <kbd>Tab</kbd> goes to the next cell and
   <kbd>Enter</kbd> to the one below, and both add what is missing at the end. The first row holds the names. A row or a column
   you empty goes away. With a table selected, **Download** saves it for a spreadsheet (CSV).
-- **Drawings:** <kbd>D</kbd>, then draw. <kbd>Esc</kbd> when you are done.
+- **Drawings:** <kbd>D</kbd>, then draw, with the colour and the width you choose at the bottom. <kbd>Shift</kbd> makes a
+  straight line, <kbd>E</kbd> takes the eraser. <kbd>Esc</kbd> when you are done. Once you draw with a pen, a finger moves the
+  wall.
 
 Select a picture to **crop** it, to write a **caption** under it, or to see it as large as the window (<kbd>Space</kbd>, or press
 it twice), where the arrows go to the next one. The file stays whole: crop it again and the rest is there.
@@ -109,7 +111,7 @@ That file comes back in the same way: drop it on a wall. [Bring what you have](i
 | <kbd>L</kbd> | List | <kbd>C</kbd> | Tidy up by colour |
 | <kbd>H</kbd> | Headline | <kbd>/</kbd> | Search |
 | <kbd>B</kbd> | Table | <kbd>]</kbd> <kbd>[</kbd> | To the front, to the back |
-| <kbd>D</kbd> | Draw | <kbd>0</kbd> | The whole wall |
+| <kbd>D</kbd> <kbd>E</kbd> | Draw, erase | <kbd>0</kbd> | The whole wall |
 | <kbd>K</kbd> | Task, with OpenTodo connected | <kbd>+</kbd> <kbd>-</kbd> | Zoom |
 | <kbd>M</kbd> | Comments | <kbd>P</kbd> | Present |
 | <kbd>Enter</kbd> | Write in a card, or open a wall | <kbd>Tab</kbd> | The next card |

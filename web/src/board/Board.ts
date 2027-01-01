@@ -5,6 +5,7 @@ import type { Store } from '../data/store'
 import { COLUMN, columnOf, EDGE, isColumn, settled, stacked, TITLE as NAME, WIDTH } from './columns'
 import { t } from '../i18n'
 import { aligned, type Align } from './arrange'
+import { MARKER, passes, STROKES, thinned, type Stroke } from './ink'
 import { Cropper } from './crop'
 import { fill, show } from './cards'
 import { gridOf } from './grid'
@@ -64,6 +65,7 @@ type Drag =
   | { kind: 'line'; from: string; to: Point; over?: Card; moved: boolean }
   | { kind: 'lasso'; from: Point; to: Point; keep: Set<string>; moved: boolean }
   | { kind: 'pen'; points: Point[]; moved: boolean }
+  | { kind: 'rub'; from: Point; gone: Set<string>; moved: boolean }
 
 interface Node {
   el: HTMLElement
@@ -80,6 +82,12 @@ export class Board {
   selected = new Set<string>()
   line: string | null = null
   pen = false
+  /** What one draws with; `rub` takes drawings away. */
+  tool: { color: string; stroke: Stroke; rub: boolean } = { color: '', stroke: '', rub: false }
+  /** What was drawn since the pen was taken. */
+  private lately: string[] = []
+  /** A pen was seen: from then on, a finger moves the wall while one draws. */
+  private stylus = false
   /** The card being written. */
   writing: string | null = null
   /** It was just made: its words belong to the same step. */
@@ -150,7 +158,7 @@ export class Board {
   private field: HTMLElement | null = null
   cropping: Cropper | null = null
   /** Where one looked before the picture came near to be cropped. */
-  private before: Camera | null = null
+  private cropFrom: Camera | null = null
   /** What is written in the field now. */
   private written = () => ''
   private readonly stops: (() => void)[] = []
@@ -471,10 +479,12 @@ export class Board {
       g.globalAlpha = 1
     }
     if (drag?.kind === 'pen') {
-      g.strokeStyle = this.colours.text
-      g.lineWidth = 4
+      g.strokeStyle = this.colours.ink[this.tool.color] ?? this.colours.text
+      g.lineWidth = STROKES[this.tool.stroke]
       g.lineCap = g.lineJoin = 'round'
+      if (this.tool.stroke === 'marker') g.globalAlpha = MARKER
       g.stroke(new Path2D(smooth(drag.points)))
+      g.globalAlpha = 1
     }
     if (drag?.kind === 'line') {
       const from = this.card(drag.from)
@@ -530,6 +540,7 @@ export class Board {
       style.zIndex = String(
         order + (this.drag?.kind === 'move' && this.shown.has(c.id) && !this.aims.has(c.id) ? 100_000 : 0),
       )
+      classList.toggle('rubbed', this.drag?.kind === 'rub' && this.drag.gone.has(c.id))
       classList.toggle('cropping', this.cropping?.card.id === c.id)
       classList.toggle('selected', this.selected.has(c.id))
       classList.toggle('lifted', this.drag?.kind === 'move' && this.drag.moved && this.selected.has(c.id))
@@ -1359,7 +1370,20 @@ export class Board {
     this.finish()
     this.pen = on
     this.stage.classList.toggle('pen', on)
-    this.select([])
+    this.tool.rub = false
+    // What was drawn is one thing to move.
+    this.select(on ? [] : this.lately.filter((id) => this.card(id)))
+    this.lately = []
+  }
+
+  /** Takes another colour, line or the rubber; for drawings that are selected, the colour is theirs. */
+  take(tool: Partial<Board['tool']>) {
+    this.tool = { ...this.tool, rub: false, ...tool }
+    this.onChange()
+  }
+  ink(color: string) {
+    if (this.fixed) return
+    this.store.edit((d) => this.free.forEach((c) => c.type === 'ink' && d.card(c.id, { color })))
   }
 
   setFound(ids: Set<string> | null) {
@@ -1398,9 +1422,17 @@ export class Board {
       const c = cards[i]!
       const r = this.rect(c)
       if (!holds(r, p)) continue
+      // What a drawing goes around can be pressed.
+      if (c.type === 'ink' && !this.selected.has(c.id) && !passes(c, p, 9 / this.cam.z)) continue
       if (c.type !== 'zone' || p.y < r.y + TITLE || this.selected.has(c.id)) return c
     }
     return undefined
+  }
+
+  /** The drawings at a point, for the rubber. */
+  private rubbed(p: Point, gone: Set<string>) {
+    for (const c of this.cards) if (c.type === 'ink' && !c.locked && passes(c, p, 7 / this.cam.z)) gone.add(c.id)
+    return gone
   }
 
   private here(e: { clientX: number; clientY: number }): Point {
@@ -1429,10 +1461,14 @@ export class Board {
     if (this.pointers.size > 2) return
     const w = this.at(p)
     const touch = e.pointerType === 'touch'
+    if (e.pointerType === 'pen') this.stylus = true
     const pan = (tap: boolean): Drag => ({ kind: 'pan', from: p, cam: this.cam, moved: false, tap })
     if (e.button === 1 || this.space || this.past) this.drag = pan(false)
     else if (this.readonly && !e.button && !target.closest('a')) this.drag = pan(true)
     else if (e.button) return void this.pointers.delete(e.pointerId)
+    else if (this.pen && touch && this.stylus) this.drag = pan(false)
+    else if (this.pen && this.tool.rub)
+      this.drag = { kind: 'rub', from: w, gone: this.rubbed(w, new Set()), moved: false }
     else if (this.pen) this.drag = { kind: 'pen', points: [w], moved: false }
     else if (this.sizer.contains(target) && this.chosen[0])
       this.drag = { kind: 'size', from: w, card: this.chosen[0], rect: rectOf(this.chosen[0]), moved: false }
@@ -1497,7 +1533,7 @@ export class Board {
     const { drag } = this
     if (!drag) return
     const w = this.at(p)
-    if (!drag.moved && drag.kind !== 'pen') {
+    if (!drag.moved && drag.kind !== 'pen' && drag.kind !== 'rub') {
       const from =
         drag.kind === 'pan'
           ? drag.from
@@ -1507,10 +1543,15 @@ export class Board {
       if (from && Math.hypot(p.x - from.x, p.y - from.y) < 5) return
     }
     drag.moved = true
-    if (drag.kind !== 'pan' && drag.kind !== 'pen') this.held = { p, free: e.altKey }
+    if (drag.kind !== 'pan' && drag.kind !== 'pen' && drag.kind !== 'rub') this.held = { p, free: e.altKey }
     if (drag.kind === 'pan')
       return this.look({ ...drag.cam, x: drag.cam.x + p.x - drag.from.x, y: drag.cam.y + p.y - drag.from.y })
-    if (drag.kind === 'pen') {
+    if (drag.kind === 'rub') {
+      for (const q of e.getCoalescedEvents?.() ?? [e]) this.rubbed(this.at(this.here(q)), drag.gone)
+    } else if (drag.kind === 'pen' && e.shiftKey) {
+      // With Shift, a straight line.
+      drag.points = [drag.points[0]!, middle(drag.points[0]!, w), w]
+    } else if (drag.kind === 'pen') {
       // The browser gathers what moved between two frames; a drawing needs all of it.
       const all = e.getCoalescedEvents?.() ?? []
       for (const q of all.length ? all : [e]) drag.points.push(this.at(this.here(q)))
@@ -1702,7 +1743,14 @@ export class Board {
   private tap(drag: Drag, p: Point, at: number) {
     const again = at - this.lastTap.at < 380 && Math.hypot(p.x - this.lastTap.p.x, p.y - this.lastTap.p.y) < 14
     this.lastTap = { at: again ? 0 : at, p }
-    if (drag.kind === 'pen' || drag.kind === 'size' || drag.kind === 'line' || (this.past && !again)) return
+    if (
+      drag.kind === 'pen' ||
+      drag.kind === 'rub' ||
+      drag.kind === 'size' ||
+      drag.kind === 'line' ||
+      (this.past && !again)
+    )
+      return
     const w = this.at(p)
     const c = this.cardAt(w)
     if (again) return this.twice(c, w)
@@ -1731,7 +1779,7 @@ export class Board {
     this.finish()
     this.cropping = new Cropper(c, this.pictures.url(c.picture), () => this.cam.z)
     this.world.append(this.cropping.el)
-    this.before = this.cam
+    this.cropFrom = this.cam
     void this.fitTo(this.cropping.rect, 6)
     this.ask()
     this.onChange()
@@ -1743,7 +1791,7 @@ export class Board {
     this.cropping = null
     cropping.el.remove()
     if (keep) this.store.edit((d) => d.card(cropping.card.id, cropping.now))
-    if (this.before) void this.fly(this.before, 350)
+    if (this.cropFrom) void this.fly(this.cropFrom, 350)
     this.stage.focus()
     this.ask()
     this.onChange()
@@ -1818,14 +1866,20 @@ export class Board {
         this.edit(id, true)
         return
       }
+      case 'rub':
+        if (drag.gone.size) this.store.edit((d) => drag.gone.forEach((id) => d.card(id, { gone: true })))
+        return
       case 'pen': {
+        drag.points = thinned(drag.points, 1.5 / this.cam.z)
         if (drag.points.length < 3) return
         const r = bounds(drag.points.map((q) => ({ ...q, w: 0, h: 0 })))
         const [w, h] = [Math.max(8, Math.round(r.w)), Math.max(8, Math.round(r.h))]
         const path = smooth(drag.points.map((q) => ({ x: q.x - r.x, y: q.y - r.y })))
-        this.store.edit((d) =>
-          d.add('card', {
+        this.store.edit((d) => {
+          const id = d.add('card', {
             type: 'ink',
+            color: this.tool.color,
+            stroke: this.tool.stroke,
             wall: this.wall,
             x: Math.round(r.x),
             y: Math.round(r.y),
@@ -1834,8 +1888,9 @@ export class Board {
             size: `${w} ${h}`,
             path,
             z: this.top + 1,
-          }),
-        )
+          })
+          this.lately.push(id)
+        })
       }
     }
   }
@@ -1920,6 +1975,7 @@ const INSIDE = [
   'url',
   'to',
   'path',
+  'stroke',
   'size',
   'w',
   'done',

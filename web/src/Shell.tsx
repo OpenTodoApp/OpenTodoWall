@@ -11,6 +11,7 @@ import { tasksIn } from './board/text'
 import { coloursOf } from './board/paint'
 import type { Card } from './data/model'
 import { isBoard, planOf } from './bring/files'
+import { INKS } from './board/ink'
 import { ALIGNS } from './board/arrange'
 import { fromHTML } from './board/inline'
 import { Marks } from './ui/Marks'
@@ -570,6 +571,7 @@ export function Shell({
         c: () => tidy('colour'),
         ']': () => board.layer(true),
         '[': () => board.layer(false),
+        e: () => (board.setPen(true), board.take({ rub: true })),
         backspace: remove,
         delete: remove,
       }
@@ -820,6 +822,20 @@ export function Shell({
                       onClick={() => board.paper(name)}
                     />
                   ))}
+                {mayChange &&
+                  chosen.length > 0 &&
+                  chosen.every((c) => c.type === 'ink') &&
+                  INKS.map((ink) => (
+                    <button
+                      key={ink}
+                      type="button"
+                      className={`dot ink ink-${ink}`}
+                      aria-label={t.inks[ink]}
+                      title={t.inks[ink]}
+                      aria-pressed={chosen.every((c) => c.color === ink)}
+                      onClick={() => board.ink(ink)}
+                    />
+                  ))}
                 {mayChange && one?.type === 'note' && links.opentodo && tasksIn(one.text).tasks.length > 0 && (
                   <Button icon="task" onClick={() => board.makeTasks()}>
                     {t.makeTasks}
@@ -936,7 +952,50 @@ export function Shell({
           </div>
         )}
 
-        {!time && !presenting && mayEdit && (
+        {board?.pen && !time && !presenting && mayEdit && (
+          <div className="float tools pens" role="toolbar" aria-label={t.draw}>
+            {INKS.map((ink) => (
+              <button
+                key={ink}
+                type="button"
+                className={`dot ink ink-${ink}`}
+                aria-label={t.inks[ink]}
+                title={t.inks[ink]}
+                aria-pressed={!board.tool.rub && board.tool.color === ink}
+                onClick={() => board.take({ color: ink })}
+              />
+            ))}
+            <hr />
+            {(['fine', '', 'broad'] as const).map((stroke, i) => (
+              <Button
+                key={stroke}
+                icon="line"
+                label={t.strokes[stroke]}
+                style={{ '--wide': `${[1.5, 3, 6][i]}px` } as React.CSSProperties}
+                aria-pressed={!board.tool.rub && board.tool.stroke === stroke}
+                onClick={() => board.take({ stroke })}
+              />
+            ))}
+            <Button
+              icon="marker"
+              label={t.strokes.marker}
+              aria-pressed={!board.tool.rub && board.tool.stroke === 'marker'}
+              onClick={() => board.take({ stroke: 'marker' })}
+            />
+            <Button
+              icon="rubber"
+              label={t.rubber}
+              aria-pressed={board.tool.rub}
+              onClick={() => board.take({ rub: true })}
+            />
+            <hr />
+            <Button icon="undo" label={t.undo} disabled={!store.canUndo} onClick={() => board.undo()} />
+            <Button main icon="check" onClick={() => board.setPen(false)}>
+              {t.done}
+            </Button>
+          </div>
+        )}
+        {!board?.pen && !time && !presenting && mayEdit && (
           <div className="float tools" role="toolbar" aria-label={t.add}>
             <Button icon="note" onClick={() => write('note')}>
               {t.note}

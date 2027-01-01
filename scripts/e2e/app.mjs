@@ -296,6 +296,31 @@ try {
   await page.mouse.up()
   await page.keyboard.press('Escape')
   check('a drawing', (await cards()).some((c) => c.type === 'ink'))
+  {
+    const inks = () => page.evaluate(() => window.store.cardsOf(window.board.wall).filter((c) => c.type === 'ink').map((c) => `${c.color} ${c.stroke}`).sort().join())
+    const before = await inks()
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('d')
+    const pens = page.getByRole('toolbar', { name: 'Draw' })
+    await pens.getByRole('button', { name: 'Blue' }).click()
+    await pens.getByRole('button', { name: 'Highlighter' }).click()
+    const line = async (y) => {
+      await page.mouse.move(700, y)
+      await page.mouse.down()
+      await page.mouse.move(900, y + 10, { steps: 8 })
+      await page.mouse.up()
+    }
+    await line(500)
+    check('a pen has colours and widths', (await inks()).includes('blue marker'), await inks())
+    await shot(page, 'pen')
+    await pens.getByRole('button', { name: 'Eraser' }).click()
+    await page.mouse.move(800, 440)
+    await page.mouse.down()
+    await page.mouse.move(800, 560, { steps: 12 })
+    await page.mouse.up()
+    check('and a rubber takes a line away', (await inks()) === before, [before, await inks()])
+    await pens.getByRole('button', { name: 'Done' }).click()
+  }
 
   // A table
   const before = (await cards()).length

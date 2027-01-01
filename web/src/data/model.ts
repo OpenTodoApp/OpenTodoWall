@@ -25,7 +25,7 @@ export interface Card {
   locked: boolean
   gone: boolean
   text: string
-  /** The paper of a note: '', yellow, blue, green or pink. */
+  /** The paper of a note: '', yellow, blue, green or pink. The colour of a drawing: board/ink.ts. */
   color: string
   /** The hash of the picture's file. */
   picture: string
@@ -40,6 +40,8 @@ export interface Card {
   to: string
   /** A drawing, as an SVG path in a box of `size`. */
   path: string
+  /** What a drawing was made with: '', fine, broad or marker. */
+  stroke: string
   /** The hash of a file that is not a picture. `text` is its name, and `picture` one of its pictures, if there is one. */
   file: string
   /** "big" for a headline; the box of a drawing, as "w h"; the bytes and the kind of a file, as "2400000 pdf". */
@@ -122,6 +124,7 @@ export const newCard = (id: string): Card => ({
   url: '',
   to: '',
   path: '',
+  stroke: '',
   size: '',
   task: '',
   done: false,

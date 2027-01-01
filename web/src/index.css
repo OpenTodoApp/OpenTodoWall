@@ -30,6 +30,11 @@
   --color-paper-blue: light-dark(oklch(0.915 0.035 252), oklch(0.34 0.06 254));
   --color-paper-green: light-dark(oklch(0.925 0.04 155), oklch(0.36 0.055 160));
   --color-paper-pink: light-dark(oklch(0.925 0.035 12), oklch(0.37 0.055 8));
+  --color-ink-red: light-dark(oklch(0.58 0.19 27), oklch(0.7 0.17 25));
+  --color-ink-orange: light-dark(oklch(0.7 0.16 62), oklch(0.79 0.15 70));
+  --color-ink-green: light-dark(oklch(0.58 0.13 155), oklch(0.75 0.15 158));
+  --color-ink-blue: light-dark(oklch(0.55 0.16 256), oklch(0.72 0.13 252));
+  --color-ink-purple: light-dark(oklch(0.55 0.17 300), oklch(0.73 0.14 300));
   --color-coffee: oklch(0.9 0.19 100);
   --color-on-coffee: oklch(0.17 0.0447 282.6);
   --color-shade: oklch(0 0 0 / 0.55);
@@ -687,10 +692,45 @@ dialog.panel small {
   height: 100%;
   overflow: visible;
   fill: none;
-  stroke: currentColor;
+  stroke: var(--ink, currentColor);
   stroke-width: 4;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+.ink-red {
+  --ink: var(--color-ink-red);
+}
+.ink-orange {
+  --ink: var(--color-ink-orange);
+}
+.ink-green {
+  --ink: var(--color-ink-green);
+}
+.ink-blue {
+  --ink: var(--color-ink-blue);
+}
+.ink-purple {
+  --ink: var(--color-ink-purple);
+}
+.stroke-fine svg {
+  stroke-width: 2;
+}
+.stroke-broad svg {
+  stroke-width: 9;
+}
+.stroke-marker svg {
+  stroke-width: 22;
+  opacity: 0.4;
+}
+.card.rubbed {
+  opacity: 0.2;
+}
+.dot.ink {
+  background: var(--ink, var(--color-default));
+}
+/* A line as wide as what it draws, on the button that takes it */
+.pens [style*='--wide'] .icon {
+  stroke-width: var(--wide);
 }
 .card-wall {
   background: var(--color-wall);
@@ -1316,6 +1356,11 @@ dialog.panel small {
   left: 50%;
   translate: -50%;
   max-width: calc(100% - 16px);
+}
+.tools.pens {
+  width: max-content;
+  flex-wrap: wrap;
+  justify-content: center;
 }
 .zoom {
   position: absolute;

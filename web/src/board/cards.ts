@@ -13,7 +13,7 @@ import { linesOf, looksOf } from './text'
 /** A card's inside, as elements: what the canvas paints when the card is far (paint.ts), sharp and with words that can be
  * read aloud when it is near. */
 export function fill(el: HTMLElement, c: Card, pictures: Pictures, source: Source, wide: number) {
-  el.className = `card card-${c.type}${c.color ? ` paper-${c.color}` : ''}${c.size === 'big' ? ' big' : ''}${
+  el.className = `card card-${c.type}${c.color ? ` ${c.type === 'ink' ? 'ink' : 'paper'}-${c.color}` : ''}${c.stroke ? ` stroke-${c.stroke}` : ''}${c.size === 'big' ? ' big' : ''}${
     c.type === 'file' ? (c.picture ? ' card-image' : ' card-link') : ''
   }`
   switch (c.type) {

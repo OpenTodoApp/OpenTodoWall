@@ -107,6 +107,15 @@ Cards chosen SHALL be lined up by an edge or their middles, or spread with the s
 - **WHEN** a picture is put behind and locked, and the person drags over it
 - **THEN** the cards on it are selected, and the picture stays
 
+### Requirement: Drawing
+
+A drawing SHALL be made with one of six colours and three widths, or with a highlighter that leaves what is under it readable, and its colour SHALL be changed later. The eraser SHALL take away whole lines it passes over, all that one movement touched in one step. A drawing SHALL be pressed on its lines only, so that what it goes around can be reached. Once a pen was used, a finger SHALL move the wall while drawing.
+
+#### Scenario: A circle around a note
+
+- **WHEN** the person draws a circle around a note and then presses the note
+- **THEN** the note is selected, not the circle
+
 ### Requirement: Tidy up
 
 Tidying SHALL put the chosen cards, or the whole wall, in columns where none lies on another, in reading order or by colour, and keep each card in its section.

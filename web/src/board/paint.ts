@@ -17,6 +17,7 @@ import {
   wordsOf,
   type Rect,
 } from './geometry'
+import { INKS, MARKER, widthOfInk } from './ink'
 import { cropOf } from './crop'
 import { boldOf, linesOf, looksOf, type TextLine } from './text'
 import { CELL, CELL_LOOKS, layOut } from './table'
@@ -32,6 +33,8 @@ export interface Colours {
   accent: string
   onAccent: string
   paper: Record<string, string>
+  /** The colours of a pen, by name. */
+  ink: Record<string, string>
 }
 
 export function coloursOf(el: Element): Colours {
@@ -47,6 +50,7 @@ export function coloursOf(el: Element): Colours {
     line: c('line'),
     accent: c('accent-text'),
     onAccent: c('surface'),
+    ink: Object.fromEntries(INKS.slice(1).map((name) => [name, c(`ink-${name}`)])),
     paper: { yellow: c('paper-yellow'), blue: c('paper-blue'), green: c('paper-green'), pink: c('paper-pink') },
   }
 }
@@ -347,8 +351,9 @@ function paintInk({ g, colours }: Brush, c: Card, r: Rect) {
   g.save()
   g.translate(r.x, r.y)
   g.scale(r.w / (w || r.w), r.h / (h || r.h))
-  g.strokeStyle = colours.text
-  g.lineWidth = 4
+  g.strokeStyle = colours.ink[c.color] ?? colours.text
+  g.lineWidth = widthOfInk(c)
+  if (c.stroke === 'marker') g.globalAlpha *= MARKER
   g.lineCap = g.lineJoin = 'round'
   g.stroke(pathOf(c))
   g.restore()
