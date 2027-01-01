@@ -109,6 +109,20 @@ What is copied SHALL name cards of this Wall and nothing else, so that a page ca
 - **WHEN** the person drags a card over the card of a wall and lets go
 - **THEN** that wall shows that it takes it, the card goes there under what it holds, and one undo brings it back
 
+### Requirement: The menu where the pointer is
+
+The secondary button of a mouse, or a finger that stays, SHALL open a menu with what can be done there: with the cards selected, with the card under it, which is then selected, or with the wall. What is added from it SHALL go where it was asked for. It SHALL hold only what can be done now, with its key, and every thing in it SHALL also be found elsewhere.
+
+#### Scenario: A note right there
+
+- **WHEN** the person asks for the menu on the empty wall and chooses "Note"
+- **THEN** the note is written at that place, or beside it when there is no room
+
+#### Scenario: On a phone
+
+- **WHEN** a finger stays on a card for half a second
+- **THEN** the card is selected and its menu opens; a finger that moves drags the wall as before
+
 ### Requirement: Arranging
 
 Cards chosen SHALL be lined up by an edge or their middles, or spread with the same room between them; a section takes along what is in it. Cards SHALL be put in front of the others or behind them. A locked card SHALL stay where and as it is: it is not moved, resized, written, tidied or deleted, and dragging over it is as dragging over the wall. A press SHALL select it, to unlock it. A section that is moved takes its locked cards along.

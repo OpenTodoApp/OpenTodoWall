@@ -7,7 +7,7 @@ import { AddTo } from './AddTo'
 import { api, type Links, type OtherApp } from './api'
 import type { Session } from './App'
 import { Board } from './board/Board'
-import { rectOf } from './board/geometry'
+import { rectOf, type Point } from './board/geometry'
 import { tasksIn } from './board/text'
 import { coloursOf } from './board/paint'
 import type { Card } from './data/model'
@@ -16,14 +16,16 @@ import { INKS } from './board/ink'
 import { ALIGNS } from './board/arrange'
 import { fromHTML } from './board/inline'
 import { CLIP, clipIn, wordsOut } from './board/clip'
-import { Marks } from './ui/Marks'
+import { Marks, MOD } from './ui/Marks'
 import { isColumn } from './board/columns'
 import { asCsv, naturalWidth, pastedTable } from './board/table'
 import { had } from './bring/pictures'
 import { countOf, fill, put, type Plan, type PlannedWall } from './bring/plan'
 import { about, MOST } from './data/files'
 import { asCanvas, asPicture, fileName, save } from './export'
+import type { Store } from './data/store'
 import { Find, isOn, type Command } from './Find'
+import { Menu } from './Menu'
 import { Home } from './Home'
 import { find, type Found } from './find'
 import { t } from './i18n'
@@ -59,6 +61,12 @@ const usePhone = () =>
 /** /w/<wall>, or /g/<link>/<wall>#<secret> for a guest. */
 const ALL = '/walls'
 const wallInAddress = () => /^\/(?:w|g\/[\w-]+)\/([\w-]+)$/.exec(location.pathname)?.[1]
+
+const inWords = (store: Store, ids: string[]) =>
+  wordsOut(
+    ids.flatMap((id) => store.state.cards.get(id) ?? []),
+    (id) => store.state.walls.get(id)?.title ?? '',
+  )
 
 export function Shell({
   session,
@@ -133,6 +141,7 @@ export function Shell({
     const b = new Board(stage.current!, store, pictures)
     b.readonly = !mayEdit
     b.guest = !!guest
+    b.onMenu = (at, free) => setPointed({ at, free })
     b.onSent = (n, to) => setToast({ text: t.sentTo(n, store.state.walls.get(to)?.title || t.untitled), undo: true })
     b.onChange = () => setTick((n) => n + 1)
     b.onWall = (id) => {
@@ -485,12 +494,8 @@ export function Shell({
       const clip = board.clip(e.type === 'cut')
       if (!clip) return
       e.preventDefault()
-      const cards = clip.ids.map((id) => store.state.cards.get(id)!)
       e.clipboardData.setData(CLIP, JSON.stringify(clip))
-      e.clipboardData.setData(
-        'text/plain',
-        wordsOut(cards, (id) => store.state.walls.get(id)?.title ?? ''),
-      )
+      e.clipboardData.setData('text/plain', inWords(store, clip.ids))
     }
     const paste = (e: ClipboardEvent) => {
       if (isField(e)) return
@@ -520,6 +525,17 @@ export function Shell({
       for (const [name, f] of Object.entries(all)) removeEventListener(name, f as EventListener)
     }
   }, [board, store, addFiles, addText])
+
+  /** From the menu: what was copied here is known, the rest is asked of the system. */
+  const pasteHere = async () => {
+    if (!board) return
+    const at = board.aim
+    const clip = board.clipped
+    const words = await navigator.clipboard?.readText().catch(() => undefined)
+    const isOurs = clip && board.hasAll(clip) && (words === undefined || words === inWords(store, clip.ids))
+    if (isOurs) board.paste(clip, at)
+    else if (words) addText(words, at)
+  }
 
   // Doing
   const remove = () => {
@@ -604,24 +620,31 @@ export function Shell({
     setOpen('present')
   }
 
+  /** Where the menu was asked for. */
+  const [pointed, setPointed] = useState<{ at: Point; free?: Point } | null>(null)
   // The bar is as wide as what is in it, and stands over the middle of what is selected.
-  useEffect(() => board?.ask(), [board, arranging])
+  useEffect(() => board?.ask(), [board, arranging, pointed])
 
   const onWall = !home && here && open !== 'time'
   const writes = onWall && mayEdit
+  const closeMenu = () => {
+    setPointed(null)
+    stage.current?.focus()
+  }
   /** What is done to cards selected is done on the board, not on the page. */
   const some = writes && !page && !!board?.selected.size
   const picked = some ? board!.chosen : []
   const loose = picked.some((c) => !c.locked)
   // A key right after a press comes before this is drawn again: it asks the board.
   const free = () => !!writes && !page && !!board?.chosen.some((c) => !c.locked)
+  const choose = () => chooser?.click()
   /** What the app does, and when it can: with a key, or from the menu that finds everything. */
   const commands: Command[] = [
     [writes, t.note, 'note', () => write('note'), 'n'],
     [writes, t.todo, 'list', () => write('todo'), 'l'],
     [writes && links.opentodo, t.task, 'task', () => write('task'), 'k'],
     [writes, t.headline, 'heading', () => write('big'), 'h'],
-    [writes, t.image, 'image', () => chooser?.click()],
+    [writes, t.image, 'image', choose],
     [writes, t.table, 'table', () => (asBoard(), board?.addTable()), 'b'],
     [writes, t.column, 'column', () => (asBoard(), board?.addColumn(t.column))],
     [writes, t.zone, 'zone', () => (asBoard(), board?.addZone(t.zoneTitle))],
@@ -630,8 +653,11 @@ export function Shell({
     [writes, t.rubber, 'rubber', () => (asBoard(), board?.setPen(true), board?.take({ rub: true })), 'e'],
     [writes && !page, t.tidy, 'tidy', () => tidy('reading'), 't'],
     [writes && !page, t.byColour, 'drop', () => tidy('colour'), 'c'],
+    [!!board?.selected.size && onWall && !page, t.copy, 'copy', () => document.execCommand('copy'), MOD + 'c'],
+    [loose, t.cut, 'cut', () => document.execCommand('cut'), MOD + 'x'],
+    [writes, t.paste, 'paste', () => void pasteHere(), MOD + 'v'],
     [loose, t.sendTo, 'into', () => setOpen('send')],
-    [loose, t.duplicate, 'copy', () => board!.duplicate()],
+    [loose, t.duplicate, 'double', () => board!.duplicate(), MOD + 'd'],
     [free, t.layers.front, 'front', () => board!.layer(true), ']'],
     [free, t.layers.behind, 'behind', () => board!.layer(false), '['],
     [some, loose ? t.lock : t.unlock, 'lock', () => board!.lock()],
@@ -642,8 +668,8 @@ export function Shell({
       () => board!.align(how),
     ]),
     [() => free() || (writes && !page && !!board?.line), t.delete, 'trash', remove, 'delete'],
-    [writes && !page, t.selectAll, 'zone', () => board?.selectAll()],
-    [writes && store.canUndo, t.undo, 'undo', () => board?.undo()],
+    [writes && !page, t.selectAll, 'zone', () => board?.selectAll(), MOD + 'a'],
+    [writes && store.canUndo, t.undo, 'undo', () => board?.undo(), MOD + 'z'],
     [writes && store.canRedo, t.redo, 'redo', () => board?.undo(true)],
     [onWall && !page, t.wholeWall, 'map', () => void board?.fit(), '0'],
     [onWall && !page, t.zoomIn, 'plus', () => board?.zoomBy(1.3), '+'],
@@ -662,6 +688,40 @@ export function Shell({
     [!guest, t.account, 'person', () => setOpen('account')],
     [!guest, t.aboutWall, 'info', () => setOpen('about')],
   ]
+
+  const named = (...names: string[]) => commands.filter((c) => names.includes(c[1]))
+  /** Does a thing where the menu was asked for. A file that is chosen comes later, and goes there too. */
+  const there = (run: () => void) => {
+    closeMenu()
+    board!.aim = pointed?.free
+    run()
+    if (run !== choose) board!.aim = undefined
+  }
+  /** What is asked for most of a card, or of the wall, where the pointer is. */
+  const menu = (): Command[][] => {
+    const [one, more] = board!.chosen
+    const talk: Command = [mayTalk && !!one && !more, t.comment, 'comment', () => setBeside('comments')]
+    const enter: Command = [one?.type === 'wall' && !more, t.enter, 'open', () => void board!.visit(one!.to)]
+    const visit: Command = [
+      !!one && !more && /^https?:/.test(one.url),
+      t.openPage,
+      'open',
+      () => window.open(one!.url, '_blank', 'noopener,noreferrer'),
+    ]
+    if (one)
+      return [
+        [enter, visit],
+        named(t.cut, t.copy, t.paste, t.duplicate),
+        [talk, ...named(t.sendTo, t.layers.front, t.layers.behind, t.lock, t.unlock)],
+        named(t.delete),
+      ]
+    if (board!.line) return [named(t.delete)]
+    return [
+      named(t.paste),
+      named(t.note, t.todo, t.headline, t.image, t.table, t.column, t.wall),
+      named(t.tidy, t.selectAll, t.wholeWall, t.undo),
+    ]
+  }
 
   // Keys
   useEffect(() => {
@@ -973,7 +1033,7 @@ export function Shell({
           </header>
         )}
 
-        {board && !page && !home && !presenting && (mayEdit || mayTalk) && (
+        {board && !page && !home && !presenting && !pointed && (mayEdit || mayTalk) && (
           <div ref={bar} className="float bar" role="toolbar" aria-label={t.edit}>
             {board.cropping ? (
               <>
@@ -1247,6 +1307,17 @@ export function Shell({
             onColor={(c) => (setColor(c), setQuery(''))}
             onGo={(w, card) => void goTo(w, card)}
             onClose={closeFind}
+          />
+        )}
+        {pointed && board && onWall && !page && (
+          <Menu
+            at={pointed.at}
+            groups={menu}
+            onRun={there}
+            papers={loose && picked.every((c) => c.type === 'note')}
+            paper={picked[0]?.color}
+            onPaper={(name) => board.paper(name)}
+            onClose={closeMenu}
           />
         )}
         {open === 'send' && board && (

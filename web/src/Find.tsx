@@ -27,6 +27,9 @@ interface Row {
   run: () => void
 }
 
+/** A key as it is written on a keyboard. */
+export const keyName = (key: string) => (key === 'delete' ? '⌫' : key.replace(/.$/, (k) => k.toUpperCase()))
+
 const iconOf = (c: Card): IconName =>
   (
     ({
@@ -173,7 +176,7 @@ export function Find({
             {r.picture ? <img src={pictures.url(r.picture, true)} alt="" loading="lazy" /> : <Icon name={r.icon} />}
             <span>{r.name}</span>
             {r.side && <small>{r.side}</small>}
-            {r.key && <kbd>{r.key.toUpperCase()}</kbd>}
+            {r.key && <kbd>{keyName(r.key)}</kbd>}
           </li>
         ))}
         {!rows.length && <li className="nothing">{t.nothing}</li>}

@@ -41,6 +41,11 @@ Select some cards and press **Arrange** to line them up by an edge or their midd
 you also put a card in front of the others or behind them (<kbd>]</kbd> and <kbd>[</kbd>), and **lock** it: it stays where it
 is when you drag, tidy up or select all, as a background does. Press it to unlock it.
 
+## The menu where the pointer is
+
+Press a card or the wall with the right button, or hold a finger on it: what you can do is there, with the key that does the
+same. What you add from it goes where you pressed.
+
 ## Copy and move them
 
 <kbd>⌘C</kbd>, <kbd>⌘X</kbd> and <kbd>⌘V</kbd> work on cards as on words, also from one wall to another or to another tab:

@@ -205,6 +205,7 @@ export class Board {
     on('pointermove', this.move)
     on('pointerup', this.up)
     on('pointercancel', this.cancel)
+    on('contextmenu', this.context)
     on('wheel', this.wheel, { passive: false })
     for (const name of ['gesturestart', 'gesturechange', 'gestureend']) {
       stage.addEventListener(name, this.gesture, { passive: false })
@@ -705,6 +706,7 @@ export class Board {
     return { x: (p.x - this.cam.x) / this.cam.z, y: (p.y - this.cam.y) / this.cam.z }
   }
   get centre(): Point {
+    if (this.aim) return this.aim
     return this.at({ x: this.view.w / 2, y: (this.room.top + this.view.h - this.room.bottom) / 2 })
   }
 
@@ -1596,8 +1598,50 @@ export class Board {
     return this.at(this.here(e))
   }
 
+  /** Where what is added goes, when it was asked for at a place. */
+  aim: Point | undefined
+  /** Asked what can be done at a point of the window, with what is there selected, or the place on the wall when nothing is. */
+  onMenu: (at: Point, free?: Point) => void = () => {}
+  private holding = 0
+
+  private context = (e: MouseEvent) => {
+    const target = e.target as Element
+    if (this.cropping || this.pen || (this.field && this.field.contains(target))) return
+    e.preventDefault()
+    // A finger that stays is told apart by the board itself, as not every phone says so, but on what a tap does something to.
+    if ((e as PointerEvent).pointerType !== 'touch' || target.closest('a, [data-tick]'))
+      this.menuAt(this.here(e), { x: e.clientX, y: e.clientY })
+  }
+
+  private menuAt(p: Point, at: Point) {
+    this.finish()
+    const w = this.at(p)
+    const c = this.cardAt(w)
+    if (c && !this.selected.has(c.id)) this.select([c.id])
+    else if (!c) this.pick(w)
+    this.onMenu(at, c || this.line ? undefined : w)
+  }
+
+  /** A finger that stays where it is asks for the menu. */
+  private stay(e: PointerEvent) {
+    clearTimeout(this.holding)
+    const p = this.here(e)
+    const at = { x: e.clientX, y: e.clientY }
+    this.holding = window.setTimeout(() => {
+      const { drag } = this
+      if (!drag || drag.moved || (drag.kind !== 'pan' && drag.kind !== 'move')) return
+      this.drag = null
+      this.pointers.delete(e.pointerId)
+      this.lastTap.at = 0
+      navigator.vibrate?.(8)
+      this.menuAt(p, at)
+    }, 480)
+  }
+
   private down = (e: PointerEvent) => {
     const target = e.target as Element
+    this.aim = undefined
+    clearTimeout(this.holding)
     if (this.cropping) this.endCrop(true)
     if (this.field && (target === this.field || this.field.contains(target))) return
     this.finish()
@@ -1652,6 +1696,7 @@ export class Board {
         else if (!e.shiftKey) this.pick(w)
       }
     }
+    if (touch) this.stay(e)
     this.flight++
     this.stage.setPointerCapture(e.pointerId)
     this.stage.classList.toggle('grabbing', this.drag.kind === 'pan')
@@ -1695,6 +1740,7 @@ export class Board {
       if (from && Math.hypot(p.x - from.x, p.y - from.y) < 5) return
     }
     drag.moved = true
+    clearTimeout(this.holding)
     if (drag.kind !== 'pan' && drag.kind !== 'pen' && drag.kind !== 'rub') this.held = { p, free: e.altKey }
     if (drag.kind === 'pan') {
       this.trace = [...this.trace.filter((o) => e.timeStamp - o.at < 90), { at: e.timeStamp, p }]
@@ -1887,6 +1933,7 @@ export class Board {
   }
 
   private cancel = (e: PointerEvent) => {
+    clearTimeout(this.holding)
     this.pointers.delete(e.pointerId)
     this.pinch = null
     this.drag = null
@@ -1897,6 +1944,7 @@ export class Board {
   }
 
   private up = (e: PointerEvent) => {
+    clearTimeout(this.holding)
     if (!this.pointers.delete(e.pointerId)) return
     if (this.pinch) {
       if (!this.pointers.size) this.pinch = null
