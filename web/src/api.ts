@@ -177,6 +177,8 @@ export const api = {
   welcomed: () => call('POST', '/welcomed', undefined, undefined, true),
   signOut: () => call('POST', '/signout'),
   password: (old: string, next: string) => call('POST', '/password', { old, new: next }),
+  /** Changes the owner's name, or their email address, which takes the password. */
+  me: (to: { name?: string; email?: string; password?: string }) => json<{ me: Person }>(call('POST', '/me', to)),
   /** The owner's other apps, to go to. */
   apps: () => json<{ apps: OtherApp[] }>(call('GET', '/apps')),
   links: () => json<Links>(call('GET', '/links')),

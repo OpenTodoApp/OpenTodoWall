@@ -5,13 +5,22 @@ until 1.0, a new 0.x may need a step, and it is written here.
 
 ## Unreleased
 
+- **A new look,** in every screen: each tool has its name under it, all the walls show large covers, and who signs in finds a
+  wall of paintings. On a phone **More** has what was missing: tables, headlines, columns and sections.
+- **A symbol and a colour for each wall:** press the symbol beside its name. Pinning, duplicating and deleting are there too, and
+  not at the side any more.
+- **Presenting** shows the wall in the middle from the start, also when the list of the walls was open.
 - **Columns:** sections that keep their cards one under the other. Drag a card in and the others make room; a note that
-  grows moves those under it. Columns from Milanote stay columns.
+  grows moves those under it, and you can draw over them. Columns from Milanote stay columns.
 - **Bold, italic, struck-through words and links** in notes, with <kbd>⌘B</kbd>, <kbd>⌘I</kbd>, <kbd>⌘⇧X</kbd> and
   <kbd>⌘K</kbd> or the bar over the note. Paste an address on a word to link it. What you copy from a page, and what comes
   from Milanote and Markdown, keeps its look.
 - **Pictures up close:** press <kbd>Space</kbd> to see one as large as the window, and go through the others with the
   arrows. Crop a picture on the wall, without losing the rest of it. Write a caption under it.
+- **Copy, cut and paste cards** between walls and tabs, with their lines, sections and the walls inside them; in another app
+  they are text. Drop cards on a wall to move them there, or choose it by its name (**Move to a wall**).
+- **A menu where the pointer is:** the right button, or a finger that stays, on a card or on the wall.
+- **Lines** have colours, dashes, and an arrow at one end, at both or at none. Obsidian reads and writes them too.
 - **Arrange:** line cards up, give them the same room, put them in front or behind (<kbd>]</kbd> and <kbd>[</kbd>), and lock
   one so that it stays: a background, a floor plan.
 - **A better pen:** six colours, three widths, a highlighter and an eraser (<kbd>E</kbd>); with <kbd>Shift</kbd> the line is
@@ -23,6 +32,10 @@ until 1.0, a new 0.x may need a step, and it is written here.
 - **Every button says its name** and its key as soon as the mouse rests on it. **Tidy up** has a broom: it looked like a wall.
 - A note, a table or a section begun while a wall is shown as a page can be written at once. In a narrow window it came
   without its text field.
+- **PDF and Markdown:** share a wall as a PDF with words that can be found and links that open, or as its words with the
+  pictures beside them.
+- **Settings** have a page of their own, as in OpenTodo and Read: change your name, address and password, choose the language,
+  and light or dark for each device. <kbd>?</kbd> shows every key.
 - Cards come and go softly, and a wall goes on for a moment after your finger. All of it is still if your device asks for
   less motion.
 - Drag a card to the edge of the window and the wall moves on. Cards glide to their places.

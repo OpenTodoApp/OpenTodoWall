@@ -299,7 +299,7 @@ func (s *Server) app(w http.ResponseWriter, r *http.Request, _ *visitor) error {
 		return errNotFound
 	}
 	name := strings.TrimPrefix(path.Clean(r.URL.Path), "/")
-	if name == "" || name == "add" || name == "walls" || strings.HasPrefix(name, "w/") || strings.HasPrefix(name, "g/") { // all walls, a wall's own address, a guest's, and the page that adds to one, are the app's page
+	if name == "" || name == "add" || name == "walls" || name == "settings" || strings.HasPrefix(name, "settings/") || strings.HasPrefix(name, "w/") || strings.HasPrefix(name, "g/") { // all walls, the settings, a wall's own address, a guest's, and the page that adds to one, are the app's page
 		name = "index.html"
 	}
 	info, err := fs.Stat(s.App, name)

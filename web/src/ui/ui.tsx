@@ -1,11 +1,23 @@
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react'
 import { useId } from 'react'
+import { BADGES, type Badge as Of } from './badge'
 import { ICONS, type IconName } from './icons'
 
 export const Icon = ({ name }: { name: IconName }) => (
   <svg viewBox="0 0 24 24" className="icon" aria-hidden="true">
     <path d={ICONS[name]} />
   </svg>
+)
+
+/** The sign of a wall on its colour; plain, only the sign. */
+export const Badge = ({ of: { sign, colour }, plain }: { of: Of; plain?: boolean }) => (
+  <span
+    className="badge"
+    aria-hidden="true"
+    style={plain ? undefined : { background: `linear-gradient(${BADGES[colour].join()})`, color: '#fff' }}
+  >
+    <Icon name={sign} />
+  </span>
 )
 
 export function Button({

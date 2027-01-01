@@ -6,7 +6,8 @@ ends, and it saves by itself.
 ## Begin
 
 An empty wall offers a moodboard, a brief, a storyboard, a brainstorm, a project plan and a decision. Press one and write over
-it. To use a wall of your own as a template, press **Duplicate this wall** at the side: the walls inside it are copied too.
+it. To use a wall of your own as a template, press its symbol beside the name and then **Duplicate**: the walls
+inside it are copied too.
 
 ## Put things on it
 
@@ -41,10 +42,24 @@ Select some cards and press **Arrange** to line them up by an edge or their midd
 you also put a card in front of the others or behind them (<kbd>]</kbd> and <kbd>[</kbd>), and **lock** it: it stays where it
 is when you drag, tidy up or select all, as a background does. Press it to unlock it.
 
+## The menu where the pointer is
+
+Press a card or the wall with the right button, or hold a finger on it: what you can do is there, with the key that does the
+same. What you add from it goes where you pressed.
+
+## Copy and move them
+
+<kbd>⌘C</kbd>, <kbd>⌘X</kbd> and <kbd>⌘V</kbd> work on cards as on words, also from one wall to another or to another tab:
+lines, sections and walls inside go along. Pasted in another app, they are text.
+
+To move cards to another wall, drop them on its card, or press <kbd>⌘K</kbd> and choose **Move to a wall**. Hold
+<kbd>Alt</kbd> to lay a card over a wall's card instead.
+
 ## Connect cards
 
 Select a card and drag the handle beside it to another one. Let go over the empty wall, and a new note is there at the end of
-the line. Select a line to give it a name.
+the line. Select a line to give it a name and a
+colour, to make it dashed, to choose its arrows or to turn it the other way.
 
 ## Sections
 
@@ -72,8 +87,11 @@ everything back where it was.
 
 ## All your walls
 
-**All walls** at the side, or <kbd>W</kbd>, shows each as it is now, the last one worked on first. The dots beside a name pin a
-wall at the top, duplicate it or delete it.
+Press the symbol beside the name of a wall to choose another one and its colour: you will find it at a glance at the side, on its
+card and among the others. Pinning, duplicating and deleting are there too.
+
+**All walls** at the side, or <kbd>W</kbd>, shows each as it is now, the last one worked on first. The dots beside a name open
+the same menu.
 
 ## Search, and do anything
 
@@ -107,7 +125,11 @@ Signing out deletes the walls from that device, and asks first when something ha
 
 ## Take it away
 
-**Share → Picture (PNG)** saves the wall as one picture. **Share → JSON Canvas (.zip)** saves it with the walls inside it and
+**Share → PDF** saves the wall as it looks, and each wall inside it on a page of its own: words can be found and copied, links and
+walls open. **Share → Picture (PNG)** is one picture. **Share → Markdown** is the words, section by section, with the pictures
+beside them: for an email, a document or an AI.
+
+**Share → JSON Canvas (.zip)** saves it with the walls inside it and
 all their pictures, as [JSON Canvas](https://jsoncanvas.org). Unpack it into an Obsidian vault and the walls open there.
 
 That file comes back in the same way: drop it on a wall. [Bring what you have](importing.md) has the rest, Milanote too.
@@ -120,7 +142,14 @@ the menu key) goes to everything that can be done with it; the arrows go along t
 <kbd>Esc</kbd> and then <kbd>Tab</kbd> leave the wall for the buttons around it. To read a wall from top to bottom, find
 "See as a page" with <kbd>/</kbd>.
 
+## Settings
+
+Press the wheel at the bottom of the side. Your name, address, password and language are in **Account**, light or dark in
+**Appearance**. Language and appearance are kept on each device: the phone can be dark and the computer light.
+
 ## Every key
+
+<kbd>?</kbd> shows them in Wall, under **Settings › Keyboard**.
 
 | Key | | Key | |
 | --- | --- | --- | --- |
@@ -137,5 +166,5 @@ the menu key) goes to everything that can be done with it; the arrows go along t
 | <kbd>Space</kbd> | See a picture large; held, drag to move around | <kbd>Esc</kbd> | Let go, then out to the wall around |
 
 With <kbd>Ctrl</kbd> or <kbd>⌘</kbd>: <kbd>Z</kbd> undo, <kbd>Shift</kbd> <kbd>Z</kbd> redo, <kbd>D</kbd> duplicate, <kbd>A</kbd>
-select all. Hold <kbd>Alt</kbd> while dragging to put a card down without it lining up with the others, and <kbd>Shift</kbd>
+select all, <kbd>C</kbd> copy, <kbd>X</kbd> cut, <kbd>V</kbd> paste. Hold <kbd>Alt</kbd> while dragging to put a card down without it lining up with the others, and <kbd>Shift</kbd>
 while clicking to select more than one.

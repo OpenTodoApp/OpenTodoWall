@@ -3,6 +3,7 @@ import type { Source } from './board/paint'
 import { timeOf } from './data/clock'
 import { State, type Change } from './data/model'
 import { byWall, type Store } from './data/store'
+import { badgeOf } from './ui/badge'
 import type { Words } from './i18n'
 
 /** One thing someone did to a wall. */
@@ -52,6 +53,7 @@ export function stateAt(all: Moment[], n: number): State {
 export function sourceAt(state: State, store: Store): Source {
   const now = byWall(state)
   return {
+    badge: (id) => badgeOf(state.walls.get(id) ?? store.state.walls.get(id)),
     title: (id) => state.walls.get(id)?.title ?? store.state.walls.get(id)?.title ?? '',
     cards: (id) => now.cards.get(id) ?? store.cardsOf(id),
     lines: (id) => now.lines.get(id) ?? [],

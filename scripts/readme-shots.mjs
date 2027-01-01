@@ -165,7 +165,7 @@ const theme = async (scheme) => {
     await page.getByRole('button', { name: 'Walls', exact: true }).click()
     await page.evaluate(() => void window.board.fit(false))
     await page.keyboard.press('/')
-    await page.getByRole('searchbox').fill('blue')
+    await page.getByRole('combobox').fill('blue')
     await page.waitForTimeout(900)
     await hung(`colour-${scheme}`, app.browser, scheme, 'wave', [1120, 740], [[await page.screenshot(), 60, 50, 1000]])
     await page.context().close()
@@ -334,17 +334,15 @@ if (process.env.OPENTODO && process.env.READ && wanted('family')) {
       page.setDefaultTimeout(8000)
       await enter(page, i === 0)
       if (i === 0) {
-        await page.getByRole('button', { name: 'Account' }).click()
-        for (const [name, at] of [['OpenTodo', process.env.OPENTODO], ['Read', process.env.READ]]) {
+        for (const [app, at] of [['opentodo', process.env.OPENTODO], ['read', process.env.READ]]) {
           const [address, token] = at.split(' ')
-          const row = page.locator('.apps > li', { hasText: name })
-          await row.getByRole('button', { name: 'Connect' }).click()
-          await row.getByLabel('Address').fill(address)
-          await row.getByLabel('Token').fill(token)
+          await page.goto(`${HOME}/settings/${app}`)
+          await page.getByLabel('Address').fill(address)
+          await page.getByLabel('Token').fill(token)
           await page.keyboard.press('Enter')
-          await row.getByRole('button', { name: 'Disconnect' }).waitFor()
+          await page.getByRole('button', { name: 'Disconnect' }).waitFor()
         }
-        await page.getByRole('button', { name: 'Close' }).click()
+        await page.keyboard.press('Escape')
         const picture = (name) => ({ name: `${name}.jpg`, mimeType: 'image/jpeg', buffer: readFileSync(`internal/server/sample/${name}.jpg`) })
         await page.locator('input[type=file]').setInputFiles(['seta', 'lily', 'croquet'].map((n) => picture(n)))
         await page.waitForFunction(() => window.store.cardsOf(window.board.wall).length === 3)

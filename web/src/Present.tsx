@@ -3,7 +3,7 @@ import type { Board } from './board/Board'
 import { rectOf } from './board/geometry'
 import type { Store } from './data/store'
 import { t } from './i18n'
-import { partsOf } from './Page'
+import { partsOf } from './parts'
 import { Button } from './ui/ui'
 
 /** Shows a wall to others: all of it first, then a section at a time, or a card at a time when it has no sections. */
@@ -53,10 +53,10 @@ export function Present({
       if (card && !card.gone) void board.fitTo(rectOf(card), 2.5)
       else void board.fit()
     }
-    show()
-    // Full screen comes a moment later, and with it more room.
-    addEventListener('resize', show)
-    return () => removeEventListener('resize', show)
+    // Without what was beside it the wall has more room, and in full screen still more: each comes a moment later.
+    const room = new ResizeObserver(show)
+    room.observe(document.querySelector('.stage')!)
+    return () => room.disconnect()
   }, [board, store, stops, n])
 
   useEffect(() => {

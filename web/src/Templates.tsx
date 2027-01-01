@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import type { PlannedWall } from './bring/plan'
+import { Badge } from './ui/ui'
 import { sketchOf, templates } from './templates'
 
 /** Ways to begin, on an empty wall: each is drawn small, as it will be. */
@@ -7,7 +8,7 @@ export function Templates({ onPick }: { onPick: (wall: PlannedWall) => void }) {
   const all = useMemo(() => templates().map((o) => ({ ...o, sketch: sketchOf(o.wall) })), [])
   return (
     <div className="templates">
-      {all.map(({ shape, wall, sketch }) => (
+      {all.map(({ shape, look, wall, sketch }) => (
         <button key={shape} type="button" onClick={() => onPick(wall)}>
           <svg viewBox={sketch.box} aria-hidden="true">
             {sketch.cards.map((c, i) =>
@@ -29,7 +30,10 @@ export function Templates({ onPick }: { onPick: (wall: PlannedWall) => void }) {
               ),
             )}
           </svg>
-          {wall.title}
+          <span>
+            <Badge of={look} />
+            {wall.title}
+          </span>
         </button>
       ))}
     </div>

@@ -125,6 +125,13 @@ describe('a column', () => {
   it('leaves others alone', () => {
     expect(step(card('d', { x: 900 })).size).toBe(0)
   })
+  it('leaves a drawing where it was drawn', () => {
+    const ink = card('i', { type: 'ink', x: 30, y: 250, w: 100, h: 20 })
+    expect(step(ink).size).toBe(0)
+    const made = settled([...all, ink], new Map([['b', { ...three[1]!, h: 400 }]]))
+    expect(made.has('i')).toBe(false)
+    expect(made.get('c')!.y).toBe(590)
+  })
   it('takes its cards with it', () => {
     const made = step({ ...zone, x: 1000 }, ...three.map((c) => ({ ...c, x: c.x + 1000 })))
     expect(made.get('b')).toMatchObject({ x: 1022, y: 178 })

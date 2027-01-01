@@ -46,9 +46,9 @@ func (s *Server) wallRoutes() {
 // schema is what can be written: the fields of each kind of thing. Only ever added to; the app's half is
 // web/src/data/model.ts.
 var schema = map[string]map[string]bool{
-	"wall": fields("title", "gone", "pinned"),
+	"wall": fields("title", "gone", "pinned", "icon", "color"),
 	"card": fields("wall", "type", "x", "y", "w", "h", "z", "gone", "text", "color", "picture", "colors", "url", "to", "path", "size", "task", "done", "due", "file", "crop", "caption", "locked", "stroke"),
-	"line": fields("wall", "a", "b", "text", "gone"),
+	"line": fields("wall", "a", "b", "text", "color", "style", "ends", "gone"),
 	// guest is the server's to say; when is the time it was written, in milliseconds.
 	"comment": fields("wall", "card", "text", "by", "when", "done", "gone", "guest"),
 }

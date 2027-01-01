@@ -1,0 +1,52 @@
+# settings Specification
+
+## Purpose
+Where the owner says how Wall is for them, laid out as in OpenTodo and Read.
+
+## Requirements
+
+### Requirement: A page of their own
+
+The settings SHALL be a page beside the sidebar, at `/settings`, with each section at `/settings/<section>`: Account, Appearance, Keyboard, OpenTodo, OpenTodo Read, Claude and agents, and About set apart. In a wide window the list of sections SHALL stand beside the one open; in a narrow one it SHALL be a page, and each section another with a way back. Leaving them SHALL show the wall that was open. Guests SHALL have none, and the demo only what works there.
+
+#### Scenario: An address kept
+
+- **WHEN** the owner opens `/settings/agents` from a bookmark
+- **THEN** that section shows, and Escape shows the wall they were on
+
+#### Scenario: On a phone
+
+- **WHEN** the owner opens the settings on a phone and presses a section
+- **THEN** the section fills the screen, and the button at the top goes back to the list
+
+#### Scenario: In the demo
+
+- **WHEN** a visitor of the demo opens the settings
+- **THEN** there is no password to change and no app to connect
+
+### Requirement: Light or dark
+
+The owner SHALL choose light, dark, or what the device says, which holds until they choose. The choice SHALL be kept on the device and cover everything, the wall too.
+
+#### Scenario: Dark on a light computer
+
+- **WHEN** the owner chooses dark and opens Wall again
+- **THEN** it is dark from the start, and the other devices are as they were
+
+### Requirement: The language
+
+Wall SHALL speak the first language of the device that it knows, or the one chosen in Account, kept on the device.
+
+#### Scenario: Another language
+
+- **WHEN** the owner chooses Italian on an English computer
+- **THEN** every word is Italian there, at once
+
+### Requirement: The keys
+
+A section SHALL list every key and what it does. `?` SHALL open it.
+
+#### Scenario: Forgotten
+
+- **WHEN** the owner presses `?` on a wall
+- **THEN** the list of keys shows

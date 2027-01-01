@@ -1,4 +1,4 @@
-// Command otw writes on the walls of OpenTodo Wall from a terminal, with a token made in Account. It uses the same tools
+// Command otw writes on the walls of OpenTodo Wall from a terminal, with a token made in Settings. It uses the same tools
 // as an agent does over MCP (internal/server/tools.go).
 package main
 
@@ -21,7 +21,7 @@ import (
 
 const usage = `otw writes on your walls from a terminal.
 
-  otw login URL            remember the server; asks for a token, made in Account (or reads it from standard input)
+  otw login URL            remember the server; asks for a token, made in Settings (or reads it from standard input)
   otw walls                your walls
   otw show WALL            what is on a wall, with the id of each card
   otw find WORDS           cards with all of these words
@@ -302,7 +302,7 @@ func login(ctx context.Context, args []string, in io.Reader, out io.Writer) erro
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 		return errors.New("the address must look like https://wall.example.com")
 	}
-	if _, err := fmt.Fprint(out, "Token, from Account › Claude: "); err != nil {
+	if _, err := fmt.Fprint(out, "Token, from Settings › Claude and agents: "); err != nil {
 		return err
 	}
 	raw := make([]byte, 0, 200)

@@ -140,6 +140,11 @@ func (s *Store) SetPassword(ctx context.Context, password string, keep []byte) e
 	})
 }
 
+// SetPerson changes the owner's name and the address they sign in with.
+func (s *Store) SetPerson(ctx context.Context, name, email string) error {
+	return one(s.db.ExecContext(ctx, "UPDATE owner SET name = ?, email = ?", name, email))
+}
+
 // PasswordIs says whether password is the owner's.
 func (s *Store) PasswordIs(ctx context.Context, password string) (bool, error) {
 	var encoded string

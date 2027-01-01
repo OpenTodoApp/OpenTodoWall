@@ -1,14 +1,16 @@
-import { newID } from '../data/clock'
+import { onTheme } from '../theme'
 import { merge } from '../data/merge'
 import type { Card, Line } from '../data/model'
 import type { Pictures } from '../data/pictures'
 import type { Store } from '../data/store'
-import { COLUMN, columnOf, EDGE, isColumn, settled, stacked, TITLE as NAME, WIDTH } from './columns'
+import { below, copy, move, type Clip } from './clip'
+import { COLUMN, columnOf, EDGE, inOrder, isColumn, settled, stacked, TITLE as NAME, WIDTH } from './columns'
 import { t } from '../i18n'
+import { badgeOf } from '../ui/badge'
 import { aligned, type Align } from './arrange'
 import { MARKER, passes, STROKES, thinned, type Stroke } from './ink'
 import { Cropper } from './crop'
-import { fill, show } from './cards'
+import { doorWords, fill, show } from './cards'
 import { gridOf } from './grid'
 import {
   captionHeight,
@@ -18,6 +20,7 @@ import {
   curve,
   HEAD,
   heightOfCard,
+  holds,
   inside,
   isWords,
   lens,
@@ -61,7 +64,7 @@ const TITLE = 56
 
 type Drag =
   | { kind: 'pan'; from: Point; cam: Camera; moved: boolean; tap: boolean }
-  | { kind: 'move'; from: Point; cards: Card[]; moved: boolean; lands?: Card[] }
+  | { kind: 'move'; from: Point; cards: Card[]; moved: boolean; lands?: Card[]; into?: Card }
   | { kind: 'size'; from: Point; card: Card; rect: Rect; moved: boolean }
   | { kind: 'line'; from: string; to: Point; over?: Card; moved: boolean }
   | { kind: 'lasso'; from: Point; to: Point; keep: Set<string>; moved: boolean }
@@ -102,7 +105,7 @@ export class Board {
   /** How many comments wait on each card. */
   private said = new Map<string, number>()
   /** Room the controls take, so that what is shown fits beside them. */
-  room = { top: 64, bottom: 76, side: 48 }
+  room = { top: 64, bottom: 88, side: 48 }
 
   /** Something React shows has changed: the selection, a mode, the wall. */
   onChange: () => void = () => {}
@@ -162,6 +165,10 @@ export class Board {
   private lastTap = { at: 0, p: { x: 0, y: 0 } }
   private calm: ReturnType<typeof setTimeout> | undefined
   private field: HTMLElement | null = null
+  /** Whether whoever is here came with a link. */
+  guest = false
+  /** Told when cards dropped on a wall's card went there. */
+  onSent: (cards: number, wall: string) => void = () => {}
   cropping: Cropper | null = null
   /** Where one looked before the picture came near to be cropped. */
   private cropFrom: Camera | null = null
@@ -179,6 +186,7 @@ export class Board {
   ) {
     this.live = {
       title: (id) => store.state.walls.get(id)?.title ?? '',
+      badge: (id) => badgeOf(store.state.walls.get(id)),
       cards: (id) => store.cardsOf(id),
       lines: (id) => store.linesOf(id),
     }
@@ -200,6 +208,7 @@ export class Board {
     on('pointermove', this.move)
     on('pointerup', this.up)
     on('pointercancel', this.cancel)
+    on('contextmenu', this.context)
     on('wheel', this.wheel, { passive: false })
     for (const name of ['gesturestart', 'gesturechange', 'gestureend']) {
       stage.addEventListener(name, this.gesture, { passive: false })
@@ -210,17 +219,15 @@ export class Board {
     // A phone's keyboard covers the wall on iOS, and makes it smaller on Android.
     const phone = window.visualViewport
     phone?.addEventListener('resize', this.clear)
-    const night = matchMedia('(prefers-color-scheme: dark)')
     const recolour = () => {
       this.colours = coloursOf(stage)
       this.repaint()
     }
-    night.addEventListener('change', recolour)
     pictures.onLoad = () => this.repaint()
     this.stops.push(
       () => size.disconnect(),
       () => phone?.removeEventListener('resize', this.clear),
-      () => night.removeEventListener('change', recolour),
+      onTheme(recolour),
       store.subscribe(() => this.changed()),
       () => store.leaving.delete(this.save),
     )
@@ -527,7 +534,7 @@ export class Board {
       if (!from) return
       const to = drag.over ? this.rect(drag.over) : { ...drag.to, w: 0, h: 0 }
       if (drag.over) this.ring(g, to, 10)
-      paintLine(this.brush(g), { text: '' }, this.rect(from), to, true)
+      paintLine(this.brush(g), { text: '', color: '', style: '', ends: '' }, this.rect(from), to, true)
     }
   }
 
@@ -582,6 +589,8 @@ export class Board {
       classList.toggle('rubbed', this.drag?.kind === 'rub' && this.drag.gone.has(c.id))
       classList.toggle('cropping', this.cropping?.card.id === c.id)
       classList.toggle('selected', this.selected.has(c.id))
+      classList.toggle('takes', this.drag?.kind === 'move' && this.drag.into?.id === c.id)
+      classList.toggle('going', this.drag?.kind === 'move' && !!this.drag.into && this.selected.has(c.id))
       classList.toggle('lifted', this.drag?.kind === 'move' && this.drag.moved && this.selected.has(c.id))
       const said = this.past ? undefined : this.said.get(c.id)
       if (said) n.el.dataset.said = String(said)
@@ -626,7 +635,7 @@ export class Board {
     g.scale(scale, scale)
     paintInside({ ...this.brush(g), scale }, n.card.to, { x: 0, y: 0, w: r.w, h: r.h }, 1)
     const title = n.el.querySelector('.door')
-    if (title && this.writing !== n.card.id) title.textContent = this.source.title(n.card.to)
+    if (title && this.writing !== n.card.id) title.replaceChildren(...doorWords(this.source, n.card.to))
   }
 
   /** Once the camera rests: pictures and walls inside cards as sharp as they are now large. */
@@ -698,6 +707,7 @@ export class Board {
     return { x: (p.x - this.cam.x) / this.cam.z, y: (p.y - this.cam.y) / this.cam.z }
   }
   get centre(): Point {
+    if (this.aim) return this.aim
     return this.at({ x: this.view.w / 2, y: (this.room.top + this.view.h - this.room.bottom) / 2 })
   }
 
@@ -1116,7 +1126,7 @@ export class Board {
 
   /** A column of what is selected, or an empty one. */
   addColumn(title: string) {
-    const cards = this.chosen.filter((c) => c.type !== 'zone').sort(reading(60))
+    const cards = this.chosen.filter(inOrder).sort(reading(60))
     const r = cards.length ? bounds(cards.map(rectOf)) : undefined
     const p = r ? { x: r.x - EDGE, y: r.y - NAME } : this.freeSpot({ w: WIDTH, h: 130 })
     const zone = { type: 'zone' as const, size: COLUMN, x: Math.round(p.x), y: Math.round(p.y), w: WIDTH, h: 130 }
@@ -1167,19 +1177,66 @@ export class Board {
   duplicate() {
     const cards = this.chosen
     if (this.fixed || !cards.length) return
-    const { top } = this
-    const now = new Map<string, string>()
+    const { x, y } = bounds(cards.map(rectOf))
+    let ids: string[] = []
     this.store.edit((d) => {
-      for (const { id, ...c } of cards) {
-        const to = c.type === 'wall' ? this.store.copyWall(d, c.to) : c.to
-        now.set(id, d.add('card', { ...c, to, x: c.x + 28, y: c.y + 28, z: top + 1 }))
-      }
-      for (const l of this.live.lines(this.wall)) {
-        const [a, b] = [now.get(l.a), now.get(l.b)]
-        if (a && b) d.line(newID(), { wall: l.wall, a, b, text: l.text })
-      }
+      ids = copy(this.store, d, cards, this.wall, { x: x + 28, y: y + 28 }, this.guest)
     })
-    this.select(now.values())
+    this.select(ids)
+  }
+
+  /** What is selected, to be pasted somewhere, with what is in the sections among it. Cut, it goes from here. */
+  clip(cut = false): Clip | undefined {
+    const cards = this.carried(cut ? this.free : this.chosen)
+    if (!cards.length || (cut && this.fixed)) return undefined
+    this.clipped = { site: location.origin, ids: cards.map((c) => c.id), cut }
+    if (cut) {
+      this.selected = new Set(this.clipped.ids)
+      this.remove()
+    }
+    return this.clipped
+  }
+  /** What was copied last, for a menu, which cannot read what the system keeps. */
+  clipped: Clip | undefined
+  private cardsIn(clip: Clip): Card[] {
+    return clip.ids.flatMap((id) => this.store.state.cards.get(id) ?? [])
+  }
+  hasAll(clip: Clip) {
+    return this.cardsIn(clip).length === clip.ids.length
+  }
+
+  paste(clip: Clip, at?: Point) {
+    const cards = this.cardsIn(clip)
+    if (this.fixed || !cards.length) return
+    const r = bounds(cards.map(rectOf))
+    const to = at ?? this.freeSpot(r)
+    let ids: string[] = []
+    // Cut and not yet pasted, they are the cards themselves, with their history and what was said about them.
+    const themselves = clip.cut && !this.guest && cards.every((c) => c.gone)
+    this.store.edit((d) => {
+      ids = themselves
+        ? move(this.store, d, cards, this.wall, to)
+        : copy(this.store, d, cards, this.wall, to, this.guest)
+    })
+    this.select(ids)
+    const { window: seen } = this
+    if (to.x < seen.x || to.y < seen.y || to.x + r.w > seen.x + seen.w || to.y + r.h > seen.y + seen.h)
+      void this.fitTo({ ...r, ...to }, this.cam.z)
+  }
+
+  /** Sends cards to another wall, under what is there, and says how many went. */
+  send(wall: string, cards = this.carried(this.free)): number {
+    if (this.fixed || wall === this.wall) return 0
+    let ids: string[] = []
+    this.glide(
+      () =>
+        this.store.edit((d) => {
+          ids = move(this.store, d, cards, wall, below(this.store, wall))
+        }),
+      220,
+    )
+    if (ids.length) this.select([])
+    return ids.length
   }
 
   paper(color: string) {
@@ -1279,7 +1336,9 @@ export class Board {
     if (one && column) {
       // In a column up and down change its order.
       const mid = (c: Card) => c.y + rectOf(c).h / 2
-      const rest = inside(column, this.cards).filter((c) => (dy < 0 ? mid(c) < mid(one) : mid(c) > mid(one)))
+      const rest = inside(column, this.cards.filter(inOrder)).filter((c) =>
+        dy < 0 ? mid(c) < mid(one) : mid(c) > mid(one),
+      )
       const next = rest.sort((a, b) => (mid(a) - mid(b)) * Math.sign(dy))[0]
       if (!dy || !next) return
       const y = mid(next) + Math.sign(dy) - rectOf(one).h / 2
@@ -1540,8 +1599,50 @@ export class Board {
     return this.at(this.here(e))
   }
 
+  /** Where what is added goes, when it was asked for at a place. */
+  aim: Point | undefined
+  /** Asked what can be done at a point of the window, with what is there selected, or the place on the wall when nothing is. */
+  onMenu: (at: Point, free?: Point) => void = () => {}
+  private holding = 0
+
+  private context = (e: MouseEvent) => {
+    const target = e.target as Element
+    if (this.cropping || this.pen || (this.field && this.field.contains(target))) return
+    e.preventDefault()
+    // A finger that stays is told apart by the board itself, as not every phone says so, but on what a tap does something to.
+    if ((e as PointerEvent).pointerType !== 'touch' || target.closest('a, [data-tick]'))
+      this.menuAt(this.here(e), { x: e.clientX, y: e.clientY })
+  }
+
+  private menuAt(p: Point, at: Point) {
+    this.finish()
+    const w = this.at(p)
+    const c = this.cardAt(w)
+    if (c && !this.selected.has(c.id)) this.select([c.id])
+    else if (!c) this.pick(w)
+    this.onMenu(at, c || this.line ? undefined : w)
+  }
+
+  /** A finger that stays where it is asks for the menu. */
+  private stay(e: PointerEvent) {
+    clearTimeout(this.holding)
+    const p = this.here(e)
+    const at = { x: e.clientX, y: e.clientY }
+    this.holding = window.setTimeout(() => {
+      const { drag } = this
+      if (!drag || drag.moved || (drag.kind !== 'pan' && drag.kind !== 'move')) return
+      this.drag = null
+      this.pointers.delete(e.pointerId)
+      this.lastTap.at = 0
+      navigator.vibrate?.(8)
+      this.menuAt(p, at)
+    }, 480)
+  }
+
   private down = (e: PointerEvent) => {
     const target = e.target as Element
+    this.aim = undefined
+    clearTimeout(this.holding)
     if (this.cropping) this.endCrop(true)
     if (this.field && (target === this.field || this.field.contains(target))) return
     this.finish()
@@ -1596,6 +1697,7 @@ export class Board {
         else if (!e.shiftKey) this.pick(w)
       }
     }
+    if (touch) this.stay(e)
     this.flight++
     this.stage.setPointerCapture(e.pointerId)
     this.stage.classList.toggle('grabbing', this.drag.kind === 'pan')
@@ -1639,6 +1741,7 @@ export class Board {
       if (from && Math.hypot(p.x - from.x, p.y - from.y) < 5) return
     }
     drag.moved = true
+    clearTimeout(this.holding)
     if (drag.kind !== 'pan' && drag.kind !== 'pen' && drag.kind !== 'rub') this.held = { p, free: e.altKey }
     if (drag.kind === 'pan') {
       this.trace = [...this.trace.filter((o) => e.timeStamp - o.at < 90), { at: e.timeStamp, p }]
@@ -1710,8 +1813,10 @@ export class Board {
     let [dx, dy] = [w.x - drag.from.x, w.y - drag.from.y]
     this.guides = []
     const loose = !drag.cards.some((c) => c.type === 'zone')
-    const into = loose ? columnOf(this.near.zones, w) : undefined
-    if (!into && !free && this.cam.z > 0.2) {
+    // Over the card of another wall they go on that wall, but with Alt, which lays them over it.
+    drag.into = free ? undefined : this.doorAt(w, drag.cards)
+    const into = loose && !drag.into && drag.cards.some(inOrder) ? columnOf(this.near.zones, w) : undefined
+    if (!into && !drag.into && !free && this.cam.z > 0.2) {
       const mine = new Set(drag.cards.map((c) => c.id))
       const seen = this.window
       const others = this.near.in(seen).filter((c) => !mine.has(c.id))
@@ -1721,10 +1826,11 @@ export class Board {
       dy += s.dy
       this.guides = s.guides
     }
-    const wide = into && into.w - 2 * EDGE
+    const width = into && into.w - 2 * EDGE
     drag.lands = drag.cards.map((c) => {
       const r = rectOf(c)
       let now = { ...r, x: r.x + dx, y: r.y + dy }
+      const wide = inOrder(c) ? width : undefined
       const shaped = loose && !!c.h && c.type !== 'palette'
       if (shaped && (wide || this.sizes.has(c.id))) {
         const aim = (wide ?? r.w) / r.w
@@ -1742,6 +1848,20 @@ export class Board {
       return { ...c, x: into.x + EDGE, w: wide, h, y: mid - tall / 2 }
     })
     this.makeRoom(drag.lands)
+  }
+
+  private doorAt(w: Point, cards: Card[]): Card | undefined {
+    const mine = new Set(cards.map((c) => c.id))
+    const over = this.near
+      .in({ ...w, w: 1, h: 1 })
+      .filter((c) => c.type !== 'zone' && !mine.has(c.id) && holds(this.rect(c), w))
+      .sort((a, b) => b.z - a.z)[0]
+    if (over?.type !== 'wall' || cards.some((c) => c.type === 'wall' && this.store.trail(over.to).includes(c.to)))
+      return undefined
+    // In a column the edges of a wall's card are for the order.
+    const r = this.rect(over)
+    if (columnOf(this.near.zones, over) && Math.abs(w.y - r.y - r.h / 2) > r.h / 4) return undefined
+    return over
   }
 
   /** Shows what the columns would be if these cards were as given: the others go there, a place waits for these. */
@@ -1784,7 +1904,7 @@ export class Board {
       for (const c of drag.cards) {
         const size = this.sizes.get(c.id)
         if (size === undefined) continue
-        const aim = into ? (into.w - 2 * EDGE) / c.w : 1
+        const aim = into && inOrder(c) ? (into.w - 2 * EDGE) / c.w : 1
         if (size === aim) continue
         this.sizes.set(c.id, Math.abs(aim - size) < 0.004 ? aim : size + (aim - size) * k)
         moving = true
@@ -1814,6 +1934,7 @@ export class Board {
   }
 
   private cancel = (e: PointerEvent) => {
+    clearTimeout(this.holding)
     this.pointers.delete(e.pointerId)
     this.pinch = null
     this.drag = null
@@ -1824,6 +1945,7 @@ export class Board {
   }
 
   private up = (e: PointerEvent) => {
+    clearTimeout(this.holding)
     if (!this.pointers.delete(e.pointerId)) return
     if (this.pinch) {
       if (!this.pointers.size) this.pinch = null
@@ -1943,6 +2065,12 @@ export class Board {
         const { top } = this
         const mine = new Set(drag.cards.map((c) => c.id))
         const { near } = this
+        if (drag.into) {
+          const { to } = drag.into
+          const n = this.send(to, drag.cards)
+          if (n) this.onSent(n, to)
+          return
+        }
         const put = () =>
           this.store.edit((d) => {
             for (const c of drag.lands ?? []) {
@@ -2056,6 +2184,16 @@ export class Board {
   nameLine(text: string) {
     const { line } = this
     if (line) this.store.edit((d) => d.line(line, { text: text.trim() }))
+  }
+  /** How the line selected looks. */
+  drawLine(look: Partial<Pick<Line, 'color' | 'style' | 'ends'>>) {
+    const { line } = this
+    if (line && !this.fixed) this.store.edit((d) => d.line(line, look))
+  }
+  /** The line selected goes the other way. */
+  turnLine() {
+    const l = this.lineNow
+    if (l && !this.fixed) this.store.edit((d) => d.line(l.id, { a: l.b, b: l.a }))
   }
   get lineNow(): Line | undefined {
     return this.line ? this.source.lines(this.wall).find((l) => l.id === this.line) : undefined

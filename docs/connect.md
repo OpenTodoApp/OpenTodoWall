@@ -7,8 +7,8 @@ they belong with. Connect either, or both.
 ## OpenTodo
 
 1. In OpenTodo, open **Settings › Integrations › API tokens** and make a token that can write.
-2. In Wall, open **Account** and press **Connect** beside OpenTodo.
-3. Give the address of your OpenTodo, such as `https://todo.example.com`, and the token.
+2. In Wall, open **Settings › OpenTodo**.
+3. Give the address of your OpenTodo, such as `https://todo.example.com`, and the token, and press **Connect**.
 4. Choose where **New tasks go to**: the inbox, or a project.
 
 Now you can:
@@ -28,7 +28,7 @@ refused.
 ## Read
 
 1. In Read, open **Settings › Connected apps** and make a token.
-2. In Wall, open **Account**, press **Connect** beside Read, and give its address and the token.
+2. In Wall, open **Settings › OpenTodo Read**, give its address and the token, and press **Connect**.
 
 What you keep in Read is then in **Tasks and articles**. Drag an article over and it is a link. Drag a highlight, and it is a
 note with its words and the title of its article.
@@ -43,7 +43,7 @@ OpenTodo Family needs no connection of its own. It is there as soon as it is on 
 
 ## Disconnect
 
-**Account › Disconnect**. Wall forgets the token and leaves the list. Delete the token in the other app as well. The cards on your
+**Settings**, the app, **Disconnect**. Wall forgets the token and leaves the list. Delete the token in the other app as well. The cards on your
 walls stay.
 
 ## An address in your own network

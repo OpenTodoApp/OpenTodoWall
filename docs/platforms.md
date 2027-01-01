@@ -8,7 +8,7 @@ characters or more, in `OTW_SETUP_CODE`. Leave it empty and a new one is in the 
 **The address.** Left empty, `OTW_PUBLIC_URL` lets any address of the server work. Set it, with `https`, on a server the internet
 reaches.
 
-**OpenTodo and Read on the same machine.** Set `OTW_ALLOW_PRIVATE` to `true`, then connect them in Account with the address of the
+**OpenTodo and Read on the same machine.** Set `OTW_ALLOW_PRIVATE` to `true`, then connect them in Settings with the address of the
 machine, such as `http://192.168.1.10:8400`, not `localhost`.
 
 | You have | Use |

@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { api, Refusal, type Person } from './api'
 import { t } from './i18n'
+import { GateArt } from './GateArt'
 import { Button, Field, Mark } from './ui/ui'
 
 export const sayRefusal = (e: unknown) =>
@@ -44,55 +45,61 @@ export function Gate({ setup, demo, onIn }: { setup: boolean; demo: boolean; onI
   if (demo)
     return (
       <main className="gate">
-        <div className="logo">
-          <Mark />
-          OpenTodo Wall
-        </div>
-        <p className="lead">{t.lead}</p>
-        <div className="panel">
-          <p>{t.demoBody}</p>
-          <p className="problem" role="alert">
-            {problem}
-          </p>
-          <Button main disabled={busy} onClick={() => enter(api.demo)}>
-            {t.tryDemo}
-          </Button>
+        <GateArt />
+        <div className="door-way">
+          <div className="logo">
+            <Mark />
+            OpenTodo Wall
+          </div>
+          <p className="lead">{t.lead}</p>
+          <div className="panel">
+            <p>{t.demoBody}</p>
+            <p className="problem" role="alert">
+              {problem}
+            </p>
+            <Button main disabled={busy} onClick={() => enter(api.demo)}>
+              {t.tryDemo}
+            </Button>
+          </div>
         </div>
       </main>
     )
   return (
     <main className="gate">
-      <div className="logo">
-        <Mark />
-        OpenTodo Wall
+      <GateArt />
+      <div className="door-way">
+        <div className="logo">
+          <Mark />
+          OpenTodo Wall
+        </div>
+        <p className="lead">{t.lead}</p>
+        <form className="panel" onSubmit={submit}>
+          <h1>{setup ? t.setupTitle : t.signIn}</h1>
+          {setup && (
+            <>
+              <p>{t.setupBody}</p>
+              <Field label={t.code} name="code" defaultValue={code} autoComplete="off" required />
+              <Field label={t.yourName} name="name" autoComplete="name" required maxLength={60} />
+            </>
+          )}
+          <Field label={t.email} name="email" type="email" autoComplete={setup ? 'email' : 'username'} required />
+          <Field
+            label={t.password}
+            name="password"
+            type="password"
+            autoComplete={setup ? 'new-password' : 'current-password'}
+            minLength={setup ? 10 : undefined}
+            hint={setup ? t.passwordHint : undefined}
+            required
+          />
+          <p className="problem" role="alert">
+            {problem}
+          </p>
+          <Button type="submit" main disabled={busy}>
+            {setup ? t.create : t.signIn}
+          </Button>
+        </form>
       </div>
-      <p className="lead">{t.lead}</p>
-      <form className="panel" onSubmit={submit}>
-        <h1>{setup ? t.setupTitle : t.signIn}</h1>
-        {setup && (
-          <>
-            <p>{t.setupBody}</p>
-            <Field label={t.code} name="code" defaultValue={code} autoComplete="off" required />
-            <Field label={t.yourName} name="name" autoComplete="name" required maxLength={60} />
-          </>
-        )}
-        <Field label={t.email} name="email" type="email" autoComplete={setup ? 'email' : 'username'} required />
-        <Field
-          label={t.password}
-          name="password"
-          type="password"
-          autoComplete={setup ? 'new-password' : 'current-password'}
-          minLength={setup ? 10 : undefined}
-          hint={setup ? t.passwordHint : undefined}
-          required
-        />
-        <p className="problem" role="alert">
-          {problem}
-        </p>
-        <Button type="submit" main disabled={busy}>
-          {setup ? t.create : t.signIn}
-        </Button>
-      </form>
     </main>
   )
 }

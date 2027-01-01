@@ -37,6 +37,20 @@ A person SHALL give each wall a name, and see all of them at the side, those ins
 - **WHEN** a wall is deleted
 - **THEN** it goes from the side and can be restored from the deleted walls
 
+### Requirement: A symbol and a colour
+
+Each wall SHALL have a symbol on a colour, shown beside its name wherever a wall is listed, on its card and over the wall itself. A wall nobody chose a colour for SHALL have one of its own, the same on every device. Whoever may edit a wall SHALL choose both from a menu beside its name; there its owner SHALL also pin, duplicate and delete it. A copy SHALL keep them, and a wall begun from a template SHALL take the template's.
+
+#### Scenario: Chosen
+
+- **WHEN** the person gives a wall a colour and a symbol
+- **THEN** the list, the card of the wall and every other device show them
+
+#### Scenario: A name this version does not know
+
+- **WHEN** a newer version wrote a symbol or a colour that this one cannot draw
+- **THEN** the wall shows the plain symbol, or the colour it has by itself
+
 ### Requirement: All the walls
 
 The owner SHALL see all the walls that are in no other wall on one page, each drawn as it is now with its name and when it was last worked on. Pinned walls SHALL come first, then the last ones worked on; work on a wall inside another counts for both. From there a wall SHALL be opened, pinned, duplicated and deleted. Pinning SHALL be the owner's only.

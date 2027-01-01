@@ -1,6 +1,6 @@
 [
 {"day": -27, "things": [
-  {"kind":"wall","id":"demo-marea","set":{"title":"Festival Marea"}},
+  {"kind":"wall","id":"demo-marea","set":{"title":"Festival Marea","icon":"music","color":"blue"}},
   {"kind":"card","id":"demo-hero","set":{"wall":"demo-marea","type":"note","x":6,"y":-200,"w":900,"z":5,"text":"# Festival Marea\nThree evenings of music on the pier, 18 to 20 June 2027.\nEverything it takes to get there is on this wall.","size":"big"}}
 ]},
 {"day": -26, "things": [
@@ -29,7 +29,7 @@
   {"kind":"card","id":"demo-n1","set":{"wall":"demo-marea","type":"note","x":752,"y":66,"w":406,"z":8,"text":"# One blue, but a real one\nThe blue of cyanotypes: made by sun and water. The rest is paper, sand and a thread of rust."}}
 ]},
 {"day": -12, "things": [
-  {"kind":"wall","id":"demo-palco","set":{"title":"Stage on the pier"}},
+  {"kind":"wall","id":"demo-palco","set":{"title":"Stage on the pier","icon":"flag","color":"orange"}},
   {"kind":"card","id":"demo-bar","set":{"wall":"demo-palco","type":"image","x":0,"y":0,"w":520,"z":1,"h":376,"picture":"7fa76128be7fe1c133ec303ee65cbc6d37d4ea7c9311e73fd442bf88879d754f","colors":["#6094a0","#67573c","#87804d","#253138","#3f626b"],"text":"Boats at Rest, Arthur Wesley Dow"}},
   {"kind":"card","id":"demo-p1","set":{"wall":"demo-palco","type":"note","x":540,"y":0,"w":400,"z":2,"text":"# The stage is a boat\nMoored at the end of the pier, bow to the beach. Whoever plays has the sea behind them."}},
   {"kind":"card","id":"demo-mar","set":{"wall":"demo-palco","type":"image","x":540,"y":156,"w":400,"z":3,"h":326,"picture":"01b3be64a7444292fd394d7d176a1ddcad42c7048895c15e8b944ac432e08b36","colors":["#dfbea5","#b3917d","#583b37","#8a6b5e","#2f1818"],"text":"The Great Wave, Sète, Gustave Le Gray"}},
@@ -72,7 +72,7 @@
   {"kind":"line","id":"demo-l4","set":{"wall":"demo-marea","a":"demo-ink","b":"demo-n3"}}
 ]},
 {"day": -1, "things": [
-  {"kind":"wall","id":"demo-casa","set":{"title":"House by the sea"}},
+  {"kind":"wall","id":"demo-casa","set":{"title":"House by the sea","icon":"home","color":"teal"}},
   {"kind":"card","id":"demo-se","set":{"wall":"demo-casa","type":"image","x":0,"y":0,"w":300,"z":1,"h":473,"picture":"980d8f1e16c5c174155b36df006dd2cd98f548753bb0ddd097e5e565e24f85ce","colors":["#bb9c3c","#877c38","#4d5230"],"text":"Fragment"}},
   {"kind":"card","id":"demo-li","set":{"wall":"demo-casa","type":"image","x":320,"y":0,"w":420,"z":2,"h":403,"picture":"8edea323cea5218bbfa37a9b5a63e78256246a5a9b4816002e6e547c0a113da9","colors":["#608aa6","#386b8c","#8d9e97"],"text":"Water Lilies, Claude Monet"}},
   {"kind":"card","id":"demo-c1","set":{"wall":"demo-casa","type":"note","x":760,"y":0,"w":300,"z":3,"text":"# Living room\nGreen and brass, little else. Curtains down to the floor."}},
