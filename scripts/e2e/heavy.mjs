@@ -162,7 +162,8 @@ try {
   check('what only deleted cards show is listed: the picture and its original', (await page.getByRole('dialog').locator('li').count()) === 2)
   await shot(page, 'room-clear')
   await page.getByRole('button', { name: 'Cancel' }).click()
-  const there = (hash) => page.evaluate(async (at) => (await fetch(at)).status, `/api/v1/files/${hash}?save`)
+  // Asks the server: a browser keeps what it was given, and Firefox answers from that.
+  const there = (hash) => page.evaluate(async (at) => (await fetch(at, { cache: 'no-store' })).status, `/api/v1/files/${hash}?save`)
   check('nothing goes before the owner says so', (await there(gone.original)) === 200)
   await page.getByRole('button', { name: 'Free up space…' }).click()
   await page.getByRole('button', { name: 'Delete for good' }).click()
