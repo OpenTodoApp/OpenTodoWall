@@ -28,6 +28,7 @@ import { Home } from './Home'
 import { find, type Found } from './find'
 import { t } from './i18n'
 import { fetched, takeIncoming, type Incoming } from './incoming'
+import { canShow, nameOf, showPages } from './links'
 import { Comments } from './Comments'
 import { crowdOf, initials, Presence, type Crowd } from './people'
 import { Present } from './Present'
@@ -475,13 +476,9 @@ export function Shell({
       if (!text || !board || !mayEdit) return
       const rows = pastedTable(text)
       if (rows) return void board.add([{ type: 'table', text: rows, w: naturalWidth(rows) }], at)
-      const alone = /^https?:\/\/\S+$/.test(text)
+      const alone = /^https?:\/\/\S+$/.test(text) && URL.canParse(text)
       if (alone) {
-        const u = new URL(text)
-        const last = decodeURIComponent(u.pathname.split('/').filter(Boolean).at(-1) ?? '')
-          .replace(/\.\w{2,4}$/, '')
-          .replace(/[-_]+/g, ' ')
-        board.add([{ type: 'link', url: text, text: last || u.hostname.replace(/^www\./, ''), w: 300 }], at)
+        board.add([{ type: 'link', url: text, text: nameOf(text), w: 300 }], at)
       } else board.add([{ type: 'note', text, w: 280 }], at)
     },
     [board, mayEdit],
@@ -581,6 +578,19 @@ export function Shell({
     setQuery('')
     setColor(c.colors[0])
   }
+  /** The links selected show their pages' pictures, or only their names again. */
+  const showLinks = async () => {
+    const links = board!.chosen.filter((c) => !c.locked && canShow(c))
+    if (links.every((c) => c.picture))
+      return store.edit((d) => links.forEach((c) => d.card(c.id, { picture: '', colors: [] })))
+    setToast({ text: t.asksPage, stays: true })
+    const none = await showPages(
+      store,
+      pictures,
+      links.filter((c) => !c.picture),
+    )
+    setToast(none ? { text: t.noPage(none) } : null)
+  }
   const addWall = () => {
     let id = ''
     store.edit((d) => (id = d.add('wall', { title: t.newWall })))
@@ -672,6 +682,9 @@ export function Shell({
   const some = writes && !page && !!board?.selected.size
   const picked = some ? board!.chosen : []
   const loose = picked.some((c) => !c.locked)
+  // Only the owner's server asks a page, and not in the demo.
+  const showable = guest || session.demo ? [] : picked.filter((c) => !c.locked && canShow(c))
+  const isShown = showable.every((c) => c.picture)
   // A key right after a press comes before this is drawn again: it asks the board.
   const free = () => !!writes && !page && !!board?.chosen.some((c) => !c.locked)
   const choose = () => chooser?.click()
@@ -697,6 +710,7 @@ export function Shell({
     [loose, t.duplicate, 'double', () => board!.duplicate(), MOD + 'd'],
     [free, t.layers.front, 'front', () => board!.layer(true), ']'],
     [free, t.layers.behind, 'behind', () => board!.layer(false), '['],
+    [showable.length > 0, isShown ? t.hidePage : t.showPage, 'image', () => void showLinks()],
     [some, loose ? t.lock : t.unlock, 'lock', () => board!.lock()],
     ...ALIGNS.slice(0, picked.length > 2 ? 8 : picked.length > 1 ? 6 : 0).map((how): Command => [
       loose,
@@ -758,7 +772,7 @@ export function Shell({
       return [
         [enter, visit],
         named(t.cut, t.copy, t.paste, t.duplicate),
-        [talk, ...named(t.sendTo, t.layers.front, t.layers.behind, t.lock, t.unlock)],
+        [talk, ...named(t.showPage, t.hidePage, t.sendTo, t.layers.front, t.layers.behind, t.lock, t.unlock)],
         named(t.delete),
       ]
     if (board!.line) return [named(t.delete)]
@@ -1208,6 +1222,16 @@ export function Shell({
                     label={t.openPage}
                     onClick={() => window.open(one.url, '_blank', 'noopener,noreferrer')}
                   />
+                )}
+                {showable.length > 0 && showable.length === chosen.length && (
+                  <Button
+                    icon="image"
+                    label={isShown ? t.hidePage : undefined}
+                    aria-pressed={isShown}
+                    onClick={() => void showLinks()}
+                  >
+                    {isShown ? null : t.showPage}
+                  </Button>
                 )}
                 {one?.type === 'file' && (
                   <>

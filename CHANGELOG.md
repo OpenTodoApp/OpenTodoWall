@@ -5,6 +5,8 @@ until 1.0, a new 0.x may need a step, and it is written here.
 
 ## Unreleased
 
+- **Links with their picture:** press **Show its picture** on a link, and your server brings the name and the picture of the
+  page. Nothing is asked before you press it.
 - **A new look,** in every screen: each tool has its name under it, all the walls show large covers, and who signs in finds a
   wall of paintings. On a phone **More** has what was missing: tables, headlines, columns and sections.
 - **A symbol and a colour for each wall:** press the symbol beside its name. Pinning, duplicating and deleting are there too, and

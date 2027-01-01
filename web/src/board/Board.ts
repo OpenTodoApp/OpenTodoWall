@@ -23,6 +23,7 @@ import {
   holds,
   inside,
   isWords,
+  shownOf,
   lens,
   lineAt,
   meets,
@@ -1409,6 +1410,8 @@ export class Board {
     field.dir = 'auto'
     field.setAttribute('aria-label', t.spoken.kinds[c.type] ?? t.note)
     const el = this.nodes.get(id)?.el
+    const top = shownOf(c)
+    if (top) field.style.top = `${top}px`
     if (c.type === 'zone' || !el) {
       field.style.transform = `translate(${c.x + 22}px,${c.y + 14}px)`
       field.style.width = `${c.w - 44}px`
@@ -1438,7 +1441,7 @@ export class Board {
         2 * PAD.y
       const h = Math.max(words, field.scrollHeight)
       field.style.height = `${h}px`
-      el.style.height = `${h}px`
+      el.style.height = `${top + h}px`
       if (isWords(c)) this.makeRoom([{ ...c, text: field.value }])
     }
     grow()

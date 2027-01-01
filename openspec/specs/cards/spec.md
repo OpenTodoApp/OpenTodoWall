@@ -19,6 +19,20 @@ A wall SHALL hold notes, lists with boxes to tick, headlines, pictures, colours 
 - **WHEN** the person pastes an address
 - **THEN** a card with its name and site appears, and no request is made to that site
 
+### Requirement: A link that shows its page
+
+The owner SHALL be able to have a link show the name and the picture its page gives of itself. Only the server SHALL ask the page, once, when the owner says so; the picture SHALL then be kept as any other. A name the owner wrote SHALL stay. The demo and guests SHALL NOT be offered it.
+
+#### Scenario: Show its picture
+
+- **WHEN** the owner selects a link and presses **Show its picture**
+- **THEN** the card has the picture over the page's name, and one undo takes both back
+
+#### Scenario: Nothing to show
+
+- **WHEN** the page does not answer, or gives neither
+- **THEN** the card stays as it was, and the app says so
+
 ### Requirement: A new card finds its place
 
 A card added without pointing at a place SHALL go to the free place nearest to the middle of the window, and the window SHALL move to show it.

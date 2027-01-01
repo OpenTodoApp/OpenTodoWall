@@ -195,5 +195,6 @@ export const api = {
   endToken: (id: string) => call('DELETE', `/tokens/${id}`),
   fetchFile: (url: string) => call('POST', '/fetch-file', { url }),
   fetchPicture: (url: string) => call('POST', '/fetch-picture', { url }),
+  fetchPage: (url: string) => json<{ title: string; picture: string }>(call('POST', '/fetch-page', { url })),
   history: (wall: string, after: number) => json<Page>(call('GET', `/walls/${wall}/history?after=${after}`)),
 }

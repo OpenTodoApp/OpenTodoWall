@@ -14,7 +14,8 @@ inside it are copied too.
 - **Pictures:** drop them, paste them, or press **Upload**. PNG, JPEG, WebP, GIF and AVIF, up to 40 MB each.
 - **Files:** the same way, up to 200 MB each. Films and recordings play over the wall, a PDF opens beside it, and anything
   else is saved with its name.
-- **Links:** paste one. The card shows its address; Wall never visits the page.
+- **Links:** paste one. Wall visits the page only if you press **Show its picture**: your server asks it once for its name and
+  its picture, and keeps them. Select several links to do them all.
 - **Notes:** double-click where you want to write, or press <kbd>N</kbd>. `# ` makes a heading, `- ` a bullet and `[ ] ` a box
   to tick. Select some words for **bold** (<kbd>Ctrl</kbd> or <kbd>⌘</kbd> with <kbd>B</kbd>), *italic* (<kbd>I</kbd>) or a link
   (<kbd>K</kbd>), or paste an address on them. They are written as in Markdown: `**bold**`, `*italic*`, `~~gone~~`,

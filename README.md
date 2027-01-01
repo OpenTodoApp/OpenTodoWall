@@ -80,7 +80,7 @@ Tasks from [OpenTodo](https://github.com/OpenTodoApp/OpenTodo), to tick in eithe
 - **Claude can use it.** There is [a plugin for Claude Code](docs/agents.md). Other agents can too, and you from a terminal.
 - **From anywhere.** [Send things in](docs/sending.md) from an Android phone's share menu, or with a right-click in Chrome.
 - **Yours to take away.** Save a wall as a PDF, a picture, Markdown, or [JSON Canvas](https://jsoncanvas.org) with everything inside it.
-- **Private.** No telemetry, no third-party fonts, no account with us. A link you paste is never fetched.
+- **Private.** No telemetry, no third-party fonts, no account with us. The page of a link is asked only when you say so.
 - **At your fingertips.** [A key for everything](docs/using.md#every-key), light and dark, English and Italian.
 
 ## Coming from Milanote?

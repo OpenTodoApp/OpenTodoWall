@@ -828,6 +828,14 @@ dialog.panel small {
   min-height: 0;
   overflow: hidden;
 }
+.card-link > .shot {
+  border-radius: 9px 9px 0 0;
+}
+.card-link > .shot img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
 .card-image:has(.caption, .field-caption, figcaption) {
   background-color: var(--color-surface) !important;
 }
@@ -1120,7 +1128,7 @@ dialog.panel small {
 }
 .card-task.writing > .words,
 .card-note.writing > .words,
-.card-link.writing > :not(.field) {
+.card-link.writing > :not(.field, .shot) {
   visibility: hidden;
 }
 .field {
@@ -3203,6 +3211,17 @@ figcaption {
   padding: 13px 15px;
   text-decoration: none;
   font-size: 16px;
+}
+.page .card-link.shown {
+  padding-top: 0;
+  overflow: hidden;
+}
+.page .card-link > img {
+  display: block;
+  width: calc(100% + 30px);
+  margin: 0 -15px 11px;
+  aspect-ratio: 1.905;
+  object-fit: cover;
 }
 .page .card-link strong {
   display: block;

@@ -105,7 +105,7 @@ export function Find({
         .map(({ card, wall: w, text }) => ({
           id: card.id,
           icon: iconOf(card),
-          picture: card.type === 'image' ? card.picture : '',
+          picture: card.type === 'image' || card.type === 'link' ? card.picture : '',
           name: text.replace(/(^|\n)(# |- |\[.\] )/g, ' ').trim() || (card.type === 'palette' ? t.palette : t.picture),
           side: store.state.walls.get(w)?.title,
           run: () => onGo(w, card.id),

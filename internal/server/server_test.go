@@ -286,3 +286,42 @@ func TestFetchPicture(t *testing.T) {
 		t.Fatal(w.Code, w.Body.String())
 	}
 }
+
+func TestFetchPage(t *testing.T) {
+	r := signedInRig(t)
+	pages := map[string]string{
+		"/full": `<html><head><title>No</title><meta name='twitter:title' content="No"><META content="Tom &amp; Ada&#39;s
+			> house" property="og:title"><meta property=og:image content=/a.png></head><body><svg><title>No</title></svg>secrets`,
+		"/plain":  "<title>\n Just a caf\xe9 </title>",
+		"/script": `<title>x</title><meta property="og:image" content="javascript:alert(1)">`,
+		"/none":   "a router's secrets",
+	}
+	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, q *http.Request) {
+		page, ok := pages[q.URL.Path]
+		if !ok {
+			w.WriteHeader(http.StatusNotFound)
+		}
+		_, _ = w.Write([]byte(page))
+	}))
+	defer site.Close()
+	ask := func(path string) *httptest.ResponseRecorder {
+		return r.call("POST", "/api/v1/fetch-page", `{"url":"`+site.URL+path+`"}`)
+	}
+	r.app.Out = outbound.New("test", false)
+	r.want(ask("/full"), 502, "page")
+	r.app.Out = outbound.New("test", true)
+	for path, want := range map[string][2]string{
+		"/full":   {"Tom & Ada's > house", site.URL + "/a.png"},
+		"/plain":  {"Just a café", ""},
+		"/script": {"x", ""},
+		"/none":   {"", ""},
+	} {
+		w := ask(path)
+		r.want(w, 200, "")
+		var got struct{ Title, Picture string }
+		if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil || got.Title != want[0] || got.Picture != want[1] {
+			t.Errorf("%s: %s", path, w.Body)
+		}
+	}
+	r.want(ask("/gone"), 502, "page")
+}

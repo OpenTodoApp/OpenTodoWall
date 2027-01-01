@@ -15,6 +15,7 @@ import {
   LINK_TOP,
   PAD,
   rectOf,
+  shownOf,
   wordsOf,
   type Point,
   type Rect,
@@ -211,8 +212,26 @@ export function paintCard(brush: Brush, c: Card, r: Rect, depth = 0) {
   if (c.type === 'wall') return paintDoor(brush, c, r, depth)
   if (c.type === 'table') return paintTable(brush, c, r)
   const head = headed(c)
-  if (head !== null) paintWords(brush, head, r.x + PAD.x, r.y + 20, 13, colours.muted)
+  const shown = shownOf(c)
+  if (shown) paintShown(brush, c, { ...r, h: shown }, r)
+  if (head !== null) paintWords(brush, head, r.x + PAD.x, r.y + shown + 20, 13, colours.muted)
   paintText(brush, c, r)
+}
+
+/** The picture of a link's page, over its name. */
+function paintShown({ g, pictures, scale, colours }: Brush, c: Card, to: Rect, card: Rect) {
+  g.save()
+  box(g, card, 10)
+  g.clip()
+  g.fillStyle = c.colors[0] ?? colours.line
+  g.fillRect(to.x, to.y, to.w, to.h)
+  const map = pictures.bitmap(c.picture, c.w * scale)
+  if (map) {
+    const k = Math.max(to.w / map.width, to.h / map.height)
+    const [w, h] = [to.w / k, to.h / k]
+    g.drawImage(map, (map.width - w) / 2, (map.height - h) / 2, w, h, to.x, to.y, to.w, to.h)
+  }
+  g.restore()
 }
 
 function paintTable({ g, scale, colours }: Brush, c: Card, r: Rect) {
@@ -296,7 +315,7 @@ function paintWords(
 }
 
 function paintText(brush: Brush, c: Card, r: Rect) {
-  const top = r.y + (headed(c) === null ? PAD.y : LINK_TOP)
+  const top = r.y + shownOf(c) + (headed(c) === null ? PAD.y : LINK_TOP)
   paintRuns(brush, linesOf(wordsOf(c), c.w - 2 * PAD.x, c.size), c.size, r.x + PAD.x, top, c.w - 2 * PAD.x)
 }
 
