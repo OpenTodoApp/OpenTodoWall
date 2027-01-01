@@ -1,0 +1,6 @@
+plugins {
+    id("com.android.application") version "9.5.3" apply false
+    // Not applied: AGP 9 builds Kotlin itself. Declared here only to pin the Kotlin compiler version it uses.
+    id("org.jetbrains.kotlin.android") version "2.5.0" apply false
+    id("org.jetbrains.kotlin.plugin.compose") version "2.5.0" apply false
+}
