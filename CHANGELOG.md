@@ -20,6 +20,8 @@ until 1.0, a new 0.x may need a step, and it is written here.
   duplicate or delete them from there. Opened again, Wall goes on where you left it.
 - **One field for everything** (<kbd>⌘K</kbd> or <kbd>/</kbd>): go to a wall by its name, do anything the app does, or find a
   card.
+- Cards come and go softly, a wall goes on for a moment after your finger, and the tools name their keys when you rest on
+  them. All of it is still if your device asks for less motion.
 - Drag a card to the edge of the window and the wall moves on. Cards glide to their places.
 
 ## 0.1.0 - 2026-12-31

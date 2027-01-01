@@ -153,6 +153,11 @@ export class Board {
   private space = false
   private flight = 0
   private tween = 0
+  /** The last places of a finger that moves the wall, which goes on for a moment when it is lifted. */
+  private trace: { at: number; p: Point }[] = []
+  /** The cards there were, and those that came or went since, which are seen to. */
+  private were: { cards: Card[]; ids: Set<string> } | null = null
+  private came = new Set<string>()
   private lastTap = { at: 0, p: { x: 0, y: 0 } }
   private calm: ReturnType<typeof setTimeout> | undefined
   private field: HTMLElement | null = null
@@ -499,6 +504,7 @@ export class Board {
   private place(cards: Card[], seen: Rect): boolean {
     const margin = 260 / this.cam.z
     const wide = { x: seen.x - margin, y: seen.y - margin, w: seen.w + 2 * margin, h: seen.h + 2 * margin }
+    this.compare(cards)
     const left = new Set(this.nodes.keys())
     const start = performance.now()
     let all = true
@@ -522,6 +528,7 @@ export class Board {
         this.nodes.set(c.id, n)
         fill(el, c, this.pictures, this.source, c.w * this.cam.z * this.view.ratio)
         this.world.append(el)
+        if (this.came.delete(c.id)) grow(el, true)
       } else if (n.card !== c) {
         // Only where it is may have changed, or what is in it.
         if (this.writing !== c.id && differs(n.card, c)) {
@@ -551,10 +558,28 @@ export class Board {
       if (c.type === 'wall' && !n.painted) this.paintMini(n, r)
     }
     for (const id of left) {
-      this.nodes.get(id)?.el.remove()
+      const el = this.nodes.get(id)?.el
+      if (el && this.came.delete(id)) {
+        delete el.dataset.id
+        void grow(el, false).finally(() => el.remove())
+      } else el?.remove()
       this.nodes.delete(id)
     }
+    if (all) this.came.clear()
     return all
+  }
+
+  /** What came and what went since the last time; when it is a lot, an import say, it is just there. */
+  private compare(cards: Card[]) {
+    if (this.were?.cards === cards) return
+    const ids = new Set(cards.map((c) => c.id))
+    const { were } = this
+    this.were = { cards, ids }
+    this.came.clear()
+    if (!were || still()) return
+    for (const id of ids) if (!were.ids.has(id)) this.came.add(id)
+    for (const id of were.ids) if (!ids.has(id)) this.came.add(id)
+    if (this.came.size > 60) this.came.clear()
   }
 
   private paintMini(n: Node, r: Rect) {
@@ -754,6 +779,7 @@ export class Board {
     this.flight++
     this.tween++
     this.wall = wall
+    this.were = null
     this.selected.clear()
     this.shown.clear()
     this.line = null
@@ -1544,8 +1570,10 @@ export class Board {
     }
     drag.moved = true
     if (drag.kind !== 'pan' && drag.kind !== 'pen' && drag.kind !== 'rub') this.held = { p, free: e.altKey }
-    if (drag.kind === 'pan')
+    if (drag.kind === 'pan') {
+      this.trace = [...this.trace.filter((o) => e.timeStamp - o.at < 90), { at: e.timeStamp, p }]
       return this.look({ ...drag.cam, x: drag.cam.x + p.x - drag.from.x, y: drag.cam.y + p.y - drag.from.y })
+    }
     if (drag.kind === 'rub') {
       for (const q of e.getCoalescedEvents?.() ?? [e]) this.rubbed(this.at(this.here(q)), drag.gone)
     } else if (drag.kind === 'pen' && e.shiftKey) {
@@ -1734,10 +1762,34 @@ export class Board {
     if (!drag.moved) this.tap(drag, p, e.timeStamp)
     else {
       this.lastTap.at = 0
+      if (drag.kind === 'pan' && e.pointerType !== 'mouse') this.coast(e.timeStamp)
       this.drop(drag)
     }
     this.ask()
     this.onChange()
+  }
+
+  /** The wall goes on as fast as the finger that left it, slower and slower. */
+  private coast(now: number) {
+    const [first, last] = [this.trace[0], this.trace.at(-1)]
+    this.trace = []
+    if (!first || !last || now - last.at > 60 || last.at - first.at < 10 || still()) return
+    const ms = last.at - first.at
+    const speed = { x: (last.p.x - first.p.x) / ms, y: (last.p.y - first.p.y) / ms }
+    if (Math.hypot(speed.x, speed.y) < 0.15) return
+    const flight = ++this.flight
+    let before = performance.now()
+    const step = (at: number) => {
+      if (flight !== this.flight) return
+      const took = clamp(at - before, 0, 50)
+      before = at
+      this.look({ ...this.cam, x: this.cam.x + speed.x * took, y: this.cam.y + speed.y * took })
+      const less = Math.exp(-took / 325)
+      speed.x *= less
+      speed.y *= less
+      if (Math.hypot(speed.x, speed.y) > 0.02) requestAnimationFrame(step)
+    }
+    requestAnimationFrame(step)
   }
 
   private tap(drag: Drag, p: Point, at: number) {
@@ -1944,6 +1996,13 @@ function handle(name: string): HTMLElement {
 
 const same = (a: Rect, b: Rect) => a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h
 const within = (a: Rect, b: Rect) => a.x >= b.x && a.y >= b.y && a.x + a.w <= b.x + b.w && a.y + a.h <= b.y + b.h
+/** A card comes, or goes: `add` keeps the place it has on the wall. */
+async function grow(el: HTMLElement, comes: boolean) {
+  const how = { duration: comes ? 190 : 130, easing: comes ? 'cubic-bezier(0.2, 0.8, 0.2, 1)' : 'ease-in' }
+  const [from, to] = comes ? ['scale(0.94)', 'scale(1)'] : ['scale(1)', 'scale(0.94)']
+  el.animate?.({ transform: [from, to] }, { ...how, composite: 'add' })
+  await el.animate?.({ opacity: comes ? [0, 1] : [1, 0] }, how).finished
+}
 export const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 const middle = (a: Point, b: Point): Point => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })
 const between = (a: Point, b: Point): Rect => ({

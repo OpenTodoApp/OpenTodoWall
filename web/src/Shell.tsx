@@ -22,7 +22,7 @@ import { had } from './bring/pictures'
 import { countOf, fill, put, type Plan, type PlannedWall } from './bring/plan'
 import { about, MOST } from './data/files'
 import { asCanvas, asPicture, fileName, save } from './export'
-import { Find, type Command } from './Find'
+import { Find, isOn, type Command } from './Find'
 import { Home } from './Home'
 import { find, type Found } from './find'
 import { t } from './i18n'
@@ -577,6 +577,8 @@ export function Shell({
   const some = writes && !page && !!board?.selected.size
   const picked = some ? board!.chosen : []
   const loose = picked.some((c) => !c.locked)
+  // A key right after a press comes before this is drawn again: it asks the board.
+  const free = () => !!writes && !page && !!board?.chosen.some((c) => !c.locked)
   /** What the app does, and when it can: with a key, or from the menu that finds everything. */
   const commands: Command[] = [
     [writes, t.note, 'note', () => write('note'), 'n'],
@@ -593,8 +595,8 @@ export function Shell({
     [writes && !page, t.tidy, 'tidy', () => tidy('reading'), 't'],
     [writes && !page, t.byColour, 'drop', () => tidy('colour'), 'c'],
     [loose, t.duplicate, 'copy', () => board!.duplicate()],
-    [loose, t.layers.front, 'front', () => board!.layer(true), ']'],
-    [loose, t.layers.behind, 'behind', () => board!.layer(false), '['],
+    [free, t.layers.front, 'front', () => board!.layer(true), ']'],
+    [free, t.layers.behind, 'behind', () => board!.layer(false), '['],
     [some, loose ? t.lock : t.unlock, 'lock', () => board!.lock()],
     ...ALIGNS.slice(0, picked.length > 2 ? 8 : picked.length > 1 ? 6 : 0).map((how): Command => [
       loose,
@@ -602,7 +604,7 @@ export function Shell({
       how,
       () => board!.align(how),
     ]),
-    [writes && !page && (loose || board?.line), t.delete, 'trash', remove, 'delete'],
+    [() => free() || (writes && !page && !!board?.line), t.delete, 'trash', remove, 'delete'],
     [writes && !page, t.selectAll, 'zone', () => board?.selectAll()],
     [writes && store.canUndo, t.undo, 'undo', () => board?.undo()],
     [writes && store.canRedo, t.redo, 'redo', () => board?.undo(true)],
@@ -680,7 +682,7 @@ export function Shell({
         )
       }
       const same: Record<string, string> = { '=': '+', backspace: 'delete' }
-      const command = commands.find(([when, , , , key]) => when && key === (same[k] ?? k))
+      const command = commands.find((c) => c[4] === (same[k] ?? k) && isOn(c))
       if (command) does(command[3])
     }
     const up = (e: KeyboardEvent) => {
@@ -855,6 +857,7 @@ export function Shell({
               {mayTalk && (
                 <Button
                   icon="comment"
+                  shortcut="M"
                   label={t.comments}
                   aria-pressed={beside === 'comments'}
                   onClick={() => setBeside(beside === 'comments' ? null : 'comments')}
@@ -1113,17 +1116,17 @@ export function Shell({
         )}
         {!board?.pen && !home && !time && !presenting && mayEdit && (
           <div className="float tools" role="toolbar" aria-label={t.add}>
-            <Button icon="note" onClick={() => write('note')}>
+            <Button icon="note" shortcut="N" onClick={() => write('note')}>
               {t.note}
             </Button>
             <Button icon="image" onClick={() => chooser?.click()}>
               {t.image}
             </Button>
-            <Button icon="list" onClick={() => write('todo')}>
+            <Button icon="list" shortcut="L" onClick={() => write('todo')}>
               {t.todo}
             </Button>
             {links.opentodo && !page && (
-              <Button icon="task" onClick={() => write('task')}>
+              <Button icon="task" shortcut="K" onClick={() => write('task')}>
                 {t.task}
               </Button>
             )}
@@ -1136,11 +1139,17 @@ export function Shell({
                   {t.column}
                 </Button>
                 <Button icon="zone" label={t.zone} onClick={() => board?.addZone(t.zoneTitle)} />
-                {!phone && <Button icon="table" label={t.table} onClick={() => board?.addTable()} />}
-                {!phone && <Button icon="heading" label={t.headline} onClick={() => write('big')} />}
-                <Button icon="pen" label={t.draw} aria-pressed={board?.pen} onClick={() => board?.setPen(!board.pen)} />
+                {!phone && <Button icon="table" shortcut="B" label={t.table} onClick={() => board?.addTable()} />}
+                {!phone && <Button icon="heading" shortcut="H" label={t.headline} onClick={() => write('big')} />}
+                <Button
+                  icon="pen"
+                  shortcut="D"
+                  label={t.draw}
+                  aria-pressed={board?.pen}
+                  onClick={() => board?.setPen(!board.pen)}
+                />
                 <hr />
-                <Button icon="tidy" label={t.tidy} onClick={() => tidy('reading')} />
+                <Button icon="tidy" shortcut="T" label={t.tidy} onClick={() => tidy('reading')} />
               </>
             )}
             <Button icon="undo" label={t.undo} disabled={!store.canUndo} onClick={() => board?.undo()} />

@@ -9,6 +9,11 @@ Walls, walls inside walls, and moving around them.
 
 A person SHALL move a wall by dragging it, scrolling or two fingers, and zoom towards the pointer or between the fingers, smoothly with 1,000 cards on it.
 
+#### Scenario: A finger that lets go
+
+- **WHEN** a finger moves the wall and is lifted while it moves
+- **THEN** the wall goes on, slower and slower, and stops at once at the next touch, or does not go on when the device asks for less motion
+
 #### Scenario: The whole wall
 
 - **WHEN** the person asks for the whole wall

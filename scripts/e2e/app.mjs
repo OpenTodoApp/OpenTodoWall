@@ -2,7 +2,7 @@
 //   make e2e
 import { deflateSync, crc32 } from 'node:zlib'
 import { mkdirSync, readFileSync } from 'node:fs'
-import { enter, HOME, OWNER, start } from './server.mjs'
+import { enter, HOME, OWNER, start, watch } from './server.mjs'
 
 const shots = process.env.SHOTS
 if (shots) mkdirSync(shots, { recursive: true })
@@ -476,6 +476,7 @@ try {
   const second = await app.browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'it-IT', colorScheme: 'dark' })
   const phone = await second.newPage()
   phone.setDefaultTimeout(6000)
+  await watch(phone)
   listen(phone, 'phone')
   await phone.goto(HOME)
   await phone.getByLabel('Indirizzo email').fill('ada@example.com')
@@ -495,6 +496,17 @@ try {
   await phone.getByRole('button', { name: 'Vedi come muro' }).click()
   await phone.waitForTimeout(600)
   await shot(phone, 'phone-wall')
+  {
+    const hand = await second.newCDPSession(phone)
+    const touch = (type, y) => hand.send('Input.dispatchTouchEvent', { type, touchPoints: y ? [{ x: 20, y }] : [] })
+    const at = () => phone.evaluate(() => window.board.cam.y)
+    await touch('touchStart', 600)
+    for (let y = 585; y > 450; y -= 15) await touch('touchMove', y)
+    await touch('touchEnd')
+    const left = await at()
+    await phone.waitForTimeout(300)
+    check('the wall goes on for a moment after a finger', (await at()) < left - 20, [left, await at()])
+  }
   await phone.getByRole('button', { name: 'Muri' }).click()
   await shot(phone, 'phone-side')
 

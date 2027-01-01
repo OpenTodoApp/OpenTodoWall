@@ -8,7 +8,9 @@ import type { IconName } from './ui/icons'
 import { Button, Icon } from './ui/ui'
 
 /** One thing the app can do, and whether it can now. `key` does it without the menu. */
-export type Command = [when: unknown, name: string, icon: IconName, run: () => void, key?: string]
+export type Command = [when: unknown | (() => boolean), name: string, icon: IconName, run: () => void, key?: string]
+
+export const isOn = ([when]: Command) => !!(typeof when === 'function' ? when() : when)
 
 /** How many rows of the cards found are shown. */
 const MOST = 40
@@ -72,13 +74,7 @@ export function Find({
   const group = (rows: Row[]) => rows.map((r, i) => ({ ...r, first: i === 0 }))
   const isBare = !query.trim() && !color
   const walls = color ? [] : matching(store.recent(true), query, ({ wall: w }) => w.title)
-  const does = color
-    ? []
-    : matching(
-        commands.filter(([when]) => when),
-        query,
-        ([, name]) => name,
-      )
+  const does = color ? [] : matching(commands.filter(isOn), query, ([, name]) => name)
   const rows: Row[] = [
     ...group(
       walls
