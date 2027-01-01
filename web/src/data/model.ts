@@ -38,6 +38,8 @@ export interface Card {
   color: string
   /** The hash of the picture's file. */
   picture: string
+  /** The hash of the picture as it was before it was made light, where the owner keeps those: to download. `size` is its. */
+  original: string
   /** What stands out in a picture, or a palette: #rrggbb. */
   colors: string[]
   /** The part of the picture that shows, as "x y w h" in parts of the whole, or '' for all of it. `h` is as tall as it. */
@@ -53,7 +55,7 @@ export interface Card {
   stroke: string
   /** The hash of a file that is not a picture. `text` is its name, and `picture` one of its pictures, if there is one. */
   file: string
-  /** "big" for a headline; the box of a drawing, as "w h"; the bytes and the kind of a file, as "2400000 pdf". */
+  /** "big" for a headline; the box of a drawing, as "w h"; the bytes and the kind of a file or an original, as "2400000 pdf". */
   size: string
   /** A task in OpenTodo, by its id there: '' until the server has made it. Its words are the title. */
   task: string
@@ -152,6 +154,7 @@ export const newCard = (id: string): Card => ({
   text: '',
   color: '',
   picture: '',
+  original: '',
   colors: [],
   crop: '',
   caption: '',

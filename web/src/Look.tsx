@@ -3,10 +3,12 @@ import { bare } from './board/inline'
 import { partStyle } from './board/crop'
 import { still } from './board/Board'
 import type { Rect } from './board/geometry'
+import { aboutLine } from './data/files'
 import type { Card } from './data/model'
 import type { Pictures } from './data/pictures'
 import { t } from './i18n'
 import { save } from './export'
+import { openFile } from './Player'
 import { Button } from './ui/ui'
 
 /** The pictures of a wall, one after another, as large as the window. It opens from where the picture is, and goes back
@@ -153,8 +155,9 @@ export function Look({
         )}
         <Button
           icon="save"
-          label={t.download}
+          label={now.original ? t.downloadOriginal(aboutLine(now)) : t.download}
           onClick={async () => {
+            if (now.original) return openFile({ ...now, file: now.original }, pictures, true)
             const file = await pictures.blob(now.picture, true)
             save(file, `${now.text || t.picture}.${file.type.split('/')[1]?.replace('jpeg', 'jpg') ?? 'png'}`)
           }}

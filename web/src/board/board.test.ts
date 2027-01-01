@@ -33,6 +33,7 @@ const card = (id: string, more: Partial<Card> = {}): Card => ({
   to: '',
   path: '',
   stroke: '',
+  original: '',
   size: '',
   task: '',
   done: false,

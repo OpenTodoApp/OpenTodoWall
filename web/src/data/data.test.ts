@@ -326,6 +326,26 @@ describe('sync', () => {
     expect(at.sent).toEqual(['h', 'changes'])
     expect(s.onPicture).toHaveBeenCalledWith('h')
   })
+  it('keeps a picture the server has no room for, and sends the words', async () => {
+    const at = server()
+    const a = await device()
+    const full = async () => {
+      throw new Refusal('no_room')
+    }
+    const s = connect(a, Object.assign({ ...at }, { sendPicture: full }) as typeof at)
+    await a.db.addPicture({ hash: 'h', file: new Blob(), small: new Blob() })
+    a.edit((d) => d.add('card', { wall: 'w', picture: 'h' }))
+    await s.run()
+    expect(s.state).toBe('no room')
+    expect(at.sent).toEqual(['changes'])
+    expect(await a.db.pictures()).toHaveLength(1)
+    s.api.sendPicture = at.sendPicture as unknown as API['sendPicture']
+    s.roomier()
+    await s.run()
+    expect(at.sent).toContain('h')
+    expect(s.state).toBe('saved')
+    s.stop()
+  })
   it('keeps what waits when the person was signed out', async () => {
     const at = server()
     const a = await device()

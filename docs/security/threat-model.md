@@ -9,7 +9,7 @@ What an attacker could try, what stops them, the test that shows it, and what is
 | Reading or changing walls without an account | Every route has a policy; all but health, status, setup, signing in and the app's files need a session | `TestPolicies` |
 | Making the account before the owner does | Setup needs the code in the log (about 60 random bits), and works once. A link carries it after the `#`, which no server or proxy sees, and the app takes it out of the address | `TestAccount` |
 | Guessing the password | 10 attempts a minute per address on setup, signing in, and changing the password or the address; argon2id; the same answer, taking as long, for a wrong address | `TestSignInIsLimited` |
-| Filling memory | Every body is limited: 64 KB, 4 MB for changes, 40 MB for a picture (written to disk as it arrives) | `TestChangesRefused` |
+| Filling memory | Every body is limited: 64 KB, 4 MB for changes, 10 MB for a picture and 200 MB for a file (written to disk as they arrive) | `TestChangesRefused` |
 
 ## A visitor of the public demo (`OTW_DEMO=true`)
 
@@ -17,7 +17,7 @@ What an attacker could try, what stops them, the test that shows it, and what is
 | --- | --- | --- |
 | Seeing or changing what another visitor does | Each has a data folder and a server of their own, found by the secret in their cookie | `TestDemoVisitorsAreApart` |
 | Taking the demo over | Its account is made at the start, with a random password nobody knows | `TestDemoNobodyTakesOver` |
-| Filling the disk, or using it as storage | 40 visitors at once, 50 MB sent by each in pictures and files of up to 10 MB, deleted after a day and at each start; what they put there only they can read | `TestDemoIsLimited`, `TestDemoTakesSmallerPictures`, `TestDemoEndsAfterADay` |
+| Filling the disk, or using it as storage | 40 visitors at once, 50 MB sent by each in pictures and files of up to 10 MB, deleted after a day and at each start; what they put there only they can read | `TestDemoIsLimited`, `TestDemoTakesSmallPictures`, `TestDemoEndsAfterADay` |
 | Taking every place, so that nobody else can try it | 3 sandboxes at once from one address (a /64 for IPv6). Someone with many addresses can still fill it, until theirs go unused for 20 minutes | `TestDemoIsNotForOne` |
 
 ## Someone with a link to a wall
@@ -25,7 +25,7 @@ What an attacker could try, what stops them, the test that shows it, and what is
 | Threat | What stops it | Test |
 | --- | --- | --- |
 | Guessing a link | Its secret is 256 random bits; the address holds it after `#`, so it is not in the logs of servers and proxies | `TestGuestSeesOneWall` |
-| Reading other walls | A guest's routes are their own, and only the cookie of that link counts there. What the link reaches is worked out for each request, for changes, pictures and who is here. What waits beside a wall is never sent | `TestGuestSeesOneWall`, `TestWhoIsHere` |
+| Reading other walls | A guest's routes are their own, and only the cookie of that link counts there. What the link reaches is worked out for each request, for changes, pictures and who is here. What waits beside a wall is never sent. Where the owner keeps originals, whoever sees a picture may download its original, with what the camera wrote in it; a picture made light has none of that | `TestGuestSeesOneWall`, `TestWhoIsHere` |
 | Making a way to another wall | A guest cannot point a card at what the link does not reach, move a card there, or bring back what the owner deleted | `TestGuestEdits` |
 | Doing more than the link allows | The role is checked on every change; tasks, and deleting the shared wall, are the owner's | `TestGuestEdits`, `TestComments` |
 | Passing for the owner | The server marks each comment of a guest. Beside a cursor is only the name they gave | `TestComments` |
@@ -90,7 +90,8 @@ What an attacker could try, what stops them, the test that shows it, and what is
 - **Http.** Without https, the password and the walls cross the network in the clear.
 - **The history keeps what was deleted.** A word taken off a wall is still in its history; there is no way yet to delete
   it for good.
-- **A full disk.** The owner can fill it; pictures no wall shows any more are not removed yet.
+- **A full disk.** Pictures and files stop at the space the owner chose, 10 GB at first (`TestNoRoom`), which may be more than the
+  disk has; pictures no wall shows any more are not removed yet.
 - **Behind a proxy** the limits count by the address the proxy gives (`internal/server/limit.go`), so they trust a proxy
   on a private network. Behind Cloudflare they count by the address it names, and only when the request came from one of
   Cloudflare's own addresses (`TestWhoAsks`).

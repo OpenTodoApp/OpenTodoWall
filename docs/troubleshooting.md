@@ -31,7 +31,8 @@ made there is none.
 
 **Changes from another device come late.** Something in front of the server holds back `/api/v1/news`. See [https](server.md#https).
 
-**A picture does not arrive.** It must be PNG, JPEG, WebP, GIF or AVIF, up to 40 MB. A proxy may allow less:
+**A picture does not arrive.** It must be PNG, JPEG, WebP, GIF or AVIF, and one that moves may have 10 MB. In
+**Settings → Pictures and files** you see whether the space is full. A proxy may allow less:
 [raise its limit](server.md#https).
 
 **“The picture could not be fetched”.** Its site did not give it to the server. Save the picture, then drop it on the wall.

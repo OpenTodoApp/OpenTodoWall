@@ -78,7 +78,12 @@ The server SHALL refuse changes from someone signed out (401 `signed_out`), that
 
 ### Requirement: Pictures
 
-The server SHALL keep PNG, JPEG, WebP, GIF and AVIF pictures of up to 40 MB, known by their content.
+The server SHALL keep PNG, JPEG, WebP, GIF and AVIF pictures of up to 10 MB, known by their content.
+
+#### Scenario: Too heavy
+
+- **WHEN** a picture of more than 10 MB is sent, by whatever app
+- **THEN** the answer is 413 `too_large`
 
 #### Scenario: Not a picture
 
@@ -88,4 +93,23 @@ The server SHALL keep PNG, JPEG, WebP, GIF and AVIF pictures of up to 40 MB, kno
 #### Scenario: Signed out
 
 - **WHEN** someone signed out asks for a picture
+- **THEN** the answer is 401 `signed_out`
+
+### Requirement: Room on the server
+
+The server SHALL hold every sender, guests and phones too, to the largest file and the space the owner chose (`settings`). What it has no room for SHALL wait on the device and be sent again later; words SHALL NOT wait for it. What is there already SHALL stay, whatever the limits become.
+
+#### Scenario: No room
+
+- **WHEN** a picture is added and the space is full
+- **THEN** the answer is 507 `no_room`, the app says so, its card arrives, and the picture goes once there is room
+
+#### Scenario: A lower limit
+
+- **WHEN** the owner chooses less space than is in use
+- **THEN** nothing is deleted, and nothing more is taken
+
+#### Scenario: Signed out
+
+- **WHEN** someone signed out asks for the limits or changes them
 - **THEN** the answer is 401 `signed_out`

@@ -127,6 +127,7 @@ function cardOf(p: Piece, had: Had, ids: Map<string, string>, doors: Set<string>
     const file = had.pictures.get(picture ?? '')
     if (file) {
       Object.assign(c, { picture: file.picture, colors: file.colors })
+      if (file.original) Object.assign(c, { original: file.original, size: file.size })
       c.h ||= Math.max(20, Math.round((c.w * file.h) / file.w))
     } else {
       const address = isWeb(picture) ? picture : c.url
