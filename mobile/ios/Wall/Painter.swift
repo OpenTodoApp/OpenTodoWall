@@ -10,21 +10,17 @@ enum Typeface {
         return (CTFontManagerCreateFontDescriptorsFromURL(url as CFURL) as! [CTFontDescriptor])[0]
     }()
     private static let lock = NSLock()
-    private struct Face: Hashable { var look: Look, leans: Bool }
-    nonisolated(unsafe) private static var known: [Face: CTFont] = [:]
+    nonisolated(unsafe) private static var known: [Look: CTFont] = [:]
 
-    static func font(_ look: Look, leans: Bool = false) -> CTFont {
+    static func font(_ look: Look) -> CTFont {
         lock.lock()
         defer { lock.unlock() }
-        let face = Face(look: look, leans: leans)
-        if let f = known[face] { return f }
+        if let f = known[look] { return f }
         // 'opsz' and 'wght', the two axes of Inter.
         let axes: [NSNumber: NSNumber] = [1_869_640_570: NSNumber(value: clamp(look.size, 14, 32)), 2_003_265_652: NSNumber(value: look.weight)]
         let d = CTFontDescriptorCreateCopyWithAttributes(base, [kCTFontVariationAttribute: axes] as CFDictionary)
-        // The typeface has no italics: its letters lean, and are as wide.
-        var lean = CGAffineTransform(a: 1, b: 0, c: 0.2, d: 1, tx: 0, ty: 0)
-        let f = leans ? CTFontCreateWithFontDescriptor(d, look.size, &lean) : CTFontCreateWithFontDescriptor(d, look.size, nil)
-        known[face] = f
+        let f = CTFontCreateWithFontDescriptor(d, look.size, nil)
+        known[look] = f
         return f
     }
 
@@ -115,7 +111,6 @@ struct Painter {
     private struct Word: Hashable {
         var text: String
         var look: Look
-        var leans: Bool
     }
     private static let words: NSCache<NSObject, CTLine> = {
         let c = NSCache<NSObject, CTLine>()
@@ -129,11 +124,11 @@ struct Painter {
         override func isEqual(_ o: Any?) -> Bool { (o as? Key)?.word == word }
     }
 
-    private func line(_ text: String, _ look: Look, leans: Bool = false) -> CTLine {
-        let key = Key(Word(text: text, look: look, leans: leans))
+    private func line(_ text: String, _ look: Look) -> CTLine {
+        let key = Key(Word(text: text, look: look))
         if let l = Painter.words.object(forKey: key) { return l }
         var how: [NSAttributedString.Key: Any] = [
-            .init(kCTFontAttributeName as String): Typeface.font(look, leans: leans), .init(kCTForegroundColorFromContextAttributeName as String): true,
+            .init(kCTFontAttributeName as String): Typeface.font(look), .init(kCTForegroundColorFromContextAttributeName as String): true,
         ]
         if look.spacing != 0 { how[.init(kCTKernAttributeName as String)] = look.spacing }
         let l = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: how))
@@ -145,10 +140,11 @@ struct Painter {
     /// Writes a line with its middle at y. Returns how wide it is.
     @discardableResult
     private func write(_ text: String, _ x: Double, _ y: Double, _ look: Look, _ color: CGColor, side: Side = .left, leans: Bool = false) -> Double {
-        let l = line(text, look, leans: leans)
+        let l = line(text, look)
         let w = CTLineGetTypographicBounds(l, nil, nil, nil)
         g.setFillColor(color)
-        g.textMatrix = CGAffineTransform(scaleX: 1, y: -1)
+        // Up is down here. The typeface has no italics: its letters lean to the right, and are as wide.
+        g.textMatrix = CGAffineTransform(a: 1, b: 0, c: leans ? 0.2 : 0, d: -1, tx: 0, ty: 0)
         // Half the height of a capital of Inter under the middle.
         g.textPosition = CGPoint(x: side == .left ? x : side == .right ? x - w : x - w / 2, y: y + look.size * 0.3638)
         CTLineDraw(l, g)

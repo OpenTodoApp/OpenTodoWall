@@ -147,6 +147,7 @@ struct BoardScreen: View {
         }
         .buttonStyle(Pressed())
         .foregroundStyle(Color.ink)
+        .tint(.ink)
     }
 
     private var title: some View {
@@ -262,6 +263,7 @@ struct BoardScreen: View {
             }
         }
         .buttonStyle(Pressed())
+        .tint(.ink)
         .modifier(Glass())
         .transition(.opacity.combined(with: .offset(y: 8)))
     }
@@ -285,7 +287,7 @@ struct BoardScreen: View {
             } label: { icon(desk.ink.stroke == "marker" ? "highlighter" : "pencil.tip", on: !desk.ink.rubs) }
             .accessibilityLabel("Line")
             key("eraser", "Eraser", on: desk.ink.rubs) { desk.ink.rubs.toggle() }.accessibilityAddTraits(desk.ink.rubs ? .isSelected : [])
-            Button("Done") { desk.pen = false }.font(.body.weight(.semibold)).foregroundStyle(Color.accentText).padding(.horizontal, 12).frame(height: 52)
+            key("checkmark", "Done", on: true) { desk.pen = false }
         }
         .padding(.horizontal, 8)
     }

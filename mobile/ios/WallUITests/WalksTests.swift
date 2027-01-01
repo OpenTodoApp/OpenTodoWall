@@ -19,6 +19,18 @@ final class Walks: XCTestCase {
         a.lifetime = .keepAlways
         add(a)
     }
+    /// The same in light and dark.
+    private func both(_ name: String) {
+        shot(name)
+        XCUIDevice.shared.appearance = look == "dark" ? .light : .dark
+        wait(0.8)
+        let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        a.name = "\(name)-\(look == "dark" ? "light" : "dark")"
+        a.lifetime = .keepAlways
+        add(a)
+        XCUIDevice.shared.appearance = look == "dark" ? .dark : .light
+        wait(0.4)
+    }
     private func wait(_ s: Double) { Thread.sleep(forTimeInterval: s) }
     private func see(_ e: XCUIElement, _ seconds: Double = 15, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
         if !e.waitForExistence(timeout: seconds) {
@@ -28,7 +40,8 @@ final class Walks: XCTestCase {
         return e
     }
 
-    func testDemo() {
+    /// The demo, with a wall of it open. A server lets one person in three times.
+    private func demo() {
         app.launchEnvironment["WALL_SERVER"] = ProcessInfo.processInfo.environment["WALL_DEMO"]
         app.launch()
         _ = see(app.buttons["Try the demo"])
@@ -36,14 +49,17 @@ final class Walks: XCTestCase {
         app.buttons["Try the demo"].tap()
         _ = see(app.navigationBars["Walls"])
         wait(4)
-        shot("02-walls")
-
+        both("02-walls")
         let tile = app.scrollViews.buttons.firstMatch
         see(tile).tap()
         _ = see(app.buttons["note"])
         wait(3)
-        shot("03-wall")
-        let board = app.windows.firstMatch
+    }
+    private var board: XCUIElement { app.windows.firstMatch }
+
+    func testWriting() {
+        demo()
+        both("03-wall")
         board.pinch(withScale: 2.4, velocity: 2)
         wait(1.5)
         shot("04-closer")
@@ -59,7 +75,7 @@ final class Walks: XCTestCase {
         shot("06-writing")
         app.buttons["Done"].firstMatch.tap()
         wait(1)
-        shot("07-chosen")
+        both("07-chosen")
         app.buttons["More"].firstMatch.tap()
         wait(0.5)
         shot("15-more")
@@ -80,23 +96,28 @@ final class Walks: XCTestCase {
         app.buttons["Done"].firstMatch.tap()
         wait(0.6)
         app.buttons["delete"].tap()
+    }
 
+    func testColumnsAndLooks() {
+        demo()
         app.buttons["add"].tap()
         see(app.buttons["Column"]).tap()
         let title = see(app.alerts.textFields.firstMatch)
         title.typeText("To do")
         app.alerts.buttons["Save"].tap()
         wait(1)
-        app.buttons["Duplicate"].firstMatch.tap()
+        app.buttons["add here"].tap()
+        see(app.textViews.firstMatch).typeText("The first one")
+        app.buttons["Done"].firstMatch.tap()
         wait(0.6)
-        shot("14-column")
+        both("14-column")
         app.buttons["delete"].tap()
         wait(0.5)
 
         app.buttons["add"].tap()
         wait(0.6)
         shot("08-add")
-        app.buttons["Camera"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: -5)).tap()
+        board.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.2)).tap()
         wait(0.6)
 
         app.buttons["wall menu"].tap()
@@ -106,14 +127,19 @@ final class Walks: XCTestCase {
         see(app.buttons["Plane"]).tap()
         app.buttons["Teal"].tap()
         wait(0.5)
-        shot("17-look")
+        both("17-look")
         app.navigationBars.buttons["Done"].firstMatch.tap()
         wait(0.8)
+        XCTAssertTrue(app.buttons["wall menu"].exists)
+    }
+
+    func testPageAndCapture() {
+        demo()
         app.buttons["wall menu"].tap()
         wait(0.6)
         app.buttons["See as a page"].tap()
         wait(2)
-        shot("10-page")
+        both("10-page")
         app.buttons["back"].tap()
         _ = see(app.navigationBars["Walls"])
 
@@ -121,7 +147,7 @@ final class Walks: XCTestCase {
         let words = see(app.descendants(matching: .any)["capture text"].firstMatch)
         words.typeText("Remember the light in this room")
         wait(0.5)
-        shot("11-capture")
+        both("11-capture")
         app.buttons["Add"].firstMatch.tap()
         wait(1.5)
 
@@ -130,7 +156,7 @@ final class Walks: XCTestCase {
         see(search).tap()
         search.typeText("light")
         wait(1.5)
-        shot("12-search")
+        both("12-search")
     }
 
     func testFirstOwner() {
@@ -148,7 +174,9 @@ final class Walks: XCTestCase {
         app.secureTextFields["password"].tap()
         app.secureTextFields["password"].typeText("correct horse battery\n")
         _ = see(app.navigationBars["Walls"], 25)
-        wait(2)
+        // The system asks to keep the password.
+        if app.buttons["Not Now"].waitForExistence(timeout: 8) { app.buttons["Not Now"].tap() }
+        wait(1)
         shot("21-first-walls")
         see(app.buttons["new wall"]).tap()
         let name = see(app.alerts.textFields.firstMatch)
