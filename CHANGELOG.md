@@ -42,6 +42,7 @@ until 1.0, a new 0.x may need a step, and it is written here.
   pictures beside them.
 - **Settings** have a page of their own, as in OpenTodo and Read: change your name, address and password, choose the language,
   and light or dark for each device. <kbd>?</kbd> shows every key.
+- With less motion asked for, a card goes back where it was when you undo a move.
 - Cards come and go softly, and a wall goes on for a moment after your finger. All of it is still if your device asks for
   less motion.
 - Drag a card to the edge of the window and the wall moves on. Cards glide to their places.
