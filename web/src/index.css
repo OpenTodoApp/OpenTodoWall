@@ -1885,17 +1885,17 @@ dialog.panel small {
   color: var(--color-muted);
   background: var(--color-selected);
 }
-.find li :is(img, .icon) {
+.find li > :is(img, .icon, .badge) {
   width: 34px;
   height: 34px;
   border-radius: 6px;
   object-fit: cover;
 }
-.find li .icon {
+.find li > .icon {
   padding: 8px;
   color: var(--color-muted);
 }
-.find li span {
+.find li > span:not(.badge) {
   flex: 1;
   overflow: hidden;
   text-overflow: ellipsis;
