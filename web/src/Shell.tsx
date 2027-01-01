@@ -22,7 +22,7 @@ import { had } from './bring/pictures'
 import { countOf, fill, put, type Plan, type PlannedWall } from './bring/plan'
 import { about, MOST } from './data/files'
 import { asCanvas, asPicture, fileName, save } from './export'
-import { Find, type Command } from './Find'
+import { Find, isOn, type Command } from './Find'
 import { Home } from './Home'
 import { find, type Found } from './find'
 import { t } from './i18n'
@@ -577,6 +577,8 @@ export function Shell({
   const some = writes && !page && !!board?.selected.size
   const picked = some ? board!.chosen : []
   const loose = picked.some((c) => !c.locked)
+  // A key right after a press comes before this is drawn again: it asks the board.
+  const free = () => !!writes && !page && !!board?.chosen.some((c) => !c.locked)
   /** What the app does, and when it can: with a key, or from the menu that finds everything. */
   const commands: Command[] = [
     [writes, t.note, 'note', () => write('note'), 'n'],
@@ -593,8 +595,8 @@ export function Shell({
     [writes && !page, t.tidy, 'tidy', () => tidy('reading'), 't'],
     [writes && !page, t.byColour, 'drop', () => tidy('colour'), 'c'],
     [loose, t.duplicate, 'copy', () => board!.duplicate()],
-    [loose, t.layers.front, 'front', () => board!.layer(true), ']'],
-    [loose, t.layers.behind, 'behind', () => board!.layer(false), '['],
+    [free, t.layers.front, 'front', () => board!.layer(true), ']'],
+    [free, t.layers.behind, 'behind', () => board!.layer(false), '['],
     [some, loose ? t.lock : t.unlock, 'lock', () => board!.lock()],
     ...ALIGNS.slice(0, picked.length > 2 ? 8 : picked.length > 1 ? 6 : 0).map((how): Command => [
       loose,
@@ -602,7 +604,7 @@ export function Shell({
       how,
       () => board!.align(how),
     ]),
-    [writes && !page && (loose || board?.line), t.delete, 'trash', remove, 'delete'],
+    [() => free() || (writes && !page && !!board?.line), t.delete, 'trash', remove, 'delete'],
     [writes && !page, t.selectAll, 'zone', () => board?.selectAll()],
     [writes && store.canUndo, t.undo, 'undo', () => board?.undo()],
     [writes && store.canRedo, t.redo, 'redo', () => board?.undo(true)],
@@ -680,7 +682,7 @@ export function Shell({
         )
       }
       const same: Record<string, string> = { '=': '+', backspace: 'delete' }
-      const command = commands.find(([when, , , , key]) => when && key === (same[k] ?? k))
+      const command = commands.find((c) => c[4] === (same[k] ?? k) && isOn(c))
       if (command) does(command[3])
     }
     const up = (e: KeyboardEvent) => {
