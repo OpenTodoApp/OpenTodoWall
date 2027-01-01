@@ -39,3 +39,22 @@ phone, lint, and the builds. `SHOTS=<folder>` keeps pictures of the screens, and
 phone. CI keeps them, with `app-debug.apk`, as `android`. The version comes from `OTW_VERSION`.
 
 Robolectric (MIT) draws the screens in the tests; it is in no build of the app.
+
+## Releasing the apps
+
+A tag signs both apps in CI, without a Mac and without a key on anyone's computer, as in Read. Nothing reaches the people in a
+store before the owner says so. Without the secrets each job warns and the release goes on.
+
+**Android.** Job `android` of `release.yml` signs the APK and the AAB (`scripts/release/android-sign.sh`) and the release carries
+both. The key is in the `signing` environment: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`,
+`ANDROID_KEY_PASSWORD`. Job `play` puts the AAB on Google Play's internal track, with `PLAY_SERVICE_ACCOUNT_JSON` in the `release`
+environment; from there the owner promotes it in the Play Console. The first upload is by hand: Play's API makes no new app.
+
+**iPhone.** `ios-testflight.yml` sends the app to TestFlight when it changed since the last release. It makes the certificate and
+the profiles of that run through App Store Connect and deletes the key after. In the `release` environment: `APPLE_TEAM_ID`,
+`ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`, the same as Read's. Once, by hand: run **Actions → iOS register IDs**, make the App
+Group `group.app.open-todo.wall` and tick it on the three ids, and make the app in App Store Connect. To send a version to
+review: **Actions → iOS TestFlight** with the tag and `app_store: submit`.
+
+What the stores ask is in `store/listing.md`. Never commit a keystore, `keystore.properties` or a service account (all ignored),
+and never paste one in a chat or an issue.

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Trusts the system's and the user's own certificate authorities (a home server with a private
+     authority), nothing else. Plain http is meant only for local addresses, which a domain-config cannot list, so the
+     app enforces it: ServerAddress, and Api for every redirect. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="user" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

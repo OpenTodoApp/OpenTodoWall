@@ -1,0 +1,11 @@
+.gradle/
+build/
+local.properties
+*.iml
+.idea/
+keystore.properties
+*.jks
+*.keystore
+*.p12
+# Made for the unit tests only (StatusCheckTest).
+!app/src/test/resources/*.p12

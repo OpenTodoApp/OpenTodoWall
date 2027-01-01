@@ -1,0 +1,7 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- The walls the share menu offers by themselves (Shortcuts). -->
+    <share-target android:targetClass="app.opentodo.wall.ShareActivity">
+        <data android:mimeType="*/*" />
+        <category android:name="app.opentodo.wall.PLACE" />
+    </share-target>
+</shortcuts>

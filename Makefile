@@ -1,5 +1,5 @@
 # What CI runs. `make check` before every pull request.
-.PHONY: check web server specs build app speed shots image run
+.PHONY: check web server specs build app speed shots image android ios run
 
 check: web server specs app
 
@@ -43,6 +43,15 @@ shots: build
 image:
 	docker build -t opentodowall .
 	./scripts/check-image.sh opentodowall
+
+# The Android app: its engine and every screen against real servers, lint, and both builds. Needs JDK 21 and the Android SDK.
+android:
+	./scripts/try-phones.sh android
+	cd mobile/android && ./gradlew --console=plain :app:lintDebug :app:assembleDebug :app:assembleRelease
+
+# The iPhone app in a simulator, the same way. Needs a Mac with Xcode, XcodeGen and Go.
+ios:
+	./scripts/ios.sh
 
 # The built app on http://localhost:8080, with its data in ./.data.
 run: build

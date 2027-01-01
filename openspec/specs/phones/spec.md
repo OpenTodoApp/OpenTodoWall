@@ -42,6 +42,11 @@ Everything that was on the phone SHALL open and change without a network, and me
 - **WHEN** the person moves a card without a network, and the network is back later
 - **THEN** the card is there on every device
 
+#### Scenario: No room on the phone
+
+- **WHEN** the phone cannot keep a change because its storage is full
+- **THEN** the app says so, sends the change straight to the server, and tries to keep it again by itself
+
 ### Requirement: By touch
 
 One finger SHALL move the wall, two fingers bring it closer or further, a tap choose, a second tap open or write, and a long press lift a card. Some of the wall SHALL stay on the screen. Everything a card can do by a gesture SHALL also be possible with a button and with a screen reader.
@@ -55,6 +60,62 @@ One finger SHALL move the wall, two fingers bring it closer or further, a tap ch
 
 - **WHEN** a screen reader goes over a wall
 - **THEN** it says each card in the order of the page, with what can be done with it
+
+### Requirement: All a wall can do
+
+What the web app can do with a card, the app SHALL do by touch: columns that make room while a card is held over them, marks and links in words, captions and crops, lining up, putting in front or behind, and locking. The walls SHALL be in the same order as on the web, the pinned ones first. With a column or one of its cards chosen, one button SHALL add a note to it.
+
+#### Scenario: A card held over a column
+
+- **WHEN** the person holds a card over a column
+- **THEN** its cards make room, and the card takes the place that is free when it is let go
+
+#### Scenario: A drawing over a column
+
+- **WHEN** a drawing lies over a column whose cards are put in order
+- **THEN** it stays where it was drawn, and goes along when the column is moved
+
+#### Scenario: How a line looks
+
+- **WHEN** the person taps a line
+- **THEN** they can give it words, one of the pens' colours, dashes, an arrow at one end, at both or at none, and turn it the other way
+
+#### Scenario: One picture after another
+
+- **WHEN** a picture is open and the person swipes sideways
+- **THEN** the next picture of the wall is there, in the order of the page
+
+### Requirement: Copy and paste
+
+Cards that are copied or cut SHALL go on any wall, with the lines between them, and as words in any other app. Cut and pasted, they SHALL be the same cards. Paste SHALL put there what was copied last, here or in another app. A wall SHALL go neither on itself nor on a wall inside it.
+
+#### Scenario: To another wall
+
+- **WHEN** the person cuts two cards joined by a line, opens another wall and pastes
+- **THEN** both are there with their line, where there is room, and one undo takes them back
+
+#### Scenario: From another app
+
+- **WHEN** the person copies words or a picture in another app after copying cards
+- **THEN** paste adds the words or the picture
+
+### Requirement: How a wall is known
+
+Each wall SHALL show its symbol on its colour beside its name, wherever walls are listed, on its card and over the wall itself, as the web app does. The person SHALL choose both from the menu of the wall.
+
+#### Scenario: Chosen on the phone
+
+- **WHEN** the person gives a wall a symbol and a colour on the phone
+- **THEN** the web app shows the same
+
+### Requirement: Drawing
+
+The person SHALL draw with a finger or a pen, in the colours and widths of the web app, and take drawings away with a rubber. Once a pen was used, a finger SHALL move the wall while the person draws. A touch of the pen SHALL leave a dot. When the person is done, what they drew SHALL be chosen.
+
+#### Scenario: A hand on the screen
+
+- **WHEN** the person draws with a pen and a finger touches the wall
+- **THEN** the wall moves, and nothing is drawn by the finger
 
 ### Requirement: Keep something
 
