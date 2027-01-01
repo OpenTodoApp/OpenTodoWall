@@ -21,6 +21,8 @@ export interface Card {
   /** 0 for a card as tall as its text. */
   h: number
   z: number
+  /** Stays where it is, and as it is. */
+  locked: boolean
   gone: boolean
   text: string
   /** The paper of a note: '', yellow, blue, green or pink. */
@@ -109,6 +111,7 @@ export const newCard = (id: string): Card => ({
   w: 260,
   h: 0,
   z: 0,
+  locked: false,
   gone: false,
   text: '',
   color: '',

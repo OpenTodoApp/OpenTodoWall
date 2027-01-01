@@ -93,6 +93,20 @@ A picture SHALL be cropped on the wall, with the whole of it around the frame, a
 - **WHEN** a picture is shown large and the person presses the right arrow, or swipes
 - **THEN** the next one is shown, and closing it leaves that one selected on the wall
 
+### Requirement: Arranging
+
+Cards chosen SHALL be lined up by an edge or their middles, or spread with the same room between them; a section takes along what is in it. Cards SHALL be put in front of the others or behind them. A locked card SHALL stay where and as it is: it is not moved, resized, written, tidied or deleted, and dragging over it is as dragging over the wall. A press SHALL select it, to unlock it. A section that is moved takes its locked cards along.
+
+#### Scenario: The same room
+
+- **WHEN** three pictures are chosen and the person presses "Same room across"
+- **THEN** the outer two stay and the middle one stands halfway between their edges, and one undo puts it back
+
+#### Scenario: A background
+
+- **WHEN** a picture is put behind and locked, and the person drags over it
+- **THEN** the cards on it are selected, and the picture stays
+
 ### Requirement: Tidy up
 
 Tidying SHALL put the chosen cards, or the whole wall, in columns where none lies on another, in reading order or by colour, and keep each card in its section.

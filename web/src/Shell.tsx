@@ -11,6 +11,7 @@ import { tasksIn } from './board/text'
 import { coloursOf } from './board/paint'
 import type { Card } from './data/model'
 import { isBoard, planOf } from './bring/files'
+import { ALIGNS } from './board/arrange'
 import { fromHTML } from './board/inline'
 import { Marks } from './ui/Marks'
 import { isColumn } from './board/columns'
@@ -79,6 +80,8 @@ export function Shell({
   /** The picture seen large. */
   const [looking, setLooking] = useState<string | null>(null)
   const spaceAt = useRef(0)
+  /** The cards whose bar shows how to arrange them. */
+  const [arranging, setArranging] = useState('')
   const [welcome, setWelcome] = useState(!guest && !session.demo && !!session.me.welcome)
   const [dropping, setDropping] = useState(false)
   const [incoming, setIncoming] = useState<{ what: Incoming; first: string } | null>(null)
@@ -491,6 +494,9 @@ export function Shell({
     setOpen(on ? 'time' : null)
   }
 
+  // The bar is as wide as what is in it, and stands over the middle of what is selected.
+  useEffect(() => board?.ask(), [board, arranging])
+
   // Keys
   useEffect(() => {
     if (!board || presenting) return
@@ -562,6 +568,8 @@ export function Shell({
         d: () => board.setPen(!board.pen),
         t: () => tidy('reading'),
         c: () => tidy('colour'),
+        ']': () => board.layer(true),
+        '[': () => board.layer(false),
         backspace: remove,
         delete: remove,
       }
@@ -588,6 +596,7 @@ export function Shell({
   const hasLinks = !!(links.opentodo || links.read)
   const chosen = board?.chosen ?? []
   const one = chosen.length === 1 ? chosen[0] : undefined
+  const mayChange = mayEdit && !(chosen.length && chosen.every((c) => c.locked))
   const trail = here ? store.trail(wall) : []
   const time = open === 'time'
   const line = board?.lineNow
@@ -781,6 +790,16 @@ export function Shell({
               </>
             ) : board.isNoted ? (
               <Marks />
+            ) : arranging && arranging === chosen.map((c) => c.id).join() ? (
+              <>
+                <Button icon="back" label={t.before} onClick={() => setArranging('')} />
+                <Button icon="front" label={t.layers.front} onClick={() => board.layer(true)} />
+                <Button icon="behind" label={t.layers.behind} onClick={() => board.layer(false)} />
+                <Button icon="lock" label={t.lock} onClick={() => (setArranging(''), board.lock())} />
+                {ALIGNS.slice(0, chosen.length > 2 ? 8 : chosen.length > 1 ? 6 : 0).map((how) => (
+                  <Button key={how} icon={how} label={t.aligns[how]} onClick={() => board.align(how)} />
+                ))}
+              </>
             ) : (
               <>
                 {mayTalk && one && (
@@ -788,7 +807,7 @@ export function Shell({
                     {mayEdit ? null : t.comment}
                   </Button>
                 )}
-                {mayEdit &&
+                {mayChange &&
                   one?.type === 'note' &&
                   Object.entries(t.papers).map(([name, label]) => (
                     <button
@@ -801,7 +820,7 @@ export function Shell({
                       onClick={() => board.paper(name)}
                     />
                   ))}
-                {mayEdit && one?.type === 'note' && links.opentodo && tasksIn(one.text).tasks.length > 0 && (
+                {mayChange && one?.type === 'note' && links.opentodo && tasksIn(one.text).tasks.length > 0 && (
                   <Button icon="task" onClick={() => board.makeTasks()}>
                     {t.makeTasks}
                   </Button>
@@ -809,13 +828,13 @@ export function Shell({
                 {one?.type === 'image' && (
                   <>
                     <Button icon="look" label={t.look} onClick={() => setLooking(one.id)} />
-                    {mayEdit && <Button icon="crop" label={t.crop} onClick={() => board.crop()} />}
-                    {mayEdit && <Button icon="caption" label={t.caption} onClick={() => board.edit(one.id)} />}
+                    {mayChange && <Button icon="crop" label={t.crop} onClick={() => board.crop()} />}
+                    {mayChange && <Button icon="caption" label={t.caption} onClick={() => board.edit(one.id)} />}
                   </>
                 )}
                 {one?.type === 'image' && one.colors.length > 0 && (
                   <>
-                    {mayEdit && (
+                    {mayChange && (
                       <Button icon="drop" onClick={() => board.palette()}>
                         {t.takeColours}
                       </Button>
@@ -854,7 +873,7 @@ export function Shell({
                     {t.enter}
                   </Button>
                 )}
-                {mayEdit && (chosen.length > 1 || one?.type === 'zone') && (
+                {mayChange && (chosen.length > 1 || one?.type === 'zone') && (
                   <>
                     <Button icon="tidy" onClick={() => tidy('reading')}>
                       {t.tidy}
@@ -864,26 +883,38 @@ export function Shell({
                     </Button>
                   </>
                 )}
-                {mayEdit && one?.type === 'zone' && (
+                {mayChange && one?.type === 'zone' && (
                   <Button icon="column" aria-pressed={isColumn(one)} onClick={() => board.turnColumn()}>
                     {t.column}
                   </Button>
                 )}
-                {mayEdit && chosen.length > 1 && (
+                {mayChange && chosen.length > 1 && (
                   <Button icon="column" onClick={() => board.addColumn(t.column)}>
                     {t.column}
                   </Button>
                 )}
-                {mayEdit && chosen.length > 1 && (
+                {mayChange && chosen.length > 1 && (
                   <Button icon="zone" onClick={() => board.addZone(t.zoneTitle)}>
                     {t.group}
                   </Button>
                 )}
-                {mayEdit && one && one.type !== 'ink' && one.type !== 'palette' && one.type !== 'image' && (
+                {mayChange && one && one.type !== 'ink' && one.type !== 'palette' && one.type !== 'image' && (
                   <Button icon="pen" label={t.edit} onClick={() => board.edit(one.id)} />
                 )}
-                {mayEdit && <Button icon="copy" label={t.duplicate} onClick={() => board.duplicate()} />}
-                {mayEdit && <Button icon="trash" label={t.delete} onClick={remove} />}
+                {mayChange && <Button icon="copy" label={t.duplicate} onClick={() => board.duplicate()} />}
+                {mayChange && (
+                  <Button
+                    icon="arrange"
+                    label={t.arrange}
+                    onClick={() => setArranging(chosen.map((c) => c.id).join())}
+                  />
+                )}
+                {mayEdit && !mayChange && (
+                  <Button icon="lock" onClick={() => board.lock()}>
+                    {t.unlock}
+                  </Button>
+                )}
+                {mayChange && <Button icon="trash" label={t.delete} onClick={remove} />}
               </>
             )}
           </div>

@@ -12,6 +12,8 @@ until 1.0, a new 0.x may need a step, and it is written here.
   from Milanote and Markdown, keeps its look.
 - **Pictures up close:** press <kbd>Space</kbd> to see one as large as the window, and go through the others with the
   arrows. Crop a picture on the wall, without losing the rest of it. Write a caption under it.
+- **Arrange:** line cards up, give them the same room, put them in front or behind (<kbd>]</kbd> and <kbd>[</kbd>), and lock
+  one so that it stays: a background, a floor plan.
 - Drag a card to the edge of the window and the wall moves on. Cards glide to their places.
 
 ## 0.1.0 - 2026-12-31

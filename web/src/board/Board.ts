@@ -4,6 +4,7 @@ import type { Pictures } from '../data/pictures'
 import type { Store } from '../data/store'
 import { COLUMN, columnOf, EDGE, isColumn, settled, stacked, TITLE as NAME, WIDTH } from './columns'
 import { t } from '../i18n'
+import { aligned, type Align } from './arrange'
 import { Cropper } from './crop'
 import { fill, show } from './cards'
 import { gridOf } from './grid'
@@ -226,6 +227,10 @@ export class Board {
   private card(id: string): Card | undefined {
     return this.cards.find((c) => c.id === id)
   }
+  /** What of it may be moved and changed. */
+  private get free() {
+    return this.chosen.filter((c) => !c.locked)
+  }
   get chosen(): Card[] {
     return this.selected.size ? this.cards.filter((c) => this.selected.has(c.id)) : []
   }
@@ -281,7 +286,7 @@ export class Board {
     this.settle()
   }
 
-  private ask() {
+  ask() {
     this.painted = null
     this.askToMove()
   }
@@ -593,7 +598,7 @@ export class Board {
     // In a column a card is as wide as the column.
     const held = one && cards[0]!.type !== 'zone' && !!columnOf(this.cards, cards[0]!)
     this.liner.hidden = !one || !!note || this.readonly
-    this.sizer.hidden = this.liner.hidden || held
+    this.sizer.hidden = this.liner.hidden || held || !!cards[0]?.locked
     if (!cards.length || busy) {
       if (bar) bar.style.visibility = 'hidden'
       return
@@ -835,7 +840,7 @@ export class Board {
     this.onChange()
   }
   selectAll() {
-    this.select(this.cards.map((c) => c.id))
+    this.select(this.cards.filter((c) => !c.locked).map((c) => c.id))
   }
 
   private get top() {
@@ -1057,7 +1062,7 @@ export class Board {
   }
 
   remove() {
-    const cards = this.chosen
+    const cards = this.free
     const { line } = this
     if (this.fixed || (!cards.length && !line)) return 0
     this.glide(
@@ -1145,11 +1150,35 @@ export class Board {
   /** Puts the wall, or what is selected, in order. */
   tidy(order: Order = 'reading') {
     if (this.fixed) return
-    const all = this.live.cards(this.wall)
-    const chosen = this.chosen
+    const all = this.live.cards(this.wall).filter((c) => !c.locked)
+    const chosen = this.free
     const next = tidy(all, chosen, order)
     this.glide(() => this.store.edit((d) => next.forEach((c) => d.card(c.id, { x: c.x, y: c.y, w: c.w, h: c.h }))))
     if (!chosen.length) void this.fit()
+  }
+
+  /** Lines up what is selected, or spreads it evenly. */
+  align(how: Align) {
+    if (this.fixed) return
+    const next = aligned(this.live.cards(this.wall), this.free, how)
+    this.glide(() => this.store.edit((d) => next.forEach((to, id) => d.card(id, to))), 300)
+  }
+
+  /** Puts what is selected on top of the others, or under them. */
+  layer(top: boolean) {
+    if (this.fixed) return
+    const cards = this.free.sort((a, b) => a.z - b.z)
+    const least = this.cards.reduce((z, c) => Math.min(z, c.z), 0)
+    this.store.edit((d) =>
+      cards.forEach((c, i) => d.card(c.id, { z: top ? this.top + 1 + i : least - cards.length + i })),
+    )
+  }
+
+  /** Keeps what is selected where it is, or lets it go. */
+  lock() {
+    if (this.fixed) return
+    const locked = !this.chosen.every((c) => c.locked)
+    this.store.edit((d) => this.chosen.forEach((c) => d.card(c.id, { locked })))
   }
 
   undo(redo = false) {
@@ -1161,7 +1190,7 @@ export class Board {
   /** Moves the selection a little: the arrow keys. */
   nudge(dx: number, dy: number) {
     if (this.fixed) return
-    const [one, more] = this.chosen
+    const [one, more] = this.free
     const column = one && !more && one.type !== 'zone' ? columnOf(this.cards, one) : undefined
     if (one && column) {
       // In a column up and down change its order.
@@ -1172,7 +1201,7 @@ export class Board {
       const y = mid(next) + Math.sign(dy) - rectOf(one).h / 2
       return this.glide(() => this.store.edit((d) => d.card(one.id, { y })), 220)
     }
-    this.store.edit((d) => this.carried(this.chosen).forEach((c) => d.card(c.id, { x: c.x + dx, y: c.y + dy })))
+    this.store.edit((d) => this.carried(this.free).forEach((c) => d.card(c.id, { x: c.x + dx, y: c.y + dy })))
   }
 
   /** The next card, as one reads the wall: the Tab key. */
@@ -1202,7 +1231,7 @@ export class Board {
   /** Opens a card's words. A card is written in place, in a field that looks like it. */
   edit(id: string, fresh = false) {
     const c = this.card(id)
-    if (!c || this.fixed || c.type === 'palette' || c.type === 'ink') return
+    if (!c || this.fixed || c.locked || c.type === 'palette' || c.type === 'ink') return
     const under = hasPicture(c)
     this.finish()
     if (this.cam.z < 0.55)
@@ -1414,13 +1443,13 @@ export class Board {
       const c = this.cardAt(w)
       // A finger moves the wall, and the cards that it has selected with a tap.
       if (touch && !(c && this.selected.has(c.id))) this.drag = pan(true)
-      else if (c) {
+      else if (c && !(c.locked && !e.shiftKey)) {
         if (e.shiftKey) {
           const next = new Set(this.selected)
           if (!next.delete(c.id)) next.add(c.id)
           this.select(next)
         } else if (!this.selected.has(c.id)) this.select([c.id])
-        this.drag = { kind: 'move', from: w, cards: this.carried(this.chosen), moved: false }
+        this.drag = { kind: 'move', from: w, cards: this.carried(this.free), moved: false }
       } else {
         this.drag = {
           kind: 'lasso',
@@ -1429,7 +1458,9 @@ export class Board {
           keep: e.shiftKey ? new Set(this.selected) : new Set(),
           moved: false,
         }
-        if (!e.shiftKey) this.pick(w)
+        // What is locked is selected by a press; dragging over it is as over the wall.
+        if (c) this.select([c.id])
+        else if (!e.shiftKey) this.pick(w)
       }
     }
     this.flight++
@@ -1494,6 +1525,7 @@ export class Board {
       const r = between(drag.from, w)
       this.selected = new Set(drag.keep)
       for (const c of this.cards) {
+        if (c.locked) continue
         const q = rectOf(c)
         const whole = q.x > r.x && q.y > r.y && q.x + q.w < r.x + r.w && q.y + q.h < r.y + r.h
         if (c.type === 'zone' ? whole : meets(q, r)) this.selected.add(c.id)
@@ -1695,7 +1727,7 @@ export class Board {
   /** Shows the whole of the picture selected, to choose the part that stays. */
   crop() {
     const [c] = this.chosen
-    if (this.fixed || c?.type !== 'image') return
+    if (this.fixed || c?.type !== 'image' || c.locked) return
     this.finish()
     this.cropping = new Cropper(c, this.pictures.url(c.picture), () => this.cam.z)
     this.world.append(this.cropping.el)

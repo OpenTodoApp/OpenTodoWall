@@ -235,6 +235,30 @@ try {
   await rest()
   }
 
+  // Arranging, and a card that stays
+  {
+    const last = (await cards()).filter((c) => c.type === 'note').slice(-2)
+    const ids = await page.evaluate((texts) => window.store.cardsOf(window.board.wall).filter((c) => texts.includes(c.text)).map((c) => c.id), last.map((c) => c.text))
+    await page.evaluate((id) => window.board.select([id]), ids[0])
+    const bar = page.getByRole('toolbar', { name: 'Edit' })
+    await bar.getByRole('button', { name: 'Arrange' }).click()
+    await bar.getByRole('button', { name: 'Lock' }).click()
+    await page.waitForTimeout(200)
+    const where = () => page.evaluate((id) => { const c = window.store.state.cards.get(id); return [c.x, c.y, c.locked, c.gone].join() }, ids[0])
+    const was = await where()
+    const r = await page.locator(`[data-id="${ids[0]}"]`).boundingBox()
+    await page.mouse.move(r.x + 20, r.y + 12)
+    await page.mouse.down()
+    await page.mouse.move(r.x + 120, r.y + 140, { steps: 4 })
+    await page.mouse.up()
+    await page.evaluate((id) => window.board.select([id]), ids[0])
+    await page.keyboard.press('Delete')
+    check('a locked card is not moved, nor deleted', was.endsWith('true,false') && (await where()) === was, [was, await where()])
+    await page.mouse.click(r.x + 20, r.y + 12)
+    await bar.getByRole('button', { name: 'Unlock' }).click()
+    check('until a press and Unlock', (await where()).endsWith('false,false'))
+  }
+
   // Marks in words
   await page.keyboard.press('Escape')
   await page.keyboard.press('n')

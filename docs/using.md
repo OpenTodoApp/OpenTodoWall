@@ -33,6 +33,12 @@ Select a note to give it another paper: white, yellow, blue, green or pink.
 Drag with <kbd>Space</kbd> held, scroll, or use two fingers. Zoom with <kbd>Ctrl</kbd> or <kbd>⌘</kbd> and the wheel, by
 pinching, or with <kbd>+</kbd> and <kbd>-</kbd>. <kbd>0</kbd> shows the whole wall.
 
+## Arrange them
+
+Select some cards and press **Arrange** to line them up by an edge or their middles, or to give them the same room. There
+you also put a card in front of the others or behind them (<kbd>]</kbd> and <kbd>[</kbd>), and **lock** it: it stays where it
+is when you drag, tidy up or select all, as a background does. Press it to unlock it.
+
 ## Connect cards
 
 Select a card and drag the handle beside it to another one. Let go over the empty wall, and a new note is there at the end of
@@ -102,7 +108,7 @@ That file comes back in the same way: drop it on a wall. [Bring what you have](i
 | <kbd>N</kbd> | Note | <kbd>T</kbd> | Tidy up |
 | <kbd>L</kbd> | List | <kbd>C</kbd> | Tidy up by colour |
 | <kbd>H</kbd> | Headline | <kbd>/</kbd> | Search |
-| <kbd>B</kbd> | Table | | |
+| <kbd>B</kbd> | Table | <kbd>]</kbd> <kbd>[</kbd> | To the front, to the back |
 | <kbd>D</kbd> | Draw | <kbd>0</kbd> | The whole wall |
 | <kbd>K</kbd> | Task, with OpenTodo connected | <kbd>+</kbd> <kbd>-</kbd> | Zoom |
 | <kbd>M</kbd> | Comments | <kbd>P</kbd> | Present |

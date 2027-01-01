@@ -3,6 +3,7 @@ import type { Card } from '../data/model'
 import { hueOf, isNear, standOut } from './colour'
 import { lens, meets, rectOf, snap } from './geometry'
 import { breakLines, LOOKS, nextLine, toggleLine } from './text'
+import { aligned } from './arrange'
 import { cropOf, cropped, partStyle } from './crop'
 import { settled } from './columns'
 import { tidy } from './tidy'
@@ -16,6 +17,7 @@ const card = (id: string, more: Partial<Card> = {}): Card => ({
   w: 200,
   h: 100,
   z: 0,
+  locked: false,
   gone: false,
   text: '',
   color: '',
@@ -134,6 +136,27 @@ it('finds colours that look alike', () => {
     i % 4 === 3 ? 255 : i < 400 ? [200, 0, 0][i % 4]! : [0, 0, 200][i % 4]!,
   )
   expect(standOut(half).sort()).toEqual(['#0000c8', '#c80000'])
+})
+
+describe('arranging', () => {
+  const at = (id: string, x: number, y: number, w = 100) => card(id, { x, y, w, h: 50 })
+  const xs = (m: Map<string, { x: number; y: number }>) => [...m].map(([id, { x }]) => `${id}${x}`).sort()
+  const three = [at('a', 0, 0), at('b', 110, 10), at('c', 400, 30, 200)]
+  it('lines cards up', () => {
+    expect(xs(aligned(three, three, 'left'))).toEqual(['a0', 'b0', 'c0'])
+    expect(xs(aligned(three, three, 'right'))).toEqual(['a500', 'b500', 'c400'])
+    expect([...aligned(three, three, 'middle').values()].map((p) => p.y)).toEqual([15, 15, 15])
+  })
+  it('gives them the same room, and some when there is none', () => {
+    expect(xs(aligned(three, three, 'across'))).toEqual(['a0', 'b200', 'c400'])
+    const heap = [at('a', 0, 0), at('b', 10, 0), at('c', 20, 0)]
+    expect(xs(aligned(heap, heap, 'across'))).toEqual(['a0', 'b120', 'c240'])
+  })
+  it('takes along what is in a section', () => {
+    const zone = card('z', { type: 'zone', x: 300, y: 0, w: 200, h: 200 })
+    const all = [zone, at('in', 320, 20), at('a', 0, 0)]
+    expect(xs(aligned(all, [zone, all[1]!, all[2]!], 'left'))).toEqual(['a0', 'in20', 'z0'])
+  })
 })
 
 describe('a picture', () => {
