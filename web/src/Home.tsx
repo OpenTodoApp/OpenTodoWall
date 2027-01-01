@@ -75,10 +75,12 @@ export function Home({
                 onClick={(e) => onWall(wall.id, e.currentTarget.querySelector('canvas'))}
               >
                 <Small wall={wall.id} at={at} source={source} pictures={pictures} />
-                <b>{title}</b>
+                <b>
+                  {wall.pinned && <Icon name="star" />}
+                  {title}
+                </b>
                 <small>{ago(at)}</small>
               </button>
-              {wall.pinned && <Icon name="star" />}
               <Button
                 icon="more"
                 className="button more"
