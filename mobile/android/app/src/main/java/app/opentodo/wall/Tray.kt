@@ -53,6 +53,7 @@ import app.opentodo.wall.core.bare
 import app.opentodo.wall.core.begin
 import app.opentodo.wall.core.headline
 import app.opentodo.wall.core.remove
+import app.opentodo.wall.core.styleOf
 import kotlinx.coroutines.delay
 
 /** Beside the wall: what has no place on it yet, the last first. One that is pressed goes on the wall. */
@@ -92,7 +93,7 @@ private fun Waiting(session: Session, c: Card, modifier: Modifier, place: () -> 
         Row(Modifier.clickable(onClickLabel = stringResource(R.string.put_it_on_the_wall), role = Role.Button, onClick = place).padding(start = 10.dp, top = 10.dp, bottom = 10.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             CardPicture(session, c, Modifier.size(56.dp).clip(RoundedCornerShape(10.dp)))
             Column(Modifier.weight(1f)) {
-                val words = bare(listOf(c.text, c.caption).filter { it.isNotEmpty() }.joinToString("\n")).replace("\t", "  ")
+                val words = bare(listOf(c.text, c.caption).flatMap { it.split('\n') }.map { styleOf(it).second }.filter { it.isNotBlank() }.joinToString("\n")).replace("\t", "  ")
                 Text(words.ifEmpty { c.url.ifEmpty { stringResource(Words.name(c.type)) } }, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 c.headline?.let { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis, color = colours.muted.color, style = MaterialTheme.typography.bodySmall) }
             }
