@@ -1,10 +1,8 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-
 import { table } from './board/cards'
-import { contentOf } from './board/paint'
 import { gridOf } from './board/grid'
 import { naturalWidth } from './board/table'
-import { headed, inside, reading, wordsOf } from './board/geometry'
+import { headed, wordsOf } from './board/geometry'
 import { bare, runsOf } from './board/inline'
 import { styleOf, toggleLine } from './board/text'
 import { pasted, pressed } from './board/writing'
@@ -15,6 +13,7 @@ import { merge } from './data/merge'
 import { about, aboutLine } from './data/files'
 import type { Pictures } from './data/pictures'
 import type { Store } from './data/store'
+import { partsOf } from './parts'
 import { t } from './i18n'
 import { isDark } from './board/colour'
 import { Icon } from './ui/ui'
@@ -389,30 +388,4 @@ function Note({
       )}
     </div>
   )
-}
-
-/** The sections of a wall and what is in none, each as blocks: pictures that follow one another make one. */
-export function partsOf(cards: Card[]): { zone?: Card; blocks: Card[][] }[] {
-  const read = reading(60)
-  const zones = cards.filter((c) => c.type === 'zone').sort(reading(200))
-  const taken = new Set<string>()
-  const parts = zones.map((zone) => {
-    const mine = inside(zone, cards).filter((c) => !taken.has(c.id))
-    for (const c of mine) taken.add(c.id)
-    return { zone: zone as Card | undefined, y: zone.y, x: zone.x, blocks: blocksOf(mine.sort(read)) }
-  })
-  const rest = cards.filter((c) => c.type !== 'zone' && !taken.has(c.id)).sort(read)
-  const first = contentOf(rest.length ? rest : cards)
-  if (rest.length) parts.unshift({ zone: undefined, x: first.x, y: first.y, blocks: blocksOf(rest) })
-  return parts
-}
-
-function blocksOf(cards: Card[]): Card[][] {
-  const blocks: Card[][] = []
-  for (const c of cards) {
-    const last = blocks.at(-1)
-    if (c.type === 'image' && last?.[0]?.type === 'image') last.push(c)
-    else blocks.push([c])
-  }
-  return blocks
 }

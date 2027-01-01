@@ -1455,6 +1455,9 @@ dialog.panel small {
   outline: 2px solid var(--color-accent-text);
   outline-offset: 2px;
 }
+.on-paper {
+  color-scheme: light;
+}
 .line-bar {
   position: absolute;
   z-index: 3;

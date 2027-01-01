@@ -3,7 +3,7 @@ import type { Board } from './board/Board'
 import { rectOf } from './board/geometry'
 import type { Store } from './data/store'
 import { t } from './i18n'
-import { partsOf } from './Page'
+import { partsOf } from './parts'
 import { Button } from './ui/ui'
 
 /** Shows a wall to others: all of it first, then a section at a time, or a card at a time when it has no sections. */

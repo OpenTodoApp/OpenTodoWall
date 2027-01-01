@@ -22,7 +22,7 @@ import { asCsv, naturalWidth, pastedTable } from './board/table'
 import { had } from './bring/pictures'
 import { countOf, fill, put, type Plan, type PlannedWall } from './bring/plan'
 import { about, MOST } from './data/files'
-import { asCanvas, asPicture, fileName, save } from './export'
+import { asCanvas, asPages, asPdf, asPicture, fileName, save } from './export'
 import type { Store } from './data/store'
 import { Find, isOn, type Command } from './Find'
 import { Menu } from './Menu'
@@ -36,7 +36,8 @@ import { Present } from './Present'
 import { openFile, Player } from './Player'
 import { Templates } from './Templates'
 import { Share } from './Share'
-import { Page, partsOf } from './Page'
+import { Page } from './Page'
+import { partsOf } from './parts'
 import { Shelf, SHELF } from './Shelf'
 import { Side } from './Side'
 import { selection } from './spoken'
@@ -594,13 +595,23 @@ export function Shell({
     fill(store, wall, w, !guest && [t.newWall, t.untitled].includes(title))
     if (!page) void board?.visit(wall)
   }
-  const takeOut = async (what: 'picture' | 'canvas') => {
+  const takeOut = async (what: 'picture' | 'pdf' | 'pages' | 'canvas') => {
     setOpen(null)
     if (!board) return
     try {
       const { source } = board
       if (what === 'canvas') save(await asCanvas(wall, source, pictures), `${fileName(title)}.zip`)
-      else save(await asPicture(wall, source, pictures, coloursOf(stage.current!)), `${fileName(title)}.png`)
+      else if (what === 'pages') {
+        const { blob, kind } = await asPages(wall, source, pictures)
+        save(blob, `${fileName(title)}.${kind}`)
+      } else if (what === 'pdf') {
+        const light = document.createElement('div')
+        light.className = 'on-paper'
+        stage.current!.append(light)
+        const colours = coloursOf(light)
+        light.remove()
+        save(await asPdf(wall, source, pictures, colours), `${fileName(title)}.pdf`)
+      } else save(await asPicture(wall, source, pictures, coloursOf(stage.current!)), `${fileName(title)}.png`)
     } catch {
       setToast({ text: t.exportFailed })
     }
@@ -681,6 +692,8 @@ export function Shell({
     [onWall && !guest, t.history, 'clock', () => travel(true)],
     [onWall, t.share, 'export', () => setOpen('export')],
     [onWall, t.exportPicture, 'image', () => void takeOut('picture')],
+    [onWall, t.exportPdf, 'file', () => void takeOut('pdf')],
+    [onWall, t.exportPages, 'page', () => void takeOut('pages')],
     [onWall, t.exportCanvas, 'save', () => void takeOut('canvas')],
     [!guest && !home && open !== 'time', t.allWalls, 'walls', () => showHome(true), 'w'],
     [!guest, t.newWall, 'plus', addWall],
@@ -1025,7 +1038,13 @@ export function Shell({
                 <Button icon="image" onClick={() => void takeOut('picture')}>
                   {t.exportPicture}
                 </Button>
-                <Button icon="page" onClick={() => void takeOut('canvas')}>
+                <Button icon="file" onClick={() => void takeOut('pdf')}>
+                  {t.exportPdf}
+                </Button>
+                <Button icon="page" onClick={() => void takeOut('pages')}>
+                  {t.exportPages}
+                </Button>
+                <Button icon="save" onClick={() => void takeOut('canvas')}>
                   {t.exportCanvas}
                 </Button>
               </div>
