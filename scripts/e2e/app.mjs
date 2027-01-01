@@ -179,6 +179,16 @@ try {
   const scale = await page.evaluate(() => window.board.cam.z)
   await drag(await point('one'), [(await point('two'))[0] + 340 * scale, (await point('three'))[1]])
   check('a card goes to the next column, and the gap closes', (await order(22)) === 'three,two' && (await order(362)) === 'one', await cards())
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const was = await point('two')
+  await drag(was, [was[0] + 340 * scale, was[1]])
+  const went = await point('two')
+  await page.keyboard.press('ControlOrMeta+z')
+  await page.waitForTimeout(350)
+  const back = await point('two')
+  check('with less motion too, one undo shows it where it was', went[0] - was[0] > 300 * scale && Math.hypot(back[0] - was[0], back[1] - was[1]) < 2, [was, went, back])
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.evaluate(() => window.board.select([window.store.cardsOf(window.board.wall).find((c) => c.text === 'one').id]))
   const tall = async (text) => (await cards()).find((c) => c.text === text).h
   const [before1] = [await tall('Done')]
   await page.keyboard.press('n')
