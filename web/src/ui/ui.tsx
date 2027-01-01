@@ -31,7 +31,7 @@ export function Button({
       className={`button${main ? ' main' : ''}`}
       aria-label={name}
       aria-keyshortcuts={shortcut}
-      data-tip={label}
+      data-tip={name}
       {...rest}
     >
       {icon && <Icon name={icon} />}

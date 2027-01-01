@@ -29,7 +29,8 @@ export function Tips() {
       const el = e.pointerType === 'mouse' ? (e.target as Element).closest?.('[data-tip]') : null
       if (el === about) return
       hide()
-      if (!el) return
+      // What can be read on a button is not said again, unless it has a key to tell.
+      if (!el || (!el.hasAttribute('aria-keyshortcuts') && el.querySelector('.label')?.getClientRects().length)) return
       about = el
       // From one button to the next there is no wait.
       timer = window.setTimeout(
