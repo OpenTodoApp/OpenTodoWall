@@ -141,6 +141,59 @@ try {
   check('a section holds what is in it when tidied', zone?.text === 'Ideas' && all.every((c) => c === zone || (c.x > zone.x && c.x + c.w < zone.x + zone.w && c.y > zone.y)), all)
   await shot(page, 'wall')
 
+  // Columns
+  const outside = await page.evaluate(() => window.board.wall)
+  await page.evaluate(() => {
+    let id
+    window.store.edit((d) => {
+      id = d.add('wall', { title: 'Columns' })
+      for (const [i, text] of ['Todo', 'Done'].entries()) d.add('card', { type: 'zone', size: 'column', text, wall: id, x: i * 340, y: 0, w: 314, h: 130 })
+      for (const [i, text] of ['one', 'two', 'three'].entries()) d.add('card', { type: 'note', text, wall: id, x: 22, y: 20 + i / 10, w: 200, z: i })
+    })
+    window.board.open(id)
+  })
+  await rest()
+  await page.waitForTimeout(300)
+  const order = async (x) => (await cards()).filter((c) => c.type === 'note' && c.x === x).sort((a, b) => a.y - b.y).map((c) => c.text).join()
+  check('a column puts its cards in order, as wide as it is', (await order(22)) === 'one,two,three' && (await cards()).every((c) => c.type === 'zone' || c.w === 270), await cards())
+  const point = (text) => page.evaluate((text) => {
+    const r = [...document.querySelectorAll('[data-id]')].find((e) => e.textContent.trim() === text).getBoundingClientRect()
+    return [r.x + r.width / 2, r.y + r.height / 2]
+  }, text)
+  const drag = async (from, to) => {
+    await page.mouse.move(...from)
+    await page.mouse.down()
+    await page.mouse.move(...to, { steps: 6 })
+    await page.waitForTimeout(250)
+    await page.mouse.up()
+    await page.waitForTimeout(350)
+  }
+  const [two, three] = [await point('two'), await point('three')]
+  await drag(three, [two[0], two[1] - 12])
+  check('a card dragged between two others stays there', (await order(22)) === 'one,three,two', await cards())
+  await page.keyboard.press('ArrowUp')
+  await page.waitForTimeout(350)
+  check('and goes up with the arrows', (await order(22)) === 'three,one,two', await cards())
+  const scale = await page.evaluate(() => window.board.cam.z)
+  await drag(await point('one'), [(await point('two'))[0] + 340 * scale, (await point('three'))[1]])
+  check('a card goes to the next column, and the gap closes', (await order(22)) === 'three,two' && (await order(362)) === 'one', await cards())
+  const tall = async (text) => (await cards()).find((c) => c.text === text).h
+  const [before1] = [await tall('Done')]
+  await page.keyboard.press('n')
+  await page.keyboard.type('four')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('and more')
+  await page.keyboard.press('Escape')
+  await page.waitForTimeout(350)
+  check('a new note goes under the one selected, and the column grows', (await order(362)) === 'one,four\nand more' && (await tall('Done')) > before1, await cards())
+  await shot(page, 'columns')
+  await page.evaluate((outside) => {
+    const id = window.board.wall
+    window.board.open(outside)
+    window.store.edit((d) => d.wall(id, { gone: true }))
+  }, outside)
+  await rest()
+
   // Drawing
   await page.keyboard.press('d')
   await page.mouse.move(1000, 200)

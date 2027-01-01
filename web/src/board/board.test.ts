@@ -3,6 +3,7 @@ import type { Card } from '../data/model'
 import { hueOf, isNear, standOut } from './colour'
 import { lens, meets, rectOf, snap } from './geometry'
 import { breakLines, LOOKS, nextLine, toggleLine } from './text'
+import { settled } from './columns'
 import { tidy } from './tidy'
 
 const card = (id: string, more: Partial<Card> = {}): Card => ({
@@ -89,6 +90,36 @@ describe('tidying', () => {
     )
     expect(done.map((c) => c.id)).toEqual(['#ff0000', '#00aa00', '#0000ff', '#808080'])
     expect(hueOf([])).toBeGreaterThan(hueOf(['#808080']))
+  })
+})
+
+describe('a column', () => {
+  const zone = card('z', { type: 'zone', size: 'column', w: 314, h: 400 })
+  const three = ['a', 'b', 'c'].map((id, i) => card(id, { x: 22, y: 66 + i * 112, w: 270 }))
+  const all = [zone, ...three]
+  const step = (...cards: Card[]) => settled(all, new Map(cards.map((c) => [c.id, c])))
+  const ys = (made: Map<string, Card>) => ['a', 'b', 'c'].map((id) => made.get(id)?.y)
+  it('closes the gap of a card that leaves, and one that is deleted', () => {
+    expect(ys(step({ ...three[0]!, x: 900 }))).toEqual([undefined, 66, 178])
+    expect(ys(step({ ...three[1]!, gone: true }))).toEqual([66, undefined, 178])
+  })
+  it('makes room where a card is put, and keeps the order when one grows', () => {
+    expect(ys(step({ ...three[2]!, y: 100 }))).toEqual([66, 290, 178])
+    expect(ys(step({ ...three[0]!, h: 500 }))).toEqual([66, 578, 690])
+  })
+  it('keeps the shape of a picture, and is as tall as what is in it', () => {
+    const made = step(card('d', { x: 30, y: 395, w: 540, h: 200, type: 'image' }))
+    expect(made.size).toBe(0)
+    const inside = step(card('d', { x: 30, y: 250, w: 108, h: 40, type: 'image' }))
+    expect(inside.get('d')).toMatchObject({ x: 22, w: 270, h: 100 })
+    expect(inside.get('z')!.h).toBe(66 + 4 * 112 - 12 + 22)
+  })
+  it('leaves others alone', () => {
+    expect(step(card('d', { x: 900 })).size).toBe(0)
+  })
+  it('takes its cards with it', () => {
+    const made = step({ ...zone, x: 1000 }, ...three.map((c) => ({ ...c, x: c.x + 1000 })))
+    expect(made.get('b')).toMatchObject({ x: 1022, y: 178 })
   })
 })
 

@@ -10,6 +10,7 @@ import { tasksIn } from './board/text'
 import { coloursOf } from './board/paint'
 import type { Card } from './data/model'
 import { isBoard, planOf } from './bring/files'
+import { isColumn } from './board/columns'
 import { asCsv, naturalWidth, pastedTable } from './board/table'
 import { had } from './bring/pictures'
 import { countOf, fill, put, type Plan, type PlannedWall } from './bring/plan'
@@ -824,6 +825,16 @@ export function Shell({
                 </Button>
               </>
             )}
+            {mayEdit && one?.type === 'zone' && (
+              <Button icon="column" aria-pressed={isColumn(one)} onClick={() => board.turnColumn()}>
+                {t.column}
+              </Button>
+            )}
+            {mayEdit && chosen.length > 1 && (
+              <Button icon="column" onClick={() => board.addColumn(t.column)}>
+                {t.column}
+              </Button>
+            )}
             {mayEdit && chosen.length > 1 && (
               <Button icon="zone" onClick={() => board.addZone(t.zoneTitle)}>
                 {t.group}
@@ -874,9 +885,10 @@ export function Shell({
                 <Button icon="wall" onClick={() => board?.addWall(t.newWall)}>
                   {t.wall}
                 </Button>
-                <Button icon="zone" onClick={() => board?.addZone(t.zoneTitle)}>
-                  {t.zone}
+                <Button icon="column" onClick={() => board?.addColumn(t.column)}>
+                  {t.column}
                 </Button>
+                <Button icon="zone" label={t.zone} onClick={() => board?.addZone(t.zoneTitle)} />
                 {!phone && <Button icon="table" label={t.table} onClick={() => board?.addTable()} />}
                 {!phone && <Button icon="heading" label={t.headline} onClick={() => write('big')} />}
                 <Button icon="pen" label={t.draw} aria-pressed={board?.pen} onClick={() => board?.setPen(!board.pen)} />

@@ -1,3 +1,4 @@
+import { COLUMN, EDGE, GAP, TITLE } from '../board/columns'
 import { heightOfCard, inside, isWords, rectOf } from '../board/geometry'
 import type { Added } from '../data/pictures'
 import type { Card } from '../data/model'
@@ -58,10 +59,6 @@ export interface Had {
   pictures: Map<string, Added>
   files: Map<string, Partial<Card>>
 }
-
-const HEAD = 60
-const EDGE = 16
-const GAP = 12
 
 /** A plan on a store, as one step. With a place, the first wall gets a card there; without one it stands alone. A
  * picture that could not be had leaves its address, so that nothing goes missing in silence. */
@@ -175,12 +172,13 @@ export function laidOut(all: Made[]): Made[] {
   }
   const stand = (key: string) => {
     const zone = at.get(key)!.card
-    let y = zone.y + HEAD
+    let y = zone.y + TITLE
     for (const { card } of columns.get(key)!) {
       Object.assign(card, { x: zone.x + EDGE, y })
       y += heightOfCard({ ...card }) + GAP
     }
     zone.h = Math.max(120, Math.round(y - GAP + EDGE - zone.y))
+    zone.size = COLUMN
   }
   for (const key of columns.keys()) stand(key)
 

@@ -38,6 +38,13 @@ the line. Select a line to give it a name.
 Select some cards and press **Section**: they get a frame with a name, and move together. Sections are also the titles of
 the page on a phone, and the steps of a [presentation](sharing.md#present).
 
+## Columns
+
+Press **Column** for a section that keeps its cards in order: one under the other, as wide as the column. Drag a card into
+it and the others make room; drag it to the next column and the gap closes. With a card of a column selected,
+<kbd>N</kbd> writes the next one, and the arrows up and down change its place. Select some cards, or a section, and press
+**Column** to make one of them; press it again and it is a section where you place cards as you like.
+
 ## Walls inside walls
 
 Press **Wall** to put one on the wall. Zoom into it, or double-click it, and you are inside. Zoom out, or press

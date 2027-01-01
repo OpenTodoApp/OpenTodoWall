@@ -1,5 +1,6 @@
 import type { Card } from '../data/model'
 import { hueOf } from './colour'
+import { isColumn, settled } from './columns'
 import { bounds, clamp, heightOfCard, inside, reading, rectOf, type Rect } from './geometry'
 
 export type Order = 'reading' | 'colour'
@@ -39,6 +40,16 @@ const areaOf = (cards: Card[]) => cards.reduce((sum, c) => sum + (c.w + GAP) * (
  * and drawings stay where the person put them, unless they are chosen. */
 export function tidy(all: Card[], chosen: Card[], order: Order): Card[] {
   const fill = (zone: Card, cards: Card[], x: number, y: number, w: number): Card[] => {
+    if (isColumn(zone)) {
+      // By colour the order is another; as one reads, it is the one it has.
+      const one = order === 'colour' ? pack(cards, order, x + SIDE, y + TITLE, WIDTH).cards : cards
+      const moved = one.map((c) => ({
+        ...c,
+        x: c.x + (order === 'colour' ? 0 : x - zone.x),
+        y: c.y + (order === 'colour' ? 0 : y - zone.y),
+      }))
+      return [...settled([], new Map([{ ...zone, x, y }, ...moved].map((c) => [c.id, c]))).values()]
+    }
     const p = pack(cards, order, x + SIDE, y + TITLE, w - 2 * SIDE)
     return [{ ...zone, x, y, w, h: Math.max(140, p.bottom - y + SIDE) }, ...p.cards]
   }
@@ -64,7 +75,8 @@ export function tidy(all: Card[], chosen: Card[], order: Order): Card[] {
   }
   // The zones stand side by side, each as wide as what is in it asks for, in rows as long as the wall is wide.
   const at: Rect = bounds(rows.map(rectOf))
-  const wide = lots.map((l) => {
+  const wide = lots.map((l, i) => {
+    if (isColumn(rows[i])) return rows[i]!.w
     const n = clamp(Math.ceil(Math.sqrt(l.length)), 1, 6)
     return n * WIDTH + (n - 1) * GAP + 2 * SIDE
   })

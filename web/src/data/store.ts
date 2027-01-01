@@ -1,6 +1,16 @@
 import { Clock, newID } from './clock'
 import type { DB } from './db'
-import { State, type Card, type Change, type Kind, type Comment, type Line, type Value, type Wall } from './model'
+import {
+  newCard,
+  State,
+  type Card,
+  type Change,
+  type Kind,
+  type Comment,
+  type Line,
+  type Value,
+  type Wall,
+} from './model'
 
 type Write = { kind: Kind; entity: string; field: string; value: Value }
 type Fields<T> = Partial<Omit<T, 'id'>>
@@ -50,6 +60,9 @@ export class Store {
   version = 0
   /** Told after this device wrote something. */
   onWrite: () => void = () => {}
+  /** Adds to a step what follows from it: the places of what is in a column (board/columns.ts). */
+  settle: (d: Draft) => void = () => {}
+  blank = newCard
   private listeners = new Set<() => void>()
   private undos: Step[] = []
   private redos: Step[] = []
@@ -109,6 +122,7 @@ export class Store {
   edit(make: (d: Draft) => void, join = false) {
     const draft = new Draft()
     make(draft)
+    this.settle(draft)
     const last = new Map<string, Write>()
     for (const w of draft.writes) last.set(`${w.entity} ${w.field}`, w)
     const after = [...last.values()].filter((w) => !same(this.state.value(w.kind, w.entity, w.field), w.value))

@@ -714,9 +714,10 @@ func (s *Server) comment(ctx context.Context, in struct{ Card, Text, By string }
 // rather than too short, so that cards do not lie on one another.
 
 const (
-	gap      = 20
-	edge     = 22 // from a section's edge to its cards
-	headline = 66 // room for a section's name
+	gap       = 20
+	columnGap = 12 // between the cards of a column (web/src/board/columns.ts)
+	edge      = 22 // from a section's edge to its cards
+	headline  = 66 // room for a section's name
 )
 
 func heightOf(c *thing) float64 {
@@ -821,6 +822,18 @@ func intoSection(cards, fresh []*thing, wall, name string) ([]store.Written, err
 			if inside(zone, c) {
 				y = max(y, c.Y+heightOf(c)+gap)
 			}
+		}
+		if zone.Size == "column" {
+			// As the app keeps them: one under the other, as wide as the column.
+			y += columnGap - gap
+			if y < zone.Y+headline {
+				y = zone.Y + headline
+			}
+			for _, c := range fresh {
+				c.X, c.Y, c.W = zone.X+edge, y, zone.W-2*edge
+				y += heightOf(c) + columnGap
+			}
+			return []store.Written{{Kind: "card", ID: zone.id, Fields: shape{"h": int(y - columnGap + edge - zone.Y)}}}, nil
 		}
 		n := max(1, int((zone.W-2*edge+gap)/(cardWidth+gap)))
 		for _, c := range fresh {

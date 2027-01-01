@@ -15,7 +15,7 @@ The boards inside it come too, up to 300. To bring everything, do it once for ea
 | On Milanote | On Wall |
 | --- | --- |
 | Board | Wall |
-| Column | Section, with its cards in order |
+| Column | Column |
 | Note, document | Note. Colours become the closest of Wall's |
 | To-do list | Note with boxes to tick; a day goes after the words |
 | Picture, drawing | Picture, kept on your server |

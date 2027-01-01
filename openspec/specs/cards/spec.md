@@ -46,6 +46,25 @@ What lies in a section SHALL move with it.
 - **WHEN** the person drags a section by its name
 - **THEN** the cards in it keep their places in it
 
+### Requirement: Columns
+
+A section MAY be a column: its cards SHALL stand one under the other, as wide as it, and it SHALL be as tall as they need. A card dropped, written or pasted in it SHALL take the place it is dropped at, or the one after the card selected, and the others SHALL make room while it is held over them. Growing, shrinking, moving or deleting a card SHALL move those under it, in the same step. A section SHALL become a column and a column a section, with its cards.
+
+#### Scenario: Another order
+
+- **WHEN** the person drags a card between two cards of a column
+- **THEN** the cards under it move down, and one undo puts all of them back
+
+#### Scenario: From column to column
+
+- **WHEN** the person drags a card from a column to another
+- **THEN** the first closes the gap, and the second makes room
+
+#### Scenario: A note gets longer
+
+- **WHEN** the person writes another line in a card of a column
+- **THEN** the cards under it move down while they write
+
 ### Requirement: Tidy up
 
 Tidying SHALL put the chosen cards, or the whole wall, in columns where none lies on another, in reading order or by colour, and keep each card in its section.

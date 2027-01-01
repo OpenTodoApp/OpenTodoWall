@@ -5,6 +5,10 @@ until 1.0, a new 0.x may need a step, and it is written here.
 
 ## Unreleased
 
+- **Columns:** sections that keep their cards one under the other. Drag a card in and the others make room; a note that
+  grows moves those under it. Columns from Milanote stay columns.
+- Drag a card to the edge of the window and the wall moves on. Cards glide to their places.
+
 ## 0.1.0 - 2026-12-31
 
 - **Your wall.** Notes, lists, headlines, pictures, colours, links, drawings, sections and walls inside walls, on a

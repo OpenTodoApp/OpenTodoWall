@@ -4,6 +4,7 @@ import { DB } from './data/db'
 import { Pictures } from './data/pictures'
 import { Store } from './data/store'
 import { Sync } from './data/sync'
+import { keepColumns } from './board/columns'
 import { remeasure } from './board/text'
 import { Gate } from './Gate'
 import { GuestGate } from './GuestGate'
@@ -37,6 +38,7 @@ async function openSession(
   }
   await db.setAbout('me', me)
   const store = await Store.open(db)
+  keepColumns(store)
   const pictures = new Pictures(db, its.base)
   await pictures.start()
   // The text is measured to be drawn, so its typeface must be here first.

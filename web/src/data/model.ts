@@ -96,7 +96,7 @@ const newComment = (id: string): Comment => ({
   done: false,
   gone: false,
 })
-const newCard = (id: string): Card => ({
+export const newCard = (id: string): Card => ({
   id,
   wall: '',
   type: 'note',
