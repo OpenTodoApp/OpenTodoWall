@@ -152,7 +152,7 @@ struct HomeView: View {
                         HStack(spacing: 12) {
                             CardPicture(session: session, card: f.card).frame(width: 56, height: 56).clipShape(.rect(cornerRadius: 10))
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(f.text.isEmpty ? Words.name(f.card.type) : f.text).lineLimit(2).multilineTextAlignment(.leading)
+                                Text(f.said.isEmpty ? Words.name(f.card.type) : f.said).lineLimit(2).multilineTextAlignment(.leading)
                                 Text(store.trail(f.card.wall).map { Words.title(store.title($0)) }.joined(separator: " › "))
                                     .font(.caption).foregroundStyle(Color.muted).lineLimit(1)
                             }

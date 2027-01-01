@@ -166,6 +166,10 @@ struct SetupView: View {
             run {
                 do {
                     let status = try await api.status()
+                    if status.demo {
+                        let (api, person) = try await api.demo()
+                        return await model.enter(api, person, demo: true)
+                    }
                     step = status.setup ? .first : .signIn
                     try? await Task.sleep(for: .seconds(0.35))
                     field = status.setup ? .code : .email

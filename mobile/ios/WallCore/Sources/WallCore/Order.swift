@@ -121,6 +121,9 @@ public struct Found: Identifiable {
     public var card: Card
     public var text: String
     public var id: String { card.id }
+
+    /// The words alone, without the marks of headings and lists.
+    public var said: String { written(text).map { styleOf($0).words }.filter { !$0.isEmpty }.joined(separator: "\n") }
 }
 
 extension Store {
