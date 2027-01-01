@@ -248,6 +248,19 @@ describe('sync', () => {
     expect(at.log.filter((c) => c.field === 'text').map((c) => c.value)).toEqual(['good', 'fine'])
     expect(await a.db.outbox(9)).toEqual([])
   })
+  it('keeps what a full link does not take, and still hears the others', async () => {
+    const at = server()
+    const [a, b] = [await device(), await device()]
+    b.edit((d) => d.add('card', { wall: 'w', text: 'theirs' }))
+    await connect(b, at).run()
+    at.refuse = () => 'full'
+    a.edit((d) => d.add('card', { wall: 'w', text: 'mine' }))
+    const s = connect(a, at)
+    await s.run()
+    expect(s.state).toBe('full')
+    expect(texts(a).sort()).toEqual(['mine', 'theirs'])
+    expect((await a.db.outbox(9)).length).toBeGreaterThan(0)
+  })
   it('stamps its changes again when its clock runs ahead', async () => {
     const at = server()
     const a = await device()

@@ -151,7 +151,7 @@ export function Side({
             {others.length > 0 && (
               <nav className="others" aria-label={t.yourApps}>
                 {named(others).map((a) => (
-                  <a key={a.url} href={a.url} referrerPolicy="no-referrer" aria-label={a.name} title={a.name}>
+                  <a key={a.url} href={a.url} referrerPolicy="no-referrer" aria-label={a.name} data-tip={a.name}>
                     <Mark app={a.app} />
                   </a>
                 ))}

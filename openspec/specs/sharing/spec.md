@@ -56,3 +56,13 @@ A link to view SHALL change nothing; a link to comment SHALL only write comments
 
 - **WHEN** more than 1 GB of pictures came through one link
 - **THEN** it takes no more
+
+#### Scenario: Words without end
+
+- **WHEN** more than 100 MB of changes came through one link
+- **THEN** it takes no more, the guest reads that the link is full, and what they wrote stays on their device
+
+#### Scenario: A crowd
+
+- **WHEN** 200 windows are open on a wall through one link
+- **THEN** another one opens the wall but does not hear what changes, and the owner and other links are as before

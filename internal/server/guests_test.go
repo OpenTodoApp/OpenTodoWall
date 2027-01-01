@@ -217,6 +217,41 @@ func TestGuestEdits(t *testing.T) {
 	}
 	r.want(g.do("PUT", "/pictures/"+hash, string(png)), 413, "full")
 	r.want(g.do("PUT", "/files/"+named("more"), "more"), 413, "full")
+	// Words are counted apart, those of whoever may only comment too.
+	yes("card", "guest4", map[string]any{"text": "still words"})
+	said := r.guest("shared", "comment")
+	r.want(said.do("POST", "/changes", r.set("comment", "said1", map[string]any{"wall": "shared", "card": "note1", "text": "hello"})), 204, "")
+	if ok, err := r.app.Store.ShareWritten(t.Context(), strings.TrimPrefix(said.at, "/api/v1/g/"), maxShareWritten-1000, maxShareWritten); err != nil || !ok {
+		t.Fatal(ok, err)
+	}
+	r.want(said.do("POST", "/changes", r.set("comment", "said2", map[string]any{"wall": "shared", "card": "note1", "text": "again"})), 413, "full")
+	yes("card", "guest4", map[string]any{"text": "others go on"})
+}
+
+func TestACrowdThroughOneLink(t *testing.T) {
+	r := signedInRig(t)
+	r.walls()
+	one, other := &visitor{share: &store.Share{ID: "one"}}, &visitor{share: &store.Share{ID: "other"}}
+	for range maxListening {
+		if _, ok := r.app.listens(one); !ok {
+			t.Fatal("no room")
+		}
+	}
+	if _, ok := r.app.listens(one); ok {
+		t.Fatal("room for ever")
+	}
+	if leave, ok := r.app.listens(other); !ok {
+		t.Fatal("another link has room of its own")
+	} else if leave(); r.app.present.listening["other"] != 0 {
+		t.Fatal("still counted")
+	}
+	for i := range maxPresent + 5 {
+		r.app.present.come(presentKey(one, fmt.Sprint(i)), "Guest")
+	}
+	r.app.present.come(presentKey(&visitor{}, "me"), "Ada")
+	if len(r.app.present.all) != maxPresent+1 {
+		t.Fatal("the owner is not seen in a crowd")
+	}
 }
 
 func TestComments(t *testing.T) {
