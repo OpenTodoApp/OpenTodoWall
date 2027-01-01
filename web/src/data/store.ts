@@ -247,6 +247,11 @@ export class Store {
     return Object.fromEntries(Object.entries(c).filter(([k, v]) => always.includes(k) || !same(plain[k], v)))
   }
 
+  /** What a line like this one is made with, but for where it goes. */
+  likeLine({ text, color, style, ends }: Line): Partial<Line> {
+    return { text, ...(color && { color }), ...(style && { style }), ...(ends && { ends }) }
+  }
+
   /** A copy of a wall with all that is on it, the walls in it too; what was said about it stays with the first. */
   copyWall(d: Draft, wall: string, title = this.state.walls.get(wall)?.title ?? '', seen: string[] = []): string {
     const copy = d.add('wall', { title })
@@ -258,7 +263,7 @@ export class Store {
     }
     for (const l of this.linesOf(wall)) {
       const [a, b] = [now.get(l.a), now.get(l.b)]
-      if (a && b) d.add('line', { wall: copy, a, b, text: l.text })
+      if (a && b) d.add('line', { ...this.likeLine(l), wall: copy, a, b })
     }
     return copy
   }

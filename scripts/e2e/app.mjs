@@ -527,6 +527,26 @@ try {
     await page.waitForTimeout(400)
     check('and one undo brings it back with its line', (await on(pairs)).cards.length === 2 && (await on(pairs)).lines.length === 1)
 
+    {
+      // In the middle of the curve between the two cards
+      const mid = await page.evaluate((w) => {
+        const [l] = window.store.linesOf(w)
+        const box = (id) => document.querySelector(`[data-id="${id}"]`).getBoundingClientRect()
+        const [a, b] = [box(l.a), box(l.b)]
+        return { x: (a.right + b.left) / 2, y: (a.y + a.height / 2 + b.y + b.height / 2) / 2 }
+      }, pairs)
+      await page.mouse.click(mid.x, mid.y)
+      await page.getByRole('button', { name: 'Red', exact: true }).click()
+      await page.getByRole('button', { name: 'Dashed' }).click()
+      await page.getByRole('button', { name: 'One arrow' }).click()
+      await shot(page, 'line')
+      const [l] = await page.evaluate((w) => window.store.linesOf(w), pairs)
+      check('a line has a colour, dashes and two arrows', l.color === 'red' && l.style === 'dashed' && l.ends === 'both' && l.text === 'then', l)
+      await page.getByRole('button', { name: 'The other way' }).click()
+      check('and goes the other way', (await page.evaluate((w) => window.store.linesOf(w)[0].a, pairs)) === l.b)
+      await page.mouse.click(400, 650)
+    }
+
     await pick(pairs)
     await page.keyboard.press('Control+k')
     await page.keyboard.type('move to')

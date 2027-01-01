@@ -57,7 +57,8 @@ To move cards to another wall, drop them on its card, or press <kbd>⌘K</kbd> a
 ## Connect cards
 
 Select a card and drag the handle beside it to another one. Let go over the empty wall, and a new note is there at the end of
-the line. Select a line to give it a name.
+the line. Select a line to give it a name and a
+colour, to make it dashed, to choose its arrows or to turn it the other way.
 
 ## Sections
 

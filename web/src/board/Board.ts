@@ -533,7 +533,7 @@ export class Board {
       if (!from) return
       const to = drag.over ? this.rect(drag.over) : { ...drag.to, w: 0, h: 0 }
       if (drag.over) this.ring(g, to, 10)
-      paintLine(this.brush(g), { text: '' }, this.rect(from), to, true)
+      paintLine(this.brush(g), { text: '', color: '', style: '', ends: '' }, this.rect(from), to, true)
     }
   }
 
@@ -2183,6 +2183,16 @@ export class Board {
   nameLine(text: string) {
     const { line } = this
     if (line) this.store.edit((d) => d.line(line, { text: text.trim() }))
+  }
+  /** How the line selected looks. */
+  drawLine(look: Partial<Pick<Line, 'color' | 'style' | 'ends'>>) {
+    const { line } = this
+    if (line && !this.fixed) this.store.edit((d) => d.line(line, look))
+  }
+  /** The line selected goes the other way. */
+  turnLine() {
+    const l = this.lineNow
+    if (l && !this.fixed) this.store.edit((d) => d.line(l.id, { a: l.b, b: l.a }))
   }
   get lineNow(): Line | undefined {
     return this.line ? this.source.lines(this.wall).find((l) => l.id === this.line) : undefined

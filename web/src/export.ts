@@ -103,9 +103,17 @@ export async function asCanvas(wall: string, source: Source, pictures: Pictures)
           ...PAPERS[c.color],
         })
     }
-    const edges = source
-      .lines(id)
-      .map((l) => ({ id: l.id, fromNode: l.a, toNode: l.b, ...(l.text ? { label: l.text } : {}) }))
+    const edges = source.lines(id).map((l) => ({
+      id: l.id,
+      fromNode: l.a,
+      toNode: l.b,
+      ...(l.text && { label: l.text }),
+      ...(HEX[l.color] && l.color && { color: HEX[l.color] }),
+      ...(l.ends === 'both' && { fromEnd: 'arrow' }),
+      ...(l.ends === 'none' && { toEnd: 'none' }),
+      // Not in the format: another app passes over it.
+      ...(l.style && { style: l.style }),
+    }))
     files.set(nameOf(id), new TextEncoder().encode(JSON.stringify({ nodes, edges }, null, 2)))
   }
   return zip(files)

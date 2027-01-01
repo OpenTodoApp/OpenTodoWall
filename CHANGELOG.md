@@ -15,6 +15,7 @@ until 1.0, a new 0.x may need a step, and it is written here.
 - **Copy, cut and paste cards** between walls and tabs, with their lines, sections and the walls inside them; in another app
   they are text. Drop cards on a wall to move them there, or choose it by its name (**Move to a wall**).
 - **A menu where the pointer is:** the right button, or a finger that stays, on a card or on the wall.
+- **Lines** have colours, dashes, and an arrow at one end, at both or at none. Obsidian reads and writes them too.
 - **Arrange:** line cards up, give them the same room, put them in front or behind (<kbd>]</kbd> and <kbd>[</kbd>), and lock
   one so that it stays: a background, a floor plan.
 - **A better pen:** six colours, three widths, a highlighter and an eraser (<kbd>E</kbd>); with <kbd>Shift</kbd> the line is

@@ -61,6 +61,12 @@ export interface Line {
   a: string
   b: string
   text: string
+  /** A colour of the pens, '' for the one lines have. */
+  color: string
+  /** 'dashed', or '' for a whole line. */
+  style: string
+  /** Where its arrows are: '' at the end, 'both', or 'none'. */
+  ends: string
   gone: boolean
 }
 
@@ -94,7 +100,17 @@ export interface Change {
 }
 
 const newWall = (id: string): Wall => ({ id, title: '', pinned: false, gone: false })
-const newLine = (id: string): Line => ({ id, wall: '', a: '', b: '', text: '', gone: false })
+const newLine = (id: string): Line => ({
+  id,
+  wall: '',
+  a: '',
+  b: '',
+  text: '',
+  color: '',
+  style: '',
+  ends: '',
+  gone: false,
+})
 const newComment = (id: string): Comment => ({
   id,
   wall: '',

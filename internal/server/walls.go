@@ -48,7 +48,7 @@ func (s *Server) wallRoutes() {
 var schema = map[string]map[string]bool{
 	"wall": fields("title", "gone", "pinned"),
 	"card": fields("wall", "type", "x", "y", "w", "h", "z", "gone", "text", "color", "picture", "colors", "url", "to", "path", "size", "task", "done", "due", "file", "crop", "caption", "locked", "stroke"),
-	"line": fields("wall", "a", "b", "text", "gone"),
+	"line": fields("wall", "a", "b", "text", "color", "style", "ends", "gone"),
 	// guest is the server's to say; when is the time it was written, in milliseconds.
 	"comment": fields("wall", "card", "text", "by", "when", "done", "gone", "guest"),
 }

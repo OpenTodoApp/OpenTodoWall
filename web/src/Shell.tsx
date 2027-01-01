@@ -669,7 +669,7 @@ export function Shell({
     ]),
     [() => free() || (writes && !page && !!board?.line), t.delete, 'trash', remove, 'delete'],
     [writes && !page, t.selectAll, 'zone', () => board?.selectAll(), MOD + 'a'],
-    [writes && store.canUndo, t.undo, 'undo', () => board?.undo(), MOD + 'z'],
+    [writes && store.canUndo, t.undo, 'undo', () => (setToast(null), board?.undo()), MOD + 'z'],
     [writes && store.canRedo, t.redo, 'redo', () => board?.undo(true)],
     [onWall && !page, t.wholeWall, 'map', () => void board?.fit(), '0'],
     [onWall && !page, t.zoomIn, 'plus', () => board?.zoomBy(1.3), '+'],
@@ -1189,7 +1189,7 @@ export function Shell({
           </div>
         )}
         {line && spot && !page && !home && mayEdit && (
-          <div className="float line-bar" style={{ left: spot.x, top: spot.y }}>
+          <div className="float line-bar" style={{ '--x': `${spot.x}px`, top: spot.y } as React.CSSProperties}>
             <input
               key={line.id}
               defaultValue={line.text}
@@ -1202,6 +1202,33 @@ export function Shell({
               }
             />
             <Button icon="trash" label={t.delete} onClick={remove} />
+            <div role="group">
+              {INKS.map((ink) => (
+                <button
+                  key={ink}
+                  type="button"
+                  className={`dot ink ink-${ink}`}
+                  aria-label={t.inks[ink]}
+                  title={t.inks[ink]}
+                  aria-pressed={line.color === ink}
+                  onClick={() => board!.drawLine({ color: ink })}
+                />
+              ))}
+              <Button
+                icon="dashed"
+                label={t.dashed}
+                aria-pressed={line.style === 'dashed'}
+                onClick={() => board!.drawLine({ style: line.style ? '' : 'dashed' })}
+              />
+              <Button
+                icon={line.ends === 'both' ? 'both' : line.ends === 'none' ? 'none' : 'send'}
+                label={t.ends[line.ends] ?? t.ends['']}
+                onClick={() =>
+                  board!.drawLine({ ends: line.ends === 'both' ? 'none' : line.ends === 'none' ? '' : 'both' })
+                }
+              />
+              <Button icon="turn" label={t.turnLine} onClick={() => board!.turnLine()} />
+            </div>
           </div>
         )}
 

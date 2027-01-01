@@ -155,6 +155,15 @@ Tidying SHALL put the chosen cards, or the whole wall, in columns where none lie
 - **WHEN** the person undoes it
 - **THEN** every card is back where it was
 
+### Requirement: Lines
+
+A line between two cards SHALL have a name, one of the colours of the pens, be whole or dashed, and have an arrow at its end, at both or at none; it SHALL be turned the other way. It SHALL look the same on the wall, in a small wall, in a picture and on a copy. JSON Canvas SHALL carry its colour and arrows both ways.
+
+#### Scenario: A weak tie
+
+- **WHEN** the person selects a line, makes it red and dashed and takes its arrows away
+- **THEN** it is so on every device, and each step is undone on its own
+
 ### Requirement: Undo
 
 One undo SHALL take back one thing the person did, however many cards it touched.

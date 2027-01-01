@@ -15,6 +15,7 @@ import {
   PAD,
   rectOf,
   wordsOf,
+  type Point,
   type Rect,
 } from './geometry'
 import { INKS, MARKER, widthOfInk } from './ink'
@@ -91,22 +92,45 @@ export function paintZone({ g, colours }: Brush, c: Card, r: Rect, title = true)
   g.restore()
 }
 
-export function paintLine({ g, colours }: Brush, l: Pick<Line, 'text'>, a: Rect, b: Rect, on = false) {
+export function paintLine(
+  { g, colours }: Brush,
+  l: Pick<Line, 'text' | 'color' | 'style' | 'ends'>,
+  a: Rect,
+  b: Rect,
+  on = false,
+) {
   const c = curve(a, b)
-  g.strokeStyle = g.fillStyle = on ? colours.accent : colours.muted
-  g.lineWidth = on ? 3 : 2.2
+  const [cos, sin] = [Math.cos(c.turn), Math.sin(c.turn)]
+  // An arrow takes the place of the end of the line.
+  const back = (p: Point, k: number) => ({ x: p.x - cos * 8 * k, y: p.y - sin * 8 * k })
+  const from = l.ends === 'both' ? back(c.from, -1) : c.from
+  const to = l.ends === 'none' ? c.to : back(c.to, 1)
   g.lineCap = 'round'
   g.beginPath()
-  g.moveTo(c.from.x, c.from.y)
-  const back = { x: c.to.x - Math.cos(c.turn) * 8, y: c.to.y - Math.sin(c.turn) * 8 }
-  g.bezierCurveTo(c.c1.x, c.c1.y, c.c2.x, c.c2.y, back.x, back.y)
+  g.moveTo(from.x, from.y)
+  g.bezierCurveTo(c.c1.x, c.c1.y, c.c2.x, c.c2.y, to.x, to.y)
+  if (on) {
+    // Selected, it keeps its colour and shines.
+    g.strokeStyle = colours.accent
+    g.lineWidth = 9
+    g.globalAlpha *= 0.3
+    g.stroke()
+    g.globalAlpha /= 0.3
+  }
+  g.strokeStyle = g.fillStyle = colours.ink[l.color] ?? (on ? colours.accent : colours.muted)
+  g.lineWidth = on ? 3 : 2.2
+  if (l.style === 'dashed') g.setLineDash([7, 7])
   g.stroke()
-  const [cos, sin] = [Math.cos(c.turn), Math.sin(c.turn)]
-  g.beginPath()
-  g.moveTo(c.to.x, c.to.y)
-  g.lineTo(c.to.x - cos * 10 + sin * 6, c.to.y - sin * 10 - cos * 6)
-  g.lineTo(c.to.x - cos * 10 - sin * 6, c.to.y - sin * 10 + cos * 6)
-  g.fill()
+  g.setLineDash([])
+  const arrow = (p: Point, k: number) => {
+    g.beginPath()
+    g.moveTo(p.x, p.y)
+    g.lineTo(p.x - k * (cos * 10 - sin * 6), p.y - k * (sin * 10 + cos * 6))
+    g.lineTo(p.x - k * (cos * 10 + sin * 6), p.y - k * (sin * 10 - cos * 6))
+    g.fill()
+  }
+  if (l.ends !== 'none') arrow(c.to, 1)
+  if (l.ends === 'both') arrow(c.from, -1)
   if (!l.text) return
   g.font = `500 13px ${FONT}`
   g.textAlign = 'center'

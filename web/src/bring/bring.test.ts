@@ -1,5 +1,6 @@
 // @vitest-environment node
 import 'fake-indexeddb/auto'
+import { canvasWall } from './canvas'
 import { deflateRawSync } from 'node:zlib'
 import { beforeAll, expect, it } from 'vitest'
 import { DB } from '../data/db'
@@ -298,6 +299,25 @@ it('finds the nearest paper', () => {
     '',
   ])
   expect(plain('**a** and `b` 2*3*4 [x](https://e.example)')).toBe('**a** and b 2*3*4 [x](https://e.example)')
+})
+
+it('keeps how a line looks, and turns the one with its arrow at the beginning', () => {
+  const ends = [{}, { fromEnd: 'arrow' }, { toEnd: 'none' }, { fromEnd: 'arrow', toEnd: 'none' }]
+  const wall = canvasWall(
+    canvas(
+      [],
+      ends.map((e) => ({ fromNode: 'n', toNode: 'p', color: '1', style: 'dashed', ...e })),
+    ),
+    'w',
+    () => null,
+  )
+  expect(wall.lines.map((l) => [l.a, l.ends])).toEqual([
+    ['n', ''],
+    ['n', 'both'],
+    ['n', 'none'],
+    ['p', ''],
+  ])
+  expect(wall.lines[0]).toMatchObject({ color: 'red', style: 'dashed' })
 })
 
 it('begins from a template, and copies a wall with the walls in it', async () => {

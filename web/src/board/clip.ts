@@ -108,7 +108,7 @@ export function copy(store: Store, d: Draft, cards: Card[], wall: string, at: Po
   })
   for (const l of store.state.lines.values()) {
     const [a, b] = [now.get(l.a), now.get(l.b)]
-    if (!l.gone && a && b) d.add('line', { wall, a, b, text: l.text })
+    if (!l.gone && a && b) d.add('line', { ...store.likeLine(l), wall, a, b })
   }
   return [...now.values()]
 }
