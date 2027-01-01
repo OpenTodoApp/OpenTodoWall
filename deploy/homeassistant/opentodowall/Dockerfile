@@ -1,6 +1,6 @@
 # Written by scripts/deploy.mjs.
 # The app's own image has no shell, and the options of an add-on are read by one.
-FROM ghcr.io/opentodoapp/opentodowall:0.1.0 AS app
+FROM ghcr.io/opentodoapp/opentodowall:0.2.0 AS app
 
 FROM ghcr.io/home-assistant/base:3.24
 # The system packages' fixes since the base image was built.

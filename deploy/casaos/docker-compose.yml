@@ -10,7 +10,7 @@ services:
     volumes:
       - /DATA/AppData/$AppID/data:/data
   opentodowall:
-    image: ghcr.io/opentodoapp/opentodowall:0.1.0
+    image: ghcr.io/opentodoapp/opentodowall:0.2.0
     container_name: opentodowall
     depends_on:
       opentodowall-init:
@@ -87,7 +87,7 @@ x-casaos:
   architectures:
     - amd64
     - arm64
-  version: "0.1.0"
+  version: "0.2.0"
   website: https://github.com/OpenTodoApp/OpenTodoWall
   repo: https://github.com/OpenTodoApp/OpenTodoWall
   support: https://github.com/OpenTodoApp/OpenTodoWall/issues
