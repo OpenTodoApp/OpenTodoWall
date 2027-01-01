@@ -346,6 +346,23 @@ describe('sync', () => {
     expect(s.state).toBe('saved')
     s.stop()
   })
+  it('sends a picture again that was refused while room was made', async () => {
+    const at = server()
+    const a = await device()
+    let first = true
+    const s = connect(a, at)
+    s.api.sendPicture = (async (hash: string) => {
+      if (!first) return void at.sent.push(hash)
+      first = false
+      s.roomier()
+      throw new Refusal('no_room')
+    }) as unknown as API['sendPicture']
+    await a.db.addPicture({ hash: 'h', file: new Blob(), small: new Blob() })
+    await s.run()
+    expect(at.sent).toContain('h')
+    expect(s.state).toBe('saved')
+    s.stop()
+  })
   it('keeps what waits when the person was signed out', async () => {
     const at = server()
     const a = await device()

@@ -140,14 +140,18 @@ export class Sync {
 
   /** The server's space is full: until this time what waits is not sent again. */
   private noRoom = 0
+  /** How often there came to be room: an answer to what was sent before that is an old one. */
+  private raised = 0
   /** There may be room again. */
   roomier() {
     this.noRoom = 0
+    this.raised++
     void this.run()
   }
   private async pushFiles(pictures: boolean) {
     if (Date.now() < this.noRoom) return
     if (pictures) this.noRoom = 0
+    const { raised } = this
     for (const p of await this.store.db.pictures()) {
       if (!!p.small !== pictures) continue
       this.set('saving')
@@ -158,7 +162,10 @@ export class Sync {
         } else await this.api.sendFile(p.hash, p.file)
       } catch (e) {
         // No room now is not no for ever: the file waits here, and the words go on.
-        if (e instanceof Refusal && e.code === 'no_room') return void (this.noRoom = Date.now() + ROOM_AGAIN)
+        if (e instanceof Refusal && e.code === 'no_room') {
+          if (raised === this.raised) this.noRoom = Date.now() + ROOM_AGAIN
+          return
+        }
         if (!refused(e)) throw e // the server will never take it: the card stays without it
         this.onLost(p.hash)
       }
