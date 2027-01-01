@@ -690,6 +690,8 @@ Each version runs the ${d.name} release of the same number: ${repo}/releases
 FROM ${fixed} AS app
 
 FROM ghcr.io/home-assistant/base:3.24
+# The system packages' fixes since the base image was built.
+RUN apk upgrade --no-cache
 COPY --from=app /${id} /usr/bin/${id}
 COPY run.sh /run.sh
 ENV OTW_ADDR=:${port} OTW_DATA_DIR=/data

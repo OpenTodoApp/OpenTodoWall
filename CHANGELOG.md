@@ -59,6 +59,7 @@ until 1.0, a new 0.x may need a step, and it is written here.
   the wall. Any wall can be read as a page on a computer too: find it with <kbd>/</kbd>.
 - **On a phone** a wall read as a page no longer jumps while you scroll, which could make a tap miss its box.
 - **On a phone** the note you write stays above the keyboard, and iOS no longer zooms into it.
+- **Home Assistant:** the add-on installs the latest fixes of its system packages when it is built.
 
 ## 0.1.0 - 2026-12-31
 
