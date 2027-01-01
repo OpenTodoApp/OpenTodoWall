@@ -3,3 +3,4 @@ build/
 *.xcodeproj/
 *.xcarchive
 *.ipa
+Info.plist

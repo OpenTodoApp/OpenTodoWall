@@ -8,7 +8,7 @@ import WallCore
 final class Desk {
     let session: Session
     var store: Store { session.store }
-    fileprivate(set) var wall: String
+    private(set) var wall: String
     private(set) var selected: Set<String> = []
     private(set) var line: String?
     var pen = false { didSet { if pen { select([]) } } }

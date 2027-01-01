@@ -1,5 +1,6 @@
 import CoreGraphics
 import ImageIO
+import Observation
 import UIKit
 import WallCore
 
@@ -14,6 +15,12 @@ final class Pictures: @unchecked Sendable {
     /// Told on the main queue when a picture asked for has come, some at a time.
     @MainActor var onLoad: [ObjectIdentifier: () -> Void] = [:]
     @MainActor private var telling = false
+    /// Goes up with them, for the screens that draw walls.
+    @MainActor let come = Come()
+    @MainActor @Observable final class Come {
+        fileprivate(set) var times = 0
+        nonisolated init() {}
+    }
 
     init(_ files: FileStore) {
         self.files = files
@@ -69,6 +76,7 @@ final class Pictures: @unchecked Sendable {
         telling = true
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [self] in
             telling = false
+            come.times += 1
             for told in onLoad.values { told() }
         }
     }

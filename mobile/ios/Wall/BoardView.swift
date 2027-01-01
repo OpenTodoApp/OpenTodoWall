@@ -36,7 +36,7 @@ final class BoardView: UIView, UIGestureRecognizerDelegate, UITextViewDelegate, 
     private var colours: Colours
     private let queue = DispatchQueue(label: "board", qos: .userInteractive)
 
-    private var scene = Scene()
+    private var scene = Sight()
     private var sceneAt: (version: Int, wall: String) = (-1, "")
     private var painted: (cam: Camera, margin: Double)?
     private var painting = false
@@ -159,9 +159,9 @@ final class BoardView: UIView, UIGestureRecognizerDelegate, UITextViewDelegate, 
     private func box(_ c: Card) -> Box { shown[c.id] ?? c.box }
     private var content: Box { WallCore.bounds(cards.map(\.box)) }
 
-    private func sceneNow() -> Scene {
+    private func sceneNow() -> Sight {
         if sceneAt != (store.version, desk.wall) {
-            scene = Scene(store, desk.wall)
+            scene = Sight(store, desk.wall)
             sceneAt = (store.version, desk.wall)
         }
         return scene
@@ -224,7 +224,7 @@ final class BoardView: UIView, UIGestureRecognizerDelegate, UITextViewDelegate, 
         var size: CGSize
         var margin: Double
         var ratio: Double
-        var scene: Scene
+        var scene: Sight
         var wall: String
         /// The cards drawn elsewhere for now: moved, or written.
         var hidden: Set<String>
@@ -617,7 +617,6 @@ final class BoardView: UIView, UIGestureRecognizerDelegate, UITextViewDelegate, 
     /// What was lifted is part of the wall again: its layers go once the wall is drawn with it.
     private func land() {
         shown = [:]
-        era += 0
         dirty = true
         let layers = lifted.sublayers ?? []
         paint()

@@ -39,7 +39,7 @@ enum Typeface {
 }
 
 /// A wall and the walls in it at one moment, to be painted on any thread.
-struct Scene: @unchecked Sendable {
+struct Sight: @unchecked Sendable {
     struct Sheet {
         var title: String
         var cards: [Card]
@@ -70,6 +70,10 @@ struct Scene: @unchecked Sendable {
         for c in store.commentsOf(wall) where !c.done { said[c.card, default: 0] += 1 }
     }
     init() {}
+    /// A card by itself: only a card of a wall shows something else.
+    @MainActor init(_ store: Store, _ wall: String, only c: Card) {
+        if c.type == .wall { self.init(store, c.to) } else { self.init() }
+    }
 }
 
 struct Colours: @unchecked Sendable {
@@ -93,7 +97,7 @@ struct Painter {
     var scale: Double
     let colours: Colours
     let pictures: Pictures
-    let scene: Scene
+    let scene: Sight
 
     // MARK: Words
 
@@ -442,7 +446,7 @@ struct Painter {
     }
 
     /// A wall as it looks from afar, to fill a picture of this many pixels.
-    static func preview(_ scene: Scene, _ wall: String, width: Int, height: Int, pixels: Double, _ colours: Colours, _ pictures: Pictures) -> CGImage? {
+    static func preview(_ scene: Sight, _ wall: String, width: Int, height: Int, pixels: Double, _ colours: Colours, _ pictures: Pictures) -> CGImage? {
         guard let sheet = scene.sheets[wall], let g = canvas(width, height) else { return nil }
         g.setFillColor(colours.wall)
         g.fill(CGRect(x: 0, y: 0, width: width, height: height))

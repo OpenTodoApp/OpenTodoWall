@@ -1,0 +1,384 @@
+import SwiftUI
+import WallCore
+
+private struct Board: UIViewRepresentable {
+    let desk: Desk
+    let room: UIEdgeInsets
+    func makeUIView(context: Context) -> BoardView { BoardView(desk) }
+    func updateUIView(_ v: BoardView, context: Context) { v.room = room }
+    static func dismantleUIView(_ v: BoardView, coordinator: ()) { v.close() }
+}
+
+/// A wall, and what one does on it.
+struct BoardScreen: View {
+    let session: Session
+    let place: HomeView.Place
+    let home: () -> Void
+    @State private var desk: Desk
+    @State private var capture: Capture.Kind?
+    @State private var isPage = false
+    @State private var moving = false
+    @State private var deletingWall = false
+    @State private var finding = false
+    @State private var query = ""
+    @State private var said = false
+    @Environment(\.horizontalSizeClass) private var across
+
+    init(session: Session, place: HomeView.Place, home: @escaping () -> Void) {
+        (self.session, self.place, self.home) = (session, place, home)
+        _desk = State(initialValue: Desk(session, wall: place.wall))
+    }
+    private var store: Store { session.store }
+
+    var body: some View {
+        GeometryReader { room in
+            ZStack {
+                if isPage {
+                    PageView(session: session, desk: desk) { card in
+                        isPage = false
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { desk.board?.visit(desk.wall, card: card.id) }
+                    }
+                } else {
+                    Board(desk: desk, room: UIEdgeInsets(
+                        top: room.safeAreaInsets.top + 64, left: 16, bottom: room.safeAreaInsets.bottom + 76, right: 16))
+                        .ignoresSafeArea()
+                    if store.cardsOf(desk.wall).isEmpty, desk.writing == nil {
+                        Text("Add a note or a picture to begin.").foregroundStyle(Color.muted).allowsHitTesting(false)
+                    }
+                }
+                VStack(spacing: 0) {
+                    if finding { finder } else { top }
+                    Spacer()
+                    if !isPage, desk.writing == nil, !finding { bottom }
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+            }
+        }
+        .ignoresSafeArea(.keyboard)
+        .onChange(of: store.version) { desk.board?.changed() }
+        .onAppear {
+            session.look(at: desk.wall)
+            if let card = place.card { DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { desk.board?.visit(desk.wall, card: card) } }
+        }
+        .onDisappear { session.look(at: "") }
+        // Deleted on another device.
+        .onChange(of: store.isOpen(desk.wall)) { _, open in if !open { home() } }
+        .animation(.smooth(duration: 0.22), value: desk.selected.isEmpty)
+        .animation(.smooth(duration: 0.22), value: desk.writing == nil)
+        .animation(.smooth(duration: 0.22), value: desk.pen)
+        .animation(.smooth(duration: 0.22), value: finding)
+        .sheet(item: $capture) { kind in CaptureView(session: session, kind: kind, wall: desk.wall) { desk.put($0) } }
+        .sheet(item: $desk.table) { c in TableEditor(card: c, store: store) }
+        .sheet(item: $desk.talking) { c in TalkView(session: session, wall: desk.wall, card: c) }
+        .sheet(isPresented: $said) { TalkView(session: session, wall: desk.wall, card: nil) { desk.board?.visit(desk.wall, card: $0) } }
+        .sheet(isPresented: $moving) { Chooser(store: store, not: desk.chosen) { desk.move(to: $0) } }
+        .fullScreenCover(item: $desk.open) { c in Viewer(session: session, card: c) }
+        .modifier(Asks(title: naming.title, name: Binding(get: { naming.name }, set: { if $0 == nil { desk.naming = nil } }), button: "Save", isAddress: desk.naming == .newLink, done: named))
+        .confirmationDialog("Delete this wall?", isPresented: $deletingWall, titleVisibility: .visible) {
+            Button("Delete", role: .destructive) {
+                store.edit { $0.wall(desk.wall, ["gone": .bool(true)]) }
+                home()
+            }
+        } message: { Text("It stays among the deleted walls in Account.") }
+        .alert("Too large, or cannot be read", isPresented: Binding(get: { !session.refused.isEmpty }, set: { if !$0 { session.refused = [] } })) {
+            Button("OK") {}
+        } message: { Text(session.refused.joined(separator: "\n")) }
+    }
+
+    // MARK: Names
+
+    private var naming: (title: LocalizedStringKey, name: String?) {
+        switch desk.naming {
+        case .card(let id):
+            guard let c = store.card(id) else { return ("Name", nil) }
+            return c.type == .wall ? ("Name of the wall", store.title(c.to)) : ("Name of the section", c.text)
+        case .line(let id): return ("Words on the line", store.linesOf(desk.wall).first { $0.id == id }?.text)
+        case .newWall: return ("New wall", "")
+        case .newZone: return ("New section", "")
+        case .newLink: return ("Address of the page", UIPasteboard.general.hasURLs ? UIPasteboard.general.url?.absoluteString ?? "" : "")
+        case nil: return ("Name", nil)
+        }
+    }
+    private func named(_ name: String) {
+        let asked = desk.naming, near = desk.board?.centre ?? Point(x: 0, y: 0)
+        switch asked {
+        case .card(let id):
+            guard let c = store.card(id) else { return }
+            store.edit { d in if c.type == .wall { d.wall(c.to, ["title": .string(name)]) } else { d.card(id, ["text": .string(name)]) } }
+        case .line(let id): store.edit { $0.line(id, ["text": .string(name)]) }
+        case .newWall: show(store.placeWall(name, on: desk.wall, near: near))
+        case .newZone: show(store.placeZone(name, around: desk.chosen, on: desk.wall, near: near))
+        case .newLink:
+            let address = name.contains("://") ? name : "https://\(name)"
+            if !name.isEmpty, URL(string: address) != nil { desk.put([["type": .string("link"), "url": .string(address)]]) }
+        case nil: break
+        }
+    }
+    private func show(_ id: String) {
+        desk.select([id])
+        desk.board?.reveal([id])
+    }
+
+    // MARK: Above
+
+    private var top: some View {
+        HStack(spacing: 8) {
+            Button {
+                if isPage, let up = store.door(desk.wall)?.wall { desk.went(up) } else if isPage || desk.board?.leave() != true { home() }
+            } label: {
+                Image(systemName: "chevron.left").font(.body.weight(.semibold)).frame(width: 48, height: 48).contentShape(.rect)
+            }
+            .modifier(Glass(radius: 24))
+            .accessibilityLabel("Back").accessibilityIdentifier("back")
+            title
+            Spacer(minLength: 0)
+            People(all: session.sync.people.filter { $0.id != session.sync.window }, wall: desk.wall) { p in
+                if store.isOpen(p.wall) { desk.board?.visit(p.wall) }
+            }
+            HStack(spacing: 0) {
+                key("arrow.uturn.backward", "Undo") { desk.undo() }.disabled(!store.canUndo)
+                key("arrow.uturn.forward", "Redo") { desk.redo() }.disabled(!store.canRedo)
+            }
+            .modifier(Glass(radius: 24))
+        }
+        .buttonStyle(Pressed())
+        .foregroundStyle(Color.ink)
+    }
+
+    private var title: some View {
+        Menu {
+            let up = store.trail(desk.wall).dropLast()
+            if !up.isEmpty {
+                Section {
+                    ForEach(Array(up), id: \.self) { id in
+                        Button(Words.title(store.title(id)), systemImage: "arrow.turn.left.up") { isPage = false; desk.board?.visit(id) }
+                    }
+                }
+            }
+            Section {
+                Button(isPage ? "See as a wall" : "See as a page", systemImage: isPage ? "square.on.square" : "doc.plaintext") { isPage.toggle() }
+                if !isPage {
+                    Button("The whole wall", systemImage: "arrow.down.right.and.arrow.up.left") { desk.board?.fit() }
+                    Button("Search", systemImage: "magnifyingglass") { finding = true }
+                    Menu("Tidy up", systemImage: "square.grid.2x2") {
+                        Button("In reading order") { desk.select([]); desk.tidy() }
+                        Button("By colour") { desk.select([]); desk.tidy(.colour) }
+                    }
+                }
+                Button("Comments", systemImage: "bubble") { said = true }
+            }
+            Section {
+                Button("Rename", systemImage: "pencil") { renaming = store.title(desk.wall) }
+                Button("Open in the browser", systemImage: "safari") {
+                    if let url = URL(string: "\(session.api.origin)/w/\(desk.wall)") { UIApplication.shared.open(url) }
+                }
+                if store.door(desk.wall) == nil { Button("Delete this wall", systemImage: "trash", role: .destructive) { deletingWall = true } }
+            }
+            Section { Label(Words.sync(session.sync.state).words, systemImage: Words.sync(session.sync.state).symbol) }
+        } label: {
+            HStack(spacing: 6) {
+                Text(Words.title(store.title(desk.wall))).font(.body.weight(.semibold)).lineLimit(1)
+                if session.sync.state == .offline || session.sync.state == .signedOut {
+                    Image(systemName: Words.sync(session.sync.state).symbol).font(.footnote).foregroundStyle(Color.muted)
+                }
+                Image(systemName: "chevron.down").font(.caption2.weight(.bold)).foregroundStyle(Color.muted)
+            }
+            .padding(.horizontal, 16)
+            .frame(height: 48)
+            .contentShape(.rect)
+        }
+        .modifier(Glass(radius: 24))
+        .accessibilityIdentifier("wall menu")
+        .modifier(Asks(title: "Name of the wall", name: $renaming, button: "Save") { name in
+            store.edit { $0.wall(desk.wall, ["title": .string(name)]) }
+        })
+    }
+    @State private var renaming: String?
+
+    private var finder: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass").foregroundStyle(Color.muted)
+            TextField("A word, or a colour", text: $query).autocorrectionDisabled().submitLabel(.search)
+                .onChange(of: query) { _, now in
+                    desk.found = now.trimmingCharacters(in: .whitespaces).isEmpty ? nil : Set(store.find(now).map(\.card).filter { $0.wall == desk.wall }.map(\.id))
+                }
+            if let n = desk.found?.count { Text("\(n)").foregroundStyle(Color.muted).monospacedDigit() }
+            Button("Close", systemImage: "xmark") { (finding, query, desk.found) = (false, "", nil) }.labelStyle(.iconOnly).frame(width: 44, height: 48)
+        }
+        .foregroundStyle(Color.ink)
+        .padding(.leading, 16)
+        .modifier(Glass(radius: 24))
+        .frame(maxWidth: 560)
+    }
+
+    // MARK: Below
+
+    private func key(_ symbol: String, _ name: LocalizedStringKey, on: Bool = false, _ act: @escaping () -> Void) -> some View {
+        Button(action: act) { icon(symbol, on: on) }.accessibilityLabel(name)
+    }
+    private func icon(_ symbol: String, on: Bool = false) -> some View {
+        Image(systemName: symbol).font(.system(size: 19, weight: .medium)).frame(width: 48, height: 52)
+            .foregroundStyle(on ? Color.accentText : .ink).contentShape(.rect)
+    }
+
+    @ViewBuilder private var bottom: some View {
+        Group {
+            if desk.pen {
+                HStack(spacing: 0) {
+                    Text("Draw with a finger").font(.subheadline).foregroundStyle(Color.muted).padding(.leading, 20)
+                    Button("Done") { desk.pen = false }.font(.body.weight(.semibold)).foregroundStyle(Color.accentText).padding(.horizontal, 20).frame(height: 52)
+                }
+            } else if let line = desk.line {
+                HStack(spacing: 0) {
+                    key("character.cursor.ibeam", "Words on the line") { desk.naming = .line(line) }
+                    key("trash", "Delete") { desk.remove() }
+                }
+            } else if !desk.selected.isEmpty {
+                chosen
+            } else {
+                tools
+            }
+        }
+        .buttonStyle(Pressed())
+        .modifier(Glass())
+        .transition(.opacity.combined(with: .offset(y: 8)))
+    }
+
+    private var tools: some View {
+        HStack(spacing: 0) {
+            key("note.text", "Note") { desk.write(.note) }.accessibilityIdentifier("note")
+            key("checklist", "List") { desk.write(.todo) }
+            key("photo", "Photo") { capture = .photo }
+            key("scribble.variable", "Draw") { desk.pen = true }
+            Menu {
+                Button("Camera", systemImage: "camera") { capture = .camera }
+                Button("Voice", systemImage: "mic") { capture = .voice }
+                Button("File", systemImage: "paperclip") { capture = .file }
+                Button("Link", systemImage: "link") { desk.naming = .newLink }
+                Divider()
+                Button("Headline", systemImage: "textformat.size") { desk.write(.heading) }
+                Button("Table", systemImage: "tablecells") { desk.newTable() }
+                Button("Task", systemImage: "circle") { desk.write(.task) }
+                Divider()
+                Button("Section", systemImage: "rectangle.dashed") { desk.naming = .newZone }
+                Button("Wall", systemImage: "square.on.square") { desk.naming = .newWall }
+            } label: { icon("plus") }
+            .accessibilityLabel("Add").accessibilityIdentifier("add")
+        }
+        .padding(.horizontal, 6)
+    }
+
+    private var chosen: some View {
+        let cards = desk.chosen, one = cards.count == 1 ? cards.first : nil
+        return HStack(spacing: 0) {
+            if let one {
+                switch one.type {
+                case .wall: key("arrow.up.right.square", "Open") { desk.enter(one) }
+                case .image, .file: key("eye", "Open") { desk.enter(one) }
+                case .link: if let url = URL(string: one.url) { key("safari", "Open its page") { UIApplication.shared.open(url) } }
+                case .note, .task, .table, .zone: key("pencil", "Edit") { desk.enter(one) }
+                default: EmptyView()
+                }
+                if one.type != .zone { key("bubble", "Comment") { desk.talking = one } }
+            } else {
+                Text("\(cards.count)").font(.body.weight(.semibold)).monospacedDigit().padding(.leading, 18).padding(.trailing, 6)
+                key("square.grid.2x2", "Tidy up") { desk.tidy() }
+            }
+            if cards.contains(where: { $0.type == .note && $0.size != "big" }) {
+                Menu {
+                    ForEach([("", "White"), ("yellow", "Yellow"), ("blue", "Blue"), ("green", "Green"), ("pink", "Pink")] as [(String, LocalizedStringKey)], id: \.0) { c, name in
+                        Button { desk.paper(c) } label: {
+                            Label { Text(name) } icon: { Image(uiImage: Self.dot(c)) }
+                        }
+                    }
+                } label: { icon("paintpalette") }
+                .accessibilityLabel("Colour")
+            }
+            key("plus.square.on.square", "Duplicate") { desk.duplicate() }
+            Menu {
+                Button("To another wall", systemImage: "arrow.right.square") { moving = true }
+                Button("Section around it", systemImage: "rectangle.dashed") { desk.naming = .newZone }
+                if let one {
+                    if one.type == .wall { Button("Rename", systemImage: "pencil") { desk.naming = .card(one.id) } }
+                    if one.type == .link { Button("Edit", systemImage: "pencil") { desk.enter(one) } }
+                    if one.type == .image, !one.colors.isEmpty { Button("Take its colours", systemImage: "eyedropper") { desk.palette() } }
+                    if one.type == .note, !tasksIn(one.text).tasks.isEmpty { Button("Make tasks", systemImage: "checklist") { desk.makeTasks() } }
+                    if !one.text.isEmpty { Button("Copy the words", systemImage: "doc.on.doc") { UIPasteboard.general.string = one.text } }
+                }
+            } label: { icon("ellipsis") }
+            .accessibilityLabel("More")
+            key("trash", "Delete") { desk.remove() }.accessibilityIdentifier("delete")
+        }
+        .padding(.horizontal, 6)
+    }
+
+    private static func dot(_ paper: String) -> UIImage {
+        UIGraphicsImageRenderer(size: CGSize(width: 22, height: 22)).image { c in
+            (Theme.papers[paper] ?? Theme.surface).setFill()
+            let r = CGRect(x: 1, y: 1, width: 20, height: 20)
+            c.cgContext.fillEllipse(in: r)
+            Theme.muted.setStroke()
+            c.cgContext.strokeEllipse(in: r)
+        }.withRenderingMode(.alwaysOriginal)
+    }
+}
+
+/// Who else is here; the ones on another wall are paler.
+private struct People: View {
+    let all: [Onlooker]
+    let wall: String
+    let go: (Onlooker) -> Void
+
+    var body: some View {
+        HStack(spacing: -8) {
+            ForEach(all.prefix(3)) { p in
+                Button { go(p) } label: {
+                    Text(p.name.prefix(1).uppercased()).font(.footnote.weight(.bold)).frame(width: 30, height: 30)
+                        .background(Color.accentSoft, in: .circle).overlay { Circle().strokeBorder(Color.wall, lineWidth: 2) }
+                        .frame(width: 34, height: 48)
+                }
+                .opacity(p.wall == wall ? 1 : 0.5)
+                .accessibilityLabel(p.name)
+            }
+        }
+    }
+}
+
+/// Another wall to put things on.
+struct Chooser: View {
+    let store: Store
+    var not: [Card] = []
+    let done: (String) -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List(places) { p in
+                Button {
+                    done(p.id)
+                    dismiss()
+                } label: { PlaceRow(place: p) }
+            }
+            .navigationTitle("To another wall").navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+        }
+        .presentationDetents([.medium, .large])
+    }
+
+    private var places: [Destination.Place] {
+        // Not into the walls that are moved themselves.
+        var skip = Set(not.filter { $0.type == .wall }.map(\.to))
+        if let here = not.first?.wall { skip.insert(here) }
+        var all: [Destination.Place] = [], seen = Set<String>()
+        let moved = Set(not.filter { $0.type == .wall }.map(\.to))
+        func put(_ wall: String, _ path: [String]) {
+            guard !moved.contains(wall), seen.insert(wall).inserted, store.state.walls[wall]?.gone == false else { return }
+            let title = store.title(wall)
+            if !skip.contains(wall) { all.append(.init(id: wall, title: title, path: path)) }
+            for c in store.cardsOf(wall) where c.type == .wall { put(c.to, path + [title]) }
+        }
+        for w in store.tops() { put(w.id, []) }
+        return all
+    }
+}

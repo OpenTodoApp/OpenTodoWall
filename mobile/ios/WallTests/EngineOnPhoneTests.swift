@@ -1,0 +1,77 @@
+import UIKit
+import XCTest
+import WallCore
+@testable import WallApp
+
+/// What only an iPhone can tell: the typeface, the pictures, the drawings.
+final class OnPhoneTests: XCTestCase {
+    /// Words are as wide as in the web app, so that lines break in the same places: these are the widths a browser gives.
+    func testInterIsThere() {
+        Typeface.begin()
+        let look = Looks.of(.text)
+        XCTAssertGreaterThan(Measure.width("Everything that belongs together", look), 150)
+        XCTAssertGreaterThan(Measure.width("WWW", look), Measure.width("iii", look) * 2)
+        var bold = look
+        bold.weight = 700
+        XCTAssertGreaterThan(Measure.width("Everything that belongs together", bold), Measure.width("Everything that belongs together", look))
+    }
+
+    func testPicturesLoseTheirPlace() throws {
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 900, height: 600)).image { c in
+            UIColor.red.setFill()
+            c.fill(CGRect(x: 0, y: 0, width: 900, height: 600))
+        }
+        let out = NSMutableData()
+        let to = CGImageDestinationCreateWithData(out, "public.jpeg" as CFString, 1, nil)!
+        CGImageDestinationAddImage(to, image.cgImage!, [
+            kCGImagePropertyGPSDictionary: [kCGImagePropertyGPSLatitude: 45.4, kCGImagePropertyGPSLatitudeRef: "N"],
+        ] as CFDictionary)
+        XCTAssertTrue(CGImageDestinationFinalize(to))
+        func place(_ d: Data) -> Any? {
+            let s = CGImageSourceCreateWithData(d as CFData, nil)!
+            return (CGImageSourceCopyPropertiesAtIndex(s, 0, nil) as? [CFString: Any])?[kCGImagePropertyGPSDictionary]
+        }
+        XCTAssertNotNil(place(out as Data))
+        let p = try XCTUnwrap(PictureFile(out as Data))
+        XCTAssertNil(place(p.data))
+        XCTAssertNil(place(p.small))
+        XCTAssertEqual(p.width / p.height, 1.5, accuracy: 0.01)
+        XCTAssertEqual(p.colors.count, 1)
+    }
+
+    func testDrawingsAreRead() {
+        let b = SVGPath.read("M0 0L10 0Q20 0 20 10l0 5h-5v5z").boundingBoxOfPath
+        XCTAssertEqual(b, CGRect(x: 0, y: 0, width: 20, height: 20))
+        XCTAssertTrue(SVGPath.read("nonsense").isEmpty)
+    }
+
+    /// 1,000 cards are drawn well within what one waits for while zooming.
+    @MainActor func testThousandCards() async throws {
+        Typeface.begin()
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let kept = try Kept(folder.appendingPathComponent("wall.db").path)
+        let store = try await Store.open(kept)
+        var wall = ""
+        store.edit { d in
+            wall = d.add(.wall, ["title": .string("Big"), "gone": .bool(false)])
+            for i in 0..<1000 {
+                d.add(.card, [
+                    "wall": .string(wall), "type": .string("note"), "gone": .bool(false), "w": .number(260),
+                    "x": .number(Double(i % 40) * 290), "y": .number(Double(i / 40) * 190),
+                    "text": .string("# Card \(i)\nSome words to read on it\n[ ] and something to do"),
+                ])
+            }
+        }
+        let sight = Sight(store, wall), pictures = Pictures(try FileStore(folder, kept: kept)), colours = Colours(.current)
+        func draw() -> Double {
+            let start = CACurrentMediaTime()
+            XCTAssertNotNil(Painter.preview(sight, wall, width: 1290, height: 2796, pixels: 3, colours, pictures))
+            return CACurrentMediaTime() - start
+        }
+        _ = draw()
+        let took = (0..<5).map { _ in draw() }.min()!
+        print("1000 cards in \(Int(took * 1000)) ms")
+        XCTAssertLessThan(took, 0.5)
+    }
+}

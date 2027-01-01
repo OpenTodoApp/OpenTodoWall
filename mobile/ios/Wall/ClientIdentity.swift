@@ -8,6 +8,9 @@ import Security
 enum ClientIdentity {
     enum Problem: Error, Equatable { case password, unreadable, keychain }
 
+    /// A server asked for a certificate, and there was none for it.
+    nonisolated(unsafe) static var wasAsked = false
+
     private static let serverKey = "certificateServer"
     private static let classes = [kSecClassIdentity, kSecClassKey, kSecClassCertificate]
 

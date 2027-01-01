@@ -13,7 +13,7 @@ final class AppModel {
     private(set) var phase = Phase.starting
     /// Where a link of a widget or a shortcut leads.
     var asked: Asked?
-    enum Asked: Equatable { case capture(Capture.Kind), wall(String) }
+    enum Asked: Equatable { case capture(Capture.Kind), wall(String, card: String?) }
     /// What was shared to Wall and still waits for the server.
     private(set) var waiting = (coming: 0, refused: 0)
 
@@ -44,7 +44,11 @@ final class AppModel {
     private static var home: URL { FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("walls") }
 
     func start() async {
-        Visits.credential = { ClientIdentity.credential(for: $0) }
+        Visits.credential = {
+            let credential = ClientIdentity.credential(for: $0)
+            if credential == nil { ClientIdentity.wasAsked = true }
+            return credential
+        }
         for box in [outbox, shared] { box.onChange = { [weak self] in self?.look() } }
         // The keychain outlives the app: what it holds is of no use without the walls it was for.
         if let kept, let cookie = Keychain[Keychain.session] {
@@ -55,6 +59,15 @@ final class AppModel {
         }
         phase = .setup
     }
+
+    #if DEBUG
+    func forget() {
+        (Keychain[Keychain.session], Keychain[Keychain.key], kept) = (nil, nil, nil)
+        Destination.now = nil
+        Outbox.clear()
+        try? FileManager.default.removeItem(at: AppModel.home)
+    }
+    #endif
 
     private func open(_ k: Kept, _ cookie: String) async -> Bool {
         let folder = AppModel.home.appendingPathComponent(k.folder)
@@ -127,6 +140,7 @@ final class AppModel {
         guard case .walls(let s) = phase else { return }
         switch active {
         case .active:
+            if let kind = AppLink.asked() { asked = .capture(Capture.Kind(rawValue: kind) ?? .text) }
             s.begin()
             again()
             look()
@@ -140,7 +154,7 @@ final class AppModel {
         let rest = url.lastPathComponent
         switch url.host {
         case "capture": asked = .capture(Capture.Kind(rawValue: rest) ?? .text)
-        case "wall": asked = .wall(rest)
+        case "wall": asked = .wall(rest, card: nil)
         default: break
         }
     }
@@ -158,6 +172,9 @@ final class Session {
     @ObservationIgnored let pictures: Pictures
     @ObservationIgnored private var resting: UIBackgroundTaskIdentifier = .invalid
     @ObservationIgnored private var copying: Task<Void, Never>?
+    @ObservationIgnored private var drawing: Task<Void, Never>?
+    /// The names of what was too large, or could not be read.
+    var refused: [String] = []
 
     init(store: Store, api: API, files: FileStore, person: Person, isDemo: Bool) {
         (self.store, self.api, self.files, self.person, self.isDemo) = (store, api, files, person, isDemo)
@@ -221,6 +238,70 @@ final class Session {
         Destination.now = Destination(
             origin: api.origin, walls: all, last: Destination.now?.last, mostFile: most, mostPicture: min(most, Most.picture))
         WidgetCenter.shared.reloadAllTimelines()
+        drawPreviews(all.filter(\.path.isEmpty).prefix(12).map(\.id))
+    }
+
+    /// Draws the walls for the widgets, in light and dark.
+    private func drawPreviews(_ walls: [String]) {
+        let sights = walls.map { ($0, Sight(store, $0)) }
+        let looks = [("light", UIUserInterfaceStyle.light), ("dark", .dark)].map { ($0, Colours(UITraitCollection(userInterfaceStyle: $1))) }
+        let pictures = pictures
+        drawing?.cancel()
+        drawing = Task.detached(priority: .utility) {
+            for round in 0..<2 {
+                // The pictures are fetched while the walls are drawn the first time.
+                if round > 0 { try? await Task.sleep(for: .seconds(2)) }
+                for (id, sight) in sights {
+                    for (name, colours) in looks {
+                        for (shape, w, h) in [("small", 480, 480), ("wide", 960, 450)] {
+                            if Task.isCancelled { return }
+                            guard let image = Painter.preview(sight, id, width: w, height: h, pixels: 3, colours, pictures),
+                                let data = PictureFile.encoded(image, .jpeg, 0.8)
+                            else { continue }
+                            AppGroup.write(data, "previews/\(id)-\(shape)-\(name).jpg")
+                        }
+                    }
+                }
+                await MainActor.run { WidgetCenter.shared.reloadAllTimelines() }
+            }
+        }
+    }
+
+    /// What was caught, as cards, with its pictures and files kept here. What cannot be read is told apart.
+    func cards(of pieces: [Outbox.Piece]) async -> [[String: Value]] {
+        var cards: [[String: Value]] = []
+        refused = []
+        let most = isDemo ? Most.inDemo : Most.file
+        func refuse(_ name: String) { refused.append(name) }
+        for piece in pieces {
+            switch piece {
+            case .text(let words):
+                let words = words.trimmingCharacters(in: .whitespacesAndNewlines)
+                if words.isEmpty { continue }
+                if let url = URL(string: words), ["http", "https"].contains(url.scheme?.lowercased() ?? ""), url.host != nil {
+                    cards.append(["type": .string("link"), "url": .string(words)])
+                } else {
+                    cards.append(["type": .string("note"), "text": .string(String(words.prefix(20_000)))])
+                }
+            case .link(let url, let title):
+                cards.append(["type": .string("link"), "url": .string(url.absoluteString), "text": .string(title ?? "")])
+            case .picture(let url):
+                let p = await Task.detached { PictureFile(url) }.value
+                guard let p, p.data.count <= min(most, Most.picture), let card = try? await pictures.add(p) else {
+                    refuse(url.lastPathComponent)
+                    continue
+                }
+                cards.append(card)
+            case .file(let url, let name):
+                let bytes = (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
+                guard bytes <= most, let card = try? await pictures.add(file: url, name: name) else {
+                    refuse(name)
+                    continue
+                }
+                cards.append(card)
+            }
+        }
+        return cards
     }
 }
 

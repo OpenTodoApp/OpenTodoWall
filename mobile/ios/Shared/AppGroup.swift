@@ -80,6 +80,14 @@ enum Keychain {
 /// The app's own addresses, from the widgets and the share extension.
 enum AppLink {
     static let scheme = "opentodowall"
+    static let cameAsk = Notification.Name("asked")
     static func capture(_ kind: String) -> URL { URL(string: "\(scheme)://capture/\(kind)")! }
     static func wall(_ id: String) -> URL { URL(string: "\(scheme)://wall/\(id)")! }
+
+    /// A control or a shortcut asks the app for a way to capture; the app takes it when it opens.
+    static func ask(_ kind: String) { AppGroup.write(Data(kind.utf8), "asked") }
+    static func asked() -> String? {
+        defer { AppGroup.remove("asked") }
+        return AppGroup.read("asked").map { String(decoding: $0, as: UTF8.self) }
+    }
 }
