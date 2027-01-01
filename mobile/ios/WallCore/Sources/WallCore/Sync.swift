@@ -1,0 +1,179 @@
+import Foundation
+import Observation
+
+/// Sends what this device did and takes in what others did, whenever there is a network (web/src/data/sync.ts).
+@MainActor @Observable
+public final class Sync {
+    public enum State: Sendable { case saved, saving, offline, signedOut }
+    public private(set) var state = State.saving
+    /// Who else is here.
+    public private(set) var people: [Onlooker] = []
+    /// The server does not take a picture or a file, by its hash.
+    public private(set) var lost: Set<String> = []
+
+    @ObservationIgnored public let api: API
+    @ObservationIgnored private let store: Store
+    @ObservationIgnored private let files: FileStore
+    @ObservationIgnored private let name: String
+    /// This window, among those of everyone who is here.
+    @ObservationIgnored public let window = newID()
+    @ObservationIgnored private var seq: Int64 = 0
+    @ObservationIgnored private var running: Task<Void, Never>?
+    @ObservationIgnored private var again = false
+    @ObservationIgnored private var retry: Task<Void, Never>?
+    @ObservationIgnored private var wait = 2.0
+    @ObservationIgnored private var news: Task<Void, Never>?
+    @ObservationIgnored private var stopped = true
+
+    static let batch = 400
+    static let bytes = 2 << 20
+
+    public init(store: Store, api: API, files: FileStore, name: String) {
+        (self.store, self.api, self.files, self.name) = (store, api, files, name)
+    }
+
+    /// Begins, or goes on after the app was away.
+    public func start() async {
+        guard stopped else { return await run() }
+        stopped = false
+        await files.use(api)
+        seq = Int64(((try? await store.kept.about("seq")) ?? nil) ?? "") ?? 0
+        store.onWrite = { [weak self] in Task { await self?.run() } }
+        listen()
+        await run()
+    }
+
+    public func stop() {
+        stopped = true
+        store.onWrite = {}
+        retry?.cancel()
+        news?.cancel()
+        people = []
+    }
+
+    private func listen() {
+        news?.cancel()
+        news = Task { [weak self, api, window, name] in
+            while !Task.isCancelled {
+                for await told in api.news(me: window, name: name) {
+                    guard let self else { return }
+                    if case .people(let all) = told { self.people = all } else { Task { await self.run() } }
+                }
+                self?.people = []
+                guard let self, !self.stopped, self.state != .signedOut else { return }
+                try? await Task.sleep(nanoseconds: 5_000_000_000)
+            }
+        }
+    }
+
+    /// Tells the others which part of a wall is seen here.
+    public func here(_ wall: String, _ view: Box?) async {
+        try? await api.here(.init(me: window, wall: wall, view: view.map { [$0.x, $0.y, $0.w, $0.h] }))
+    }
+
+    /// One exchange at a time; one asked for meanwhile follows it.
+    public func run() async {
+        again = true
+        if running == nil {
+            running = Task {
+                await loop()
+                running = nil
+            }
+        }
+        await running?.value
+    }
+
+    private func loop() async {
+        retry?.cancel()
+        do {
+            while again, !stopped {
+                again = false
+                await store.settled()
+                try await push()
+                try await pull()
+            }
+            wait = 2
+            state = .saved
+        } catch {
+            if stopped { return }
+            if let e = error as? Refusal, e.isSignedOut { state = .signedOut; return }
+            state = .offline
+            let pause = wait
+            wait = min(wait * 2, 60)
+            retry = Task { [weak self] in
+                try? await Task.sleep(nanoseconds: UInt64(pause * 1e9))
+                if !Task.isCancelled { await self?.run() }
+            }
+        }
+    }
+
+    private func push() async throws {
+        // Pictures first: a card must not arrive elsewhere before its picture can be asked for. Other files last: a long film
+        // must not keep the words of a wall waiting.
+        try await pushFiles(pictures: true)
+        try await pushChanges()
+        try await pushFiles(pictures: false)
+    }
+
+    private func pushFiles(pictures: Bool) async throws {
+        for w in try await store.kept.waiting() where w.isPicture == pictures {
+            state = .saving
+            do {
+                guard let whole = files.here(w.hash, small: false) else { throw Refusal("not_found") }
+                try await api.put(w.isPicture ? "/pictures/\(w.hash)" : "/files/\(w.hash)", file: whole)
+                if w.isPicture, let small = files.here(w.hash, small: true) { try await api.put("/pictures/\(w.hash)/small", file: small) }
+            } catch let e as Refusal where e.isFinal {
+                lost.insert(w.hash) // the server will never take it: the card stays without it
+            }
+            try await store.kept.fileSent(w.hash)
+        }
+    }
+
+    private func pushChanges() async throws {
+        var most = Sync.batch
+        while true {
+            var batch = try await store.kept.outbox(most)
+            if batch.isEmpty { return }
+            state = .saving
+            var bytes = 0
+            let fits = batch.prefix { bytes += $0.change.value.json.utf8.count + 250; return bytes < Sync.bytes }
+            batch = Array(batch.prefix(max(1, fits.count)))
+            do {
+                try await api.send(batch.map(\.change))
+                try await store.kept.sent(batch.map(\.n))
+                most = Sync.batch
+            } catch let e as Refusal {
+                if e.code == "clock" { try await restamp() }
+                else if !e.isFinal { throw e }
+                // One change the server cannot read must not hold back the others: they go one by one, without it.
+                else if batch.count > 1 { most = 1 }
+                else { try await store.kept.sent(batch.map(\.n)) }
+            }
+        }
+    }
+
+    private func pull() async throws {
+        var more = true
+        while more {
+            let page = try await api.changes(after: seq)
+            if let last = page.changes.last?.seq {
+                try await store.kept.keep(page.changes, mine: false, seq: last)
+                seq = last
+                store.take(page.changes)
+            }
+            more = page.more
+        }
+    }
+
+    /// This device's clock runs ahead, so its changes are stamped again with the server's time.
+    private func restamp() async throws {
+        store.clock.correct(try await api.status().now)
+        let waiting = try await store.kept.outbox(1_000_000).map { n, c in
+            var c = c
+            c.at = store.clock.stamp()
+            return (n: n, change: c)
+        }
+        try await store.kept.rewrite(waiting)
+        store.state.restamp(waiting.map(\.change))
+    }
+}

@@ -1,0 +1,257 @@
+import Foundation
+import Observation
+
+/// One field that a step writes.
+public struct Write: Equatable, Sendable {
+    var kind: Kind
+    var entity: String
+    var field: String
+    var value: Value
+
+    struct Place: Hashable { var entity: String, field: String }
+    var place: Place { Place(entity: entity, field: field) }
+}
+
+/// Collects what one step writes.
+public struct Draft {
+    private(set) var writes: [Write] = []
+
+    @discardableResult
+    public mutating func add(_ kind: Kind, id: String = newID(), _ fields: [String: Value]) -> String {
+        put(kind, id, fields)
+        return id
+    }
+    public mutating func card(_ id: String, _ fields: [String: Value]) { put(.card, id, fields) }
+    public mutating func line(_ id: String, _ fields: [String: Value]) { put(.line, id, fields) }
+    public mutating func wall(_ id: String, _ fields: [String: Value]) { put(.wall, id, fields) }
+    public mutating func comment(_ id: String, _ fields: [String: Value]) { put(.comment, id, fields) }
+
+    private mutating func put(_ kind: Kind, _ id: String, _ fields: [String: Value]) {
+        for (field, value) in fields.sorted(by: { $0.key < $1.key }) {
+            writes.append(Write(kind: kind, entity: id, field: field, value: value))
+        }
+    }
+}
+
+/// The walls, as this device knows them (web/src/data/store.ts). Every write is a step: applied at once, kept on the device,
+/// sent when there is a network, and undone as one.
+@MainActor @Observable
+public final class Store {
+    @ObservationIgnored public let state = State()
+    /// Goes up with every change; what shows the walls watches it.
+    public private(set) var version = 0
+    /// Set when the device could not keep a change: its storage is full.
+    public private(set) var broken = false
+    public private(set) var canUndo = false
+    public private(set) var canRedo = false
+    /// Told after this device wrote something.
+    @ObservationIgnored var onWrite: () -> Void = {}
+    @ObservationIgnored public let kept: Kept
+    @ObservationIgnored let clock: Clock
+
+    /// One thing a person did: what it wrote, and what was there before.
+    private struct Step {
+        var id: String
+        var before: [Write]
+        var after: [Write]
+    }
+    @ObservationIgnored private var undos: [Step] = []
+    @ObservationIgnored private var redos: [Step] = []
+    @ObservationIgnored private var saving = Task<Void, Never> {}
+
+    init(kept: Kept, clock: Clock) {
+        self.kept = kept
+        self.clock = clock
+    }
+
+    public static func open(_ kept: Kept) async throws -> Store {
+        var device = try await kept.about("device")
+        if device == nil {
+            device = newID()
+            try await kept.setAbout("device", device!)
+        }
+        let store = Store(kept: kept, clock: Clock(device: device!))
+        store.take(try await kept.held())
+        return store
+    }
+
+    private func tell() {
+        version += 1
+        (canUndo, canRedo) = (!undos.isEmpty, !redos.isEmpty)
+    }
+
+    /// Takes in changes from elsewhere.
+    func take(_ changes: [Change]) {
+        var news = false
+        for c in changes {
+            clock.see(c.at)
+            news = state.apply(c) || news
+        }
+        if news { tell() }
+    }
+
+    /// Does one step. Fields that would not change are left out; a step that changes nothing is none. With `join` it is part
+    /// of the last step: a note and its first words are written, and undone, as one.
+    public func edit(join: Bool = false, _ make: (inout Draft) -> Void) {
+        var draft = Draft()
+        make(&draft)
+        var last: [Write.Place: Int] = [:]
+        for (i, w) in draft.writes.enumerated() { last[w.place] = i }
+        var after = draft.writes.enumerated().filter { i, w in
+            last[w.place] == i && state.value(w.kind, w.entity, w.field) != w.value
+        }.map(\.element)
+        guard !after.isEmpty else { return }
+        var before: [Write] = []
+        var fresh: [String: Kind] = [:]
+        for w in after {
+            var old = w
+            if let was = state.value(w.kind, w.entity, w.field) { old.value = was }
+            if state.value(w.kind, w.entity, "gone") == nil { fresh[w.entity] = w.kind }
+            before.append(old)
+        }
+        // What did not exist before is gone after an undo; its other fields stay, for a redo.
+        before.removeAll { $0.field == "gone" && fresh[$0.entity] != nil }
+        let said = Set(after.filter { $0.field == "gone" }.map(\.entity))
+        for (id, kind) in fresh.sorted(by: { $0.key < $1.key }) {
+            before.append(Write(kind: kind, entity: id, field: "gone", value: .bool(true)))
+            if !said.contains(id) { after.append(Write(kind: kind, entity: id, field: "gone", value: .bool(false))) }
+        }
+        redos = []
+        let open = join ? undos.popLast() : nil
+        let step = open.map { Store.joined($0, before, after) } ?? Step(id: newID(), before: before, after: after)
+        // A card made and taken away in one step leaves nothing to undo.
+        if open == nil || !Store.isNothing(step) { undos.append(step) }
+        if undos.count > 200 { undos.removeFirst() }
+        write(after, step: step.id)
+    }
+
+    public func undo() {
+        guard let step = undos.popLast() else { return }
+        redos.append(step)
+        write(step.before)
+    }
+
+    public func redo() {
+        guard let step = redos.popLast() else { return }
+        undos.append(step)
+        write(step.after)
+    }
+
+    private static func joined(_ step: Step, _ before: [Write], _ after: [Write]) -> Step {
+        let (was, now) = (Set(step.before.map(\.place)), Set(after.map(\.place)))
+        return Step(
+            id: step.id, before: step.before + before.filter { !was.contains($0.place) },
+            after: step.after.filter { !now.contains($0.place) } + after)
+    }
+
+    private static func isNothing(_ s: Step) -> Bool {
+        func gone(_ list: [Write]) -> Set<String> {
+            Set(list.filter { $0.field == "gone" && $0.value == .bool(true) }.map(\.entity))
+        }
+        let never = gone(s.before).intersection(gone(s.after))
+        return s.after.allSatisfy { never.contains($0.entity) }
+    }
+
+    private func write(_ writes: [Write], step: String = newID()) {
+        let changes = writes.map {
+            Change(kind: $0.kind.rawValue, entity: $0.entity, field: $0.field, value: $0.value, at: clock.stamp(), step: step)
+        }
+        for c in changes { state.apply(c) }
+        tell()
+        let before = saving
+        saving = Task {
+            await before.value
+            do {
+                try await kept.keep(changes, mine: true)
+                onWrite()
+            } catch {
+                broken = true
+            }
+        }
+    }
+
+    /// Ends once everything done so far is kept on the device.
+    public func settled() async { await saving.value }
+
+    /// A copy of a wall with all that is on it, the walls in it too; what was said about it stays with the first.
+    public func copyWall(_ d: inout Draft, _ wall: String, title: String? = nil, seen: [String] = []) -> String {
+        let copy = d.add(.wall, ["title": .string(title ?? state.walls[wall]?.title ?? ""), "gone": .bool(false)])
+        var now: [String: String] = [:]
+        for c in cardsOf(wall) {
+            var fields = c.fields
+            if c.type == .wall {
+                if seen.contains(c.to) || c.to == wall { continue }
+                fields["to"] = .string(copyWall(&d, c.to, seen: seen + [wall]))
+            }
+            fields["wall"] = .string(copy)
+            now[c.id] = d.add(.card, fields)
+        }
+        for l in linesOf(wall) {
+            guard let a = now[l.a], let b = now[l.b] else { continue }
+            d.add(.line, ["wall": .string(copy), "a": .string(a), "b": .string(b), "text": .string(l.text), "gone": .bool(false)])
+        }
+        return copy
+    }
+
+    // MARK: What is on the walls
+
+    @ObservationIgnored private var onAt = -1
+    @ObservationIgnored private var onNow = OnWalls()
+    @ObservationIgnored private var doorsNow: [String: Card] = [:]
+    private func look() {
+        guard onAt != version else { return }
+        onAt = version
+        onNow = OnWalls(state)
+        doorsNow = [:]
+        for c in state.cards.values where c.type == .wall && !c.to.isEmpty && !c.gone {
+            if let other = doorsNow[c.to], other.id < c.id { continue } // the same one each time, should there be two
+            doorsNow[c.to] = c
+        }
+    }
+
+    public func cardsOf(_ wall: String) -> [Card] { look(); return onNow.cards[wall] ?? [] }
+    public func linesOf(_ wall: String) -> [Line] { look(); return onNow.lines[wall] ?? [] }
+    /// What was said about the cards of a wall that are there, the oldest first.
+    public func commentsOf(_ wall: String) -> [Comment] { look(); return onNow.comments[wall] ?? [] }
+    public func title(_ wall: String) -> String { _ = version; return state.walls[wall]?.title ?? "" }
+
+    /// The card that opens a wall from another, if there is one that is not gone.
+    public func door(_ wall: String) -> Card? { look(); return doorsNow[wall] }
+
+    /// The walls from the outermost to this one.
+    public func trail(_ wall: String) -> [String] {
+        var trail = [wall]
+        var up = door(wall)?.wall
+        while let on = up, !trail.contains(on) {
+            trail.insert(on, at: 0)
+            up = door(on)?.wall
+        }
+        return trail
+    }
+
+    /// Whether a wall can be opened: it is there, and so are the walls it is in.
+    public func isOpen(_ wall: String) -> Bool { trail(wall).allSatisfy { state.walls[$0]?.gone == false } }
+
+    /// The walls in no other wall, oldest first.
+    public func tops() -> [Wall] {
+        look()
+        return state.walls.values.filter { !$0.gone && doorsNow[$0.id] == nil }
+            .sorted { (state.at($0.id, "gone") ?? "", $0.id) < (state.at($1.id, "gone") ?? "", $1.id) }
+    }
+
+    /// The walls that were deleted, the last one first.
+    public func deleted() -> [Wall] {
+        look()
+        return state.walls.values.filter { $0.gone && !$0.title.isEmpty && doorsNow[$0.id] == nil }
+            .sorted { (state.at($0.id, "gone") ?? "") > (state.at($1.id, "gone") ?? "") }
+    }
+
+    /// When something on a wall last changed, in milliseconds.
+    public func touched(_ wall: String) -> Int64 {
+        look()
+        let fields = ["text", "x", "gone", "done", "picture"]
+        return (onNow.cards[wall] ?? []).reduce(timeOf(state.at(wall, "title") ?? "")) { most, c in
+            fields.reduce(most) { max($0, timeOf(state.at(c.id, $1) ?? "")) }
+        }
+    }
+}

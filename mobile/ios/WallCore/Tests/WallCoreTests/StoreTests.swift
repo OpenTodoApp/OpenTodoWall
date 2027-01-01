@@ -1,0 +1,137 @@
+import XCTest
+@testable import WallCore
+
+func folder() -> URL {
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent(newID())
+    try! FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+    return url
+}
+
+@MainActor
+final class StoreTests: XCTestCase {
+    func testAStepIsUndoneAsOne() async throws {
+        let at = folder().appendingPathComponent("a.db").path
+        let s = try await Store.open(try Kept(at))
+        var (wall, note) = ("", "")
+        s.edit { d in wall = d.add(.wall, ["title": .string("Kitchen")]) }
+        s.edit { d in note = d.add(.card, ["wall": .string(wall), "type": .string("note"), "text": .string("")]) }
+        s.edit(join: true) { d in d.card(note, ["text": .string("Lamps")]) }
+        XCTAssertEqual(s.cardsOf(wall).map(\.text), ["Lamps"])
+        s.undo()
+        XCTAssertEqual(s.cardsOf(wall), [])
+        XCTAssertEqual(s.tops().map(\.title), ["Kitchen"])
+        s.redo()
+        XCTAssertEqual(s.cardsOf(wall).map(\.text), ["Lamps"])
+        // A card made and left empty leaves nothing to undo.
+        var empty = ""
+        s.edit { d in empty = d.add(.card, ["wall": .string(wall)]) }
+        s.edit(join: true) { d in d.card(empty, ["gone": .bool(true)]) }
+        s.undo()
+        XCTAssertEqual(s.cardsOf(wall), [])
+        s.redo()
+        await s.settled()
+        // Opened again, it is all there.
+        let again = try await Store.open(try Kept(at))
+        XCTAssertEqual(again.cardsOf(wall).map(\.text), ["Lamps"])
+        XCTAssertFalse(again.canUndo)
+    }
+
+    func testACopyIsWholeAndUndone() async throws {
+        let s = try await Store.open(try Kept(":memory:"))
+        var (outer, copy) = ("", "")
+        s.edit { d in
+            outer = d.add(.wall, ["title": .string("Outer")])
+            let inner = d.add(.wall, ["title": .string("Inner")])
+            let a = d.add(.card, ["wall": .string(outer), "type": .string("wall"), "to": .string(inner)])
+            let b = d.add(.card, ["wall": .string(outer), "text": .string("b"), "glow": .number(3)])
+            d.add(.line, ["wall": .string(outer), "a": .string(a), "b": .string(b)])
+            d.add(.card, ["wall": .string(inner), "text": .string("deep")])
+        }
+        s.edit { d in copy = s.copyWall(&d, outer) }
+        XCTAssertEqual(s.tops().count, 2)
+        let door = s.cardsOf(copy).first { $0.type == .wall }!
+        XCTAssertEqual(s.cardsOf(door.to).map(\.text), ["deep"])
+        XCTAssertEqual(s.linesOf(copy).count, 1)
+        // What a newer Wall wrote goes along.
+        XCTAssertEqual(s.cardsOf(copy).first { $0.text == "b" }?.more["glow"], .number(3))
+        XCTAssertEqual(s.trail(door.to), [copy, door.to])
+        s.undo()
+        XCTAssertEqual(s.tops().count, 1)
+    }
+
+    func testWhatIsCaughtLandsInItsSection() async throws {
+        let s = try await Store.open(try Kept(":memory:"))
+        var wall = ""
+        s.edit { d in
+            wall = d.add(.wall, ["title": .string("Kitchen")])
+            d.add(.card, ["wall": .string(wall), "text": .string("there"), "y": .number(40)])
+        }
+        s.land([["text": .string("one")], ["text": .string("two")], ["text": .string("three")]], on: wall, section: "Phone")
+        s.land([["text": .string("four")]], on: wall, section: "phone ")
+        let cards = s.cardsOf(wall)
+        let zones = cards.filter { $0.type == .zone }
+        XCTAssertEqual(zones.count, 1)
+        XCTAssertEqual(Set(inside(zones[0], cards).map(\.text)), ["one", "two", "three", "four"])
+        let notes = cards.filter { $0.type == .note }
+        for a in notes { for b in notes where a.id != b.id { XCTAssertFalse(a.box.meets(b.box)) } }
+    }
+
+    func testFinds() async throws {
+        let s = try await Store.open(try Kept(":memory:"))
+        s.edit { d in
+            let wall = d.add(.wall, ["title": .string("K")]), gone = d.add(.wall, ["title": .string("G")])
+            d.add(.card, ["wall": .string(wall), "text": .string("Il Caffè della piazza")])
+            d.add(.card, ["wall": .string(wall), "type": .string("image"), "h": .number(10), "colors": .strings(["#054372"])])
+            d.add(.card, ["wall": .string(gone), "text": .string("caffè")])
+            d.wall(gone, ["gone": .bool(true)])
+        }
+        XCTAssertEqual(s.find("piazza caffe").map(\.text), ["Il Caffè della piazza"])
+        XCTAssertEqual(s.find("blu").map(\.card.type), [.image])
+        XCTAssertEqual(s.find(" ").count, 0)
+    }
+
+    func testManyCardsAtOnce() async throws {
+        let s = try await Store.open(try Kept(":memory:"))
+        var wall = ""
+        let start = Date()
+        s.edit { d in
+            wall = d.add(.wall, ["title": .string("Big")])
+            for i in 0..<1000 { d.add(.card, ["wall": .string(wall), "type": .string("note"), "text": .string("n \(i)"), "x": .number(Double(i % 40) * 300), "y": .number(Double(i / 40) * 90)]) }
+        }
+        let next = tidy(s.cardsOf(wall), chosen: [], .reading)
+        s.edit { d in for c in next { d.card(c.id, ["x": .number(c.x), "y": .number(c.y), "w": .number(c.w), "h": .number(c.h)]) } }
+        s.undo()
+        await s.settled()
+        XCTAssertLessThan(Date().timeIntervalSince(start), 6) // not optimised here; a fraction on a phone
+    }
+
+    func testTheClockGoesOn() {
+        var now: Int64 = 1_800_000_000_000
+        let c = Clock(device: "devA", now: { now })
+        XCTAssertEqual(c.stamp(), "1800000000000-0000-devA")
+        XCTAssertEqual(c.stamp(), "1800000000000-0001-devA")
+        c.see("1800000000500-000a-devB")
+        XCTAssertEqual(c.stamp(), "1800000000500-000b-devA")
+        now += 1000
+        XCTAssertEqual(c.stamp(), "1800000001000-0000-devA")
+    }
+
+    func testValuesAsKept() {
+        for v: Value in [.string("a \"b\"\n\\ è"), .string("12"), .number(-3.5), .number(4), .bool(true), .null, .strings(["a", "b"]), .object(["a": .list([.number(1)])])] {
+            XCTAssertEqual(Value(json: v.json), v)
+        }
+        XCTAssertEqual(Value.number(4).json, "4")
+    }
+
+    func testHashes() throws {
+        XCTAssertEqual(Hash.of(Data("abc".utf8)), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
+        XCTAssertEqual(Hash.of(Data()), "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")
+    }
+
+    func testAddresses() {
+        XCTAssertEqual(ServerAddress.parse("wall.example.com/"), .ok(origin: "https://wall.example.com", insecure: false))
+        XCTAssertEqual(ServerAddress.parse("http://192.168.1.4:8080"), .ok(origin: "http://192.168.1.4:8080", insecure: true))
+        XCTAssertEqual(ServerAddress.parse("http://example.com"), .needsHttps(suggestion: "https://example.com"))
+        XCTAssertEqual(ServerAddress.parse("a b"), .invalid)
+    }
+}
