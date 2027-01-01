@@ -234,7 +234,7 @@ fun Store.bring(cards: List<Card>, wall: String, at: Point): List<String> {
     val z = top(wall) + 1
     edit { d ->
         go.forEachIndexed { i, c ->
-            d.card(c.id, "wall" to wall, "gone" to false, "x" to rounded(at.x + c.x - from.x), "y" to rounded(at.y + c.y - from.y), "z" to z + i)
+            d.card(c.id, "wall" to wall, "gone" to false, "aside" to false, "x" to rounded(at.x + c.x - from.x), "y" to rounded(at.y + c.y - from.y), "z" to z + i)
             if (c.type == Type.wall) d.wall(c.to, "gone" to false)
         }
         for (l in state.lines.values) if (!l.gone && l.a in ids && l.b in ids) d.line(l.id, "wall" to wall)

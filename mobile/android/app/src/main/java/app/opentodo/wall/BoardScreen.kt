@@ -14,6 +14,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -111,6 +112,7 @@ fun BoardScreen(session: Session, place: Asked.Wall, home: () -> Unit) {
     var isFinding by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     var showsSaid by remember { mutableStateOf(false) }
+    var showsTray by remember { mutableStateOf(false) }
 
     fun stopFinding() { isFinding = false; query = ""; desk.show(null) }
     fun up() {
@@ -134,6 +136,10 @@ fun BoardScreen(session: Session, place: Asked.Wall, home: () -> Unit) {
     LaunchedEffect(Unit) {
         session.look(desk.wall)
         place.card?.let {
+            if (store.card(it)?.aside == true) {
+                showsTray = true
+                return@let
+            }
             delay(450)
             desk.board?.visit(desk.wall, it)
         }
@@ -162,22 +168,28 @@ fun BoardScreen(session: Session, place: Asked.Wall, home: () -> Unit) {
                     v.ask()
                 },
             )
-            if (store.cardsOf(desk.wall).isEmpty() && desk.writing == null) Centred { Text(stringResource(R.string.to_begin), color = colours.muted.color) }
+            if (store.cardsOf(desk.wall).isEmpty() && desk.writing == null) Centred {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                    Text(stringResource(R.string.to_begin), color = colours.muted.color)
+                    Own(session, desk)
+                }
+            }
         }
         Box(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 12.dp, vertical = 6.dp)) {
             if (isFinding) {
                 Finder(query, { now ->
                     query = now
-                    desk.show(if (now.isBlank()) null else store.find(now).map { it.card }.filter { it.wall == desk.wall }.map { it.id }.toSet())
+                    desk.show(if (now.isBlank()) null else store.find(now).map { it.card }.filter { it.wall == desk.wall && !it.aside }.map { it.id }.toSet())
                 }, ::stopFinding, desk.found?.size)
             } else {
                 Above(session, desk, isPage, {
                     desk.board?.finish()
                     desk.select(emptySet())
                     isPage = it
-                }, { isFinding = true }, { showsSaid = true }, { isDeleting = true }, ::up)
+                }, { isFinding = true }, { showsSaid = true }, { showsTray = true }, { isDeleting = true }, ::up)
             }
             val below = if (isPage || isFinding) 0 else if (desk.writing != null) 1 else if (desk.pen) 2 else if (desk.line != null) 3 else if (desk.selected.isNotEmpty()) 4 else 5
+            Told(session, Modifier.align(Alignment.BottomCenter).padding(bottom = 64.dp))
             AnimatedContent(below, Modifier.align(Alignment.BottomCenter), contentAlignment = Alignment.BottomCenter, label = "below") { now ->
                 when (now) {
                     1 -> Writing(desk, store.card(desk.writing?.id ?: "")?.type)
@@ -208,6 +220,7 @@ fun BoardScreen(session: Session, place: Asked.Wall, home: () -> Unit) {
     desk.table?.let { TableScreen(it, store) { desk.table = null } }
     desk.talking?.let { TalkSheet(session, desk.wall, it) { desk.talking = null } }
     if (showsSaid) TalkSheet(session, desk.wall, null, { desk.board?.visit(desk.wall, it) }) { showsSaid = false }
+    if (showsTray) TraySheet(session, desk, { isPage = false }) { showsTray = false }
     desk.open?.let { Viewer(session, it, store.cardsOf(desk.wall)) { desk.open = null } }
     desk.cropping?.let { c -> Cropper(session.pictures, c, { desk.cropping = null }) { desk.crop(c, it) } }
     if (isMoving) Chooser(session, desk.chosen.filter { it.type == Kinds.wall }.map { it.to }.toSet(), desk.wall, { isMoving = false }) { desk.move(it) }
@@ -252,7 +265,7 @@ private fun Names(desk: Desk, asked: Desk.Naming) {
 
 @Composable
 private fun Above(
-    session: Session, desk: Desk, isPage: Boolean, page: (Boolean) -> Unit, find: () -> Unit, said: () -> Unit, delete: () -> Unit, back: () -> Unit,
+    session: Session, desk: Desk, isPage: Boolean, page: (Boolean) -> Unit, find: () -> Unit, said: () -> Unit, tray: () -> Unit, delete: () -> Unit, back: () -> Unit,
 ) {
     val context = LocalContext.current
     val store = desk.store
@@ -285,10 +298,19 @@ private fun Above(
                     Choice(R.string.tidy_by_colour, R.drawable.ic_drop, act = pick { desk.select(emptySet()); desk.tidy(Order.colour) })
                 }
                 Choice(R.string.comments, R.drawable.ic_comment, act = pick(said))
+                val waiting = store.asideOf(desk.wall).size
+                DropdownMenuItem(
+                    { Text(if (waiting == 0) stringResource(R.string.unsorted) else stringResource(R.string.unsorted_some, waiting), style = MaterialTheme.typography.bodyLarge) },
+                    pick(tray), Modifier.testTag("unsorted"), leadingIcon = { Symbol(R.drawable.ic_tray) },
+                )
                 HorizontalDivider()
                 Choice(R.string.rename, R.drawable.ic_pencil, act = pick { desk.naming = Desk.Naming.Here })
                 Choice(R.string.colour_and_symbol, R.drawable.ic_palette, act = pick { isLooking = true })
                 Choice(R.string.open_in_the_browser, R.drawable.ic_globe, act = pick { browse(context, "${session.api.origin}/w/${desk.wall}") })
+                if (store.door(desk.wall) == null) {
+                    if (store.state.walls[desk.wall]?.template == true) Choice(R.string.new_from_this, R.drawable.ic_double, act = pick { desk.board?.visit(session.copy(desk.wall)) ?: desk.went(session.copy(desk.wall)) })
+                    else Choice(R.string.save_as_a_template, R.drawable.ic_template, act = pick { session.saveTemplate(desk.wall) })
+                }
                 if (store.door(desk.wall) == null) Choice(R.string.delete_this_wall, R.drawable.ic_trash, isDanger = true, act = pick(delete))
                 HorizontalDivider()
                 val (words, icon) = Words.sync(session.state)
@@ -452,6 +474,9 @@ private fun Chosen(desk: Desk, move: () -> Unit) {
                 Choice(if (isLocked) R.string.unlock else R.string.lock, R.drawable.ic_lock, act = pick { desk.lock() })
                 HorizontalDivider()
                 if (!isLocked) Choice(R.string.to_another_wall, R.drawable.ic_send, act = pick(move))
+                if (desk.free.any { it.type != Kinds.zone && it.type != Kinds.wall }) Choice(R.string.put_aside, R.drawable.ic_tray, act = pick { desk.putAside() })
+                val pages = desk.pages
+                if (pages.isNotEmpty()) Choice(if (pages.all { it.picture.isNotEmpty() }) R.string.hide_its_picture else R.string.show_its_picture, R.drawable.ic_image, act = pick { desk.showPages() })
                 if (one?.type != Kinds.zone) {
                     Choice(R.string.section_around_it, R.drawable.ic_zone, act = pick { desk.naming = Desk.Naming.NewZone })
                     Choice(R.string.column_of_it, R.drawable.ic_stack, act = pick { desk.naming = Desk.Naming.NewColumn })

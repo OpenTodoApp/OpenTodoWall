@@ -52,13 +52,16 @@ data class Wall(
     /** Kept before the others. */
     val pinned: Boolean = false,
     /** Its symbol and its colour, by the names in Badge; "" for those it has by itself. */
-    val icon: String = "", val color: String = "", override val gone: Boolean = false, override val more: Map<String, Any?> = emptyMap(),
+    val icon: String = "", val color: String = "",
+    /** To begin others from: it is not among the walls one works on. */
+    val template: Boolean = false, override val gone: Boolean = false, override val more: Map<String, Any?> = emptyMap(),
 ) : Thing {
     override fun get(field: String): Any? = when (field) {
         "title" -> title
         "pinned" -> pinned
         "icon" -> icon
         "color" -> color
+        "template" -> template
         "gone" -> gone
         else -> more[field]
     }
@@ -69,6 +72,7 @@ data class Wall(
         "pinned" -> if (v is Boolean) copy(pinned = v) else this
         "icon" -> if (v is String) copy(icon = v) else this
         "color" -> if (v is String) copy(color = v) else this
+        "template" -> if (v is Boolean) copy(template = v) else this
         "gone" -> if (v is Boolean) copy(gone = v) else this
         else -> copy(more = more + (field to v))
     }
@@ -79,7 +83,9 @@ data class Card(
     /** 0 for a card as tall as its text. */
     val h: Double = 0.0, val z: Double = 0.0,
     /** Stays where it is, and as it is. */
-    val locked: Boolean = false, override val gone: Boolean = false, val text: String = "",
+    val locked: Boolean = false,
+    /** Beside its wall, with no place on it yet. */
+    val aside: Boolean = false, override val gone: Boolean = false, val text: String = "",
     /** The paper of a note: "", yellow, blue, green or pink. The colour of a drawing: Ink.colours. */
     val color: String = "",
     /** The hash of the picture's file. */
@@ -116,6 +122,7 @@ data class Card(
         "h" -> h
         "z" -> z
         "locked" -> locked
+        "aside" -> aside
         "gone" -> gone
         "text" -> text
         "color" -> color
@@ -144,6 +151,7 @@ data class Card(
         "gone" -> if (v is Boolean) copy(gone = v) else this
         "done" -> if (v is Boolean) copy(done = v) else this
         "locked" -> if (v is Boolean) copy(locked = v) else this
+        "aside" -> if (v is Boolean) copy(aside = v) else this
         "colors" -> if (v is List<*> && v.all { it is String && isColor.matches(it) }) copy(colors = v.map { it as String }) else this
         "wall" -> if (v is String) copy(wall = v) else this
         "type" -> if (v is String) copy(type = v) else this
@@ -166,12 +174,12 @@ data class Card(
     /** Everything it holds, to write it again as another card. */
     val fields: Map<String, Any?> get() = more + names.associateWith { this[it] }
 
-    /** What a card like this one is made with: what it says, without what a card has anyway. It is not locked. */
-    val like: Map<String, Any?> get() = fields.filter { (k, v) -> k != "locked" && (k in always || v != plain[k]) }
+    /** What a card like this one is made with: what it says, without what a card has anyway. It is not locked, and not aside. */
+    val like: Map<String, Any?> get() = fields.filter { (k, v) -> k != "locked" && k != "aside" && (k in always || v != plain[k]) }
 
     companion object {
         val names = listOf(
-            "wall", "type", "x", "y", "w", "h", "z", "locked", "gone", "text", "color", "picture", "colors", "crop", "caption", "url", "to", "path",
+            "wall", "type", "x", "y", "w", "h", "z", "locked", "aside", "gone", "text", "color", "picture", "colors", "crop", "caption", "url", "to", "path",
             "stroke", "file", "size", "task", "done", "due",
         )
         private val always = setOf("type", "x", "y", "w", "h", "z", "gone")
@@ -296,12 +304,17 @@ class Merged {
 
 /** The cards and lines of each wall that are not gone, the cards from the bottom to the top. */
 class OnWalls(state: Merged) {
-    val cards: Map<String, List<Card>> = state.cards.values.filter { !it.gone }.groupBy { it.wall }
+    private val off = state.cards.values.filter { it.gone || it.aside }.mapTo(HashSet()) { it.id }
+
+    /** What waits beside each wall, the last put there first. */
+    val aside: Map<String, List<Card>> = state.cards.values.filter { it.aside && !it.gone }.groupBy { it.wall }
+        .mapValues { (_, all) -> all.sortedWith(compareByDescending<Card> { state.at(it.id, "aside") ?: "" }.thenByDescending { it.id }) }
+    val cards: Map<String, List<Card>> = state.cards.values.filter { it.id !in off }.groupBy { it.wall }
         .mapValues { (_, all) -> all.sortedWith(compareBy<Card> { it.type != Type.zone }.thenBy { it.z }.thenBy { it.id }) }
     val lines: Map<String, List<Line>> = state.lines.values
-        .filter { !it.gone && state.cards[it.a]?.gone != true && state.cards[it.b]?.gone != true }.groupBy { it.wall }
+        .filter { !it.gone && it.a !in off && it.b !in off }.groupBy { it.wall }
         .mapValues { (_, all) -> all.sortedBy { it.id } }
     val comments: Map<String, List<Comment>> = state.comments.values.filter { !it.gone && it.text.isNotEmpty() }
-        .mapNotNull { c -> state.cards[c.card]?.takeIf { !it.gone }?.let { it.wall to c } }.groupBy({ it.first }, { it.second })
+        .mapNotNull { c -> state.cards[c.card]?.takeIf { it.id !in off }?.let { it.wall to c } }.groupBy({ it.first }, { it.second })
         .mapValues { (_, all) -> all.sortedWith(compareBy({ it.at }, { it.id })) }
 }

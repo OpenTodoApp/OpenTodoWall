@@ -21,7 +21,10 @@ import app.opentodo.wall.core.Refusal
 import app.opentodo.wall.core.Store
 import app.opentodo.wall.core.Sync
 import app.opentodo.wall.core.Type as Kinds
+import app.opentodo.wall.core.isUnnamed
 import app.opentodo.wall.core.newId
+import app.opentodo.wall.core.saveTemplate
+import app.opentodo.wall.core.show
 import java.io.File
 import java.util.concurrent.Executors
 import kotlinx.coroutines.CoroutineScope
@@ -30,6 +33,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -229,6 +234,52 @@ class Session private constructor(
         private set
     var people by mutableStateOf(sync.people)
         private set
+
+    /** A word on what was done, for a moment. */
+    var told by mutableStateOf<Int?>(null)
+        private set
+    private var telling: Job? = null
+    fun tell(words: Int?, stays: Boolean = false) {
+        telling?.cancel()
+        told = words
+        if (words != null && !stays) telling = scope.launch { delay(3500); told = null }
+    }
+
+    /** Has the server ask the pages of links for their names and pictures. Nobody is asked before the person says so. */
+    suspend fun showPages(links: List<Card>, change: (() -> Unit) -> Unit) {
+        tell(R.string.asking_the_page, stays = true)
+        val got = coroutineScope { links.map { c -> async { c.id to about(c) } }.awaitAll() }.toMap()
+        change { store.show(got) }
+        tell(if (got.values.any { it.isEmpty() }) R.string.page_has_nothing else null)
+    }
+    private suspend fun about(c: Card): Map<String, Any?> {
+        val (title, address) = try { api.page(c.url) } catch (_: Refusal) { return emptyMap() }
+        val name = if (title.isNotEmpty() && c.isUnnamed) mapOf("text" to title) else emptyMap()
+        if (address.isEmpty()) return name
+        val file = Incoming.place(this.c, "page")
+        try {
+            api.picture(address, file)
+            val p = withContext(Dispatchers.IO) { PictureFile.of(file) } ?: return name
+            return name + pictures.add(p).filterKeys { it == "picture" || it == "colors" }
+        } catch (_: Refusal) {
+            return name
+        } finally {
+            file.parentFile?.deleteRecursively()
+        }
+    }
+
+    /** A new wall like another; from a template, it has its name. */
+    fun copy(wall: String): String {
+        val w = store.state.walls[wall]
+        val title = w?.title ?: ""
+        var id = ""
+        store.edit { id = store.copyWall(it, wall, if (w?.template == true || title.isEmpty()) title else c.getString(R.string.a_copy, title)) }
+        return id
+    }
+    fun saveTemplate(wall: String) {
+        store.saveTemplate(wall)
+        tell(R.string.saved_template)
+    }
 
     /** The names of what was too large, or could not be read. */
     var refused by mutableStateOf(emptyList<String>())

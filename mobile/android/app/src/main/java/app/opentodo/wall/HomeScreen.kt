@@ -78,12 +78,14 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.opentodo.wall.core.Box
 import app.opentodo.wall.core.Card
 import app.opentodo.wall.core.Colour
 import app.opentodo.wall.core.Kind
@@ -92,6 +94,7 @@ import app.opentodo.wall.core.Type as Kinds
 import app.opentodo.wall.core.Wall
 import app.opentodo.wall.core.badge
 import app.opentodo.wall.core.box
+import app.opentodo.wall.core.picturePart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -164,14 +167,20 @@ private fun Walls(model: AppModel, session: Session, open: (Asked.Wall) -> Unit,
                             }
                         }
                         items(walls, { it.first.id }) { (w, at) ->
-                            Tile(session, w, at, Modifier.animateItem(), { open(Asked.Wall(w.id)) }, { renaming = w }, { looking = w }, {
-                                store.edit { d -> store.copyWall(d, w.id, if (w.title.isEmpty()) "" else context.getString(R.string.a_copy, w.title)) }
-                            }, { deleting = w })
+                            Tile(session, w, at, Modifier.animateItem(), { open(Asked.Wall(w.id)) }, { renaming = w }, { looking = w }, { session.copy(w.id) }, { deleting = w })
+                        }
+                        val own = store.templates()
+                        if (own.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
+                            Text(stringResource(R.string.your_templates), Modifier.padding(top = 12.dp).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+                        }
+                        items(own, { it.id }) { w ->
+                            Tile(session, w, store.workedOn(w.id), Modifier.animateItem(), { open(Asked.Wall(w.id)) }, { renaming = w }, { looking = w }, { open(Asked.Wall(session.copy(w.id))) }, { deleting = w })
                         }
                     }
                 }
             }
         }
+        Told(session, Modifier.align(Alignment.BottomCenter).padding(bottom = 76.dp))
         if (!isFinding) Catcher(Modifier.align(Alignment.BottomCenter), capture)
     }
     if (showsAccount) AccountScreen(model, session) { showsAccount = false }
@@ -251,10 +260,11 @@ private fun Tile(session: Session, w: Wall, at: Long, modifier: Modifier, open: 
             }
         }
         DropdownMenu(menu, { menu = false }) {
-            Choice(if (w.pinned) R.string.unpin else R.string.pin, R.drawable.ic_star) { menu = false; session.store.edit { it.wall(w.id, "pinned" to !w.pinned) } }
+            if (!w.template) Choice(if (w.pinned) R.string.unpin else R.string.pin, R.drawable.ic_star) { menu = false; session.store.edit { it.wall(w.id, "pinned" to !w.pinned) } }
             Choice(R.string.rename, R.drawable.ic_pencil) { menu = false; rename() }
             Choice(R.string.colour_and_symbol, R.drawable.ic_palette) { menu = false; look() }
-            Choice(R.string.duplicate, R.drawable.ic_double) { menu = false; duplicate() }
+            Choice(if (w.template) R.string.new_from_this else R.string.duplicate, R.drawable.ic_double) { menu = false; duplicate() }
+            if (!w.template) Choice(R.string.save_as_a_template, R.drawable.ic_template) { menu = false; session.saveTemplate(w.id) }
             Choice(R.string.delete, R.drawable.ic_trash, isDanger = true) { menu = false; delete() }
         }
     }
@@ -331,7 +341,8 @@ fun CardPicture(session: Session, card: Card, modifier: Modifier) {
     session.pictures.come
     val sight = remember(card) { Sight.only(session.store, card) }
     Canvas(modifier) {
-        val r = card.box
+        // A short card of words is a little taller here, so that its words are small enough to be read.
+        val r = card.box.let { if (card.picturePart == 0.0) Box(it.x, it.y, it.w, maxOf(it.h, it.w * 0.6)) else it }
         val z = maxOf(size.width / r.w, size.height / minOf(r.h, r.w))
         drawIntoCanvas {
             val g = it.nativeCanvas

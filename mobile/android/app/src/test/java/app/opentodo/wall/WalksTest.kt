@@ -24,6 +24,8 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.click
@@ -278,7 +280,58 @@ class WalksTest {
         assertEquals("plane" to "teal", store.state.walls.getValue(wall).let { it.icon to it.color })
         rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.Dismiss))[0].performSemanticsAction(SemanticsActions.Dismiss)
         idle(600)
+        beside()
         pictures()
+    }
+
+    /** A card waits beside the wall and comes back, and a wall kept as a template begins another. */
+    private fun beside() {
+        val desk = board().desk
+        val store = desk.store
+        val wall = desk.wall
+        val note = store.cardsOf(wall).first { it.type == "note" && it.text.startsWith("**") }
+        desk.select(setOf(note.id))
+        press(named(R.string.more))
+        shot("56-put-aside")
+        press(text(R.string.put_aside))
+        shot("57-aside")
+        assertEquals(listOf(note.id), store.asideOf(wall).map { it.id })
+        press(hasTestTag("wall menu"))
+        shot("58-wall-menu")
+        press(hasTestTag("unsorted"))
+        press(hasTestTag("keep aside"))
+        rule.onNode(androidx.compose.ui.test.hasSetTextAction()).performTextInput("For later")
+        press(text(R.string.add))
+        idle(600)
+        shot("59-unsorted")
+        assertEquals(2, store.asideOf(wall).size)
+        press(hasText("Book the train", substring = true))
+        idle(1500)
+        shot("60-back")
+        assertEquals(listOf("For later"), store.asideOf(wall).map { it.text })
+        assertEquals(setOf(note.id), desk.chosen.map { it.id }.toSet())
+        desk.select(emptySet())
+        press(hasTestTag("wall menu"))
+        rule.onNode(text(R.string.save_as_a_template)).performScrollTo()
+        shot("61-more-of-the-menu")
+        press(text(R.string.save_as_a_template))
+        shot("61-saved")
+        press(hasTestTag("back"))
+        see(hasTestTag("new wall"))
+        rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollToIndex)).performScrollToNode(text(R.string.your_templates))
+        shot("62-templates")
+        press(hasTestTag("new wall"))
+        rule.onNode(androidx.compose.ui.test.hasSetTextAction()).performTextInput("Summer")
+        press(text(R.string.create))
+        val begin = hasContentDescription(RuntimeEnvironment.getApplication().getString(R.string.begin_from, "Trip"))
+        see(begin)
+        shot("63-begin")
+        press(begin)
+        idle(900)
+        shot("64-begun")
+        val new = board().desk.wall
+        assertEquals("Summer", store.title(new))
+        assertEquals(store.cardsOf(wall).size, store.cardsOf(new).size)
     }
 
     /** Two cards and their line: how it looks, then a copy on another wall, and words from another app. */
@@ -330,6 +383,7 @@ class WalksTest {
     /** A picture of the demo: some words under it, a part of it, and up close. In the same demo, as one address gets three. */
     private fun pictures() {
         press(hasTestTag("back"))
+        rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollToIndex)).performScrollToNode(hasText("Festival Marea"))
         press(hasText("Festival Marea"))
         idle(6000)
         val desk = board().desk

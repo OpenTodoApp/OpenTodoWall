@@ -16,6 +16,7 @@ import app.opentodo.wall.core.align
 import app.opentodo.wall.core.bounds
 import app.opentodo.wall.core.box
 import app.opentodo.wall.core.bring
+import app.opentodo.wall.core.canShow
 import app.opentodo.wall.core.carried
 import app.opentodo.wall.core.colour
 import app.opentodo.wall.core.columnOf
@@ -23,6 +24,7 @@ import app.opentodo.wall.core.copies
 import app.opentodo.wall.core.crop
 import app.opentodo.wall.core.duplicate
 import app.opentodo.wall.core.freeSpot
+import app.opentodo.wall.core.hidePages
 import app.opentodo.wall.core.layer
 import app.opentodo.wall.core.lock
 import app.opentodo.wall.core.makeTasks
@@ -30,6 +32,8 @@ import app.opentodo.wall.core.move
 import app.opentodo.wall.core.palette
 import app.opentodo.wall.core.place
 import app.opentodo.wall.core.placeColumn
+import app.opentodo.wall.core.putAside
+import app.opentodo.wall.core.putDown
 import app.opentodo.wall.core.remove
 import app.opentodo.wall.core.tidyUp
 import app.opentodo.wall.core.turn
@@ -272,6 +276,29 @@ class Desk(val session: Session, wall: String) {
         board?.feel(Feel.tick)
     }
     fun makeTasks() { chosen.firstOrNull()?.let { select(store.makeTasks(it).toSet()) } }
+    /** Takes what is chosen off the wall, to wait beside it. */
+    fun putAside() {
+        glide(0.26) { store.putAside(free) }
+        select(emptySet())
+        board?.feel(Feel.done)
+        session.tell(R.string.waits_in_unsorted)
+    }
+
+    /** Gives a card that waits its place, in the middle of what one looks at. */
+    fun putDown(id: String) {
+        glide(0.26) { store.putDown(id, near) }
+        select(setOf(id))
+        board?.reveal(listOf(id))
+        board?.feel(Feel.done)
+    }
+
+    /** The links chosen show their pages' pictures, or only their names again. */
+    val pages: List<Card> get() = if (session.isDemo) emptyList() else free.filter { it.canShow }
+    fun showPages() {
+        val links = pages
+        if (links.all { it.picture.isNotEmpty() }) glide(0.26) { store.hidePages(links) }
+        else session.launch { session.showPages(links.filter { it.picture.isEmpty() }) { glide(0.26, it) } }
+    }
     fun palette() {
         val id = chosen.firstOrNull()?.let(store::palette) ?: return
         select(setOf(id))

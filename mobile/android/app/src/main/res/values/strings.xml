@@ -243,4 +243,20 @@
     <string name="sign_shirt">Clothes</string>
     <string name="sign_person">Person</string>
     <string name="colour_and_symbol">Colour and symbol</string>
+    <string name="unsorted">Unsorted</string>
+    <string name="unsorted_some">Unsorted (%1$d)</string>
+    <string name="put_aside">Put aside</string>
+    <string name="save_as_a_template">Save as a template</string>
+    <string name="your_templates">Your templates</string>
+    <string name="saved_template">Saved among your templates.</string>
+    <string name="new_from_this">New wall from this</string>
+    <string name="show_its_picture">Show its picture</string>
+    <string name="hide_its_picture">Hide its picture</string>
+    <string name="asking_the_page">Asking the page…</string>
+    <string name="page_has_nothing">The page has nothing to show.</string>
+    <string name="waits_in_unsorted">It waits in Unsorted, in the menu of this wall.</string>
+    <string name="nothing_waits">Nothing waits here</string>
+    <string name="keep_what_has_no_place">Keep here what has no place on the wall yet.</string>
+    <string name="put_it_on_the_wall">Put it on the wall</string>
+    <string name="begin_from">Begin from %1$s</string>
 </resources>

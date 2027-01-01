@@ -242,4 +242,20 @@
     <string name="sign_shirt">Vestiti</string>
     <string name="sign_person">Persona</string>
     <string name="colour_and_symbol">Colore e simbolo</string>
+    <string name="unsorted">Da sistemare</string>
+    <string name="unsorted_some">Da sistemare (%1$d)</string>
+    <string name="put_aside">Metti da parte</string>
+    <string name="save_as_a_template">Salva come modello</string>
+    <string name="your_templates">I tuoi modelli</string>
+    <string name="saved_template">Salvato tra i tuoi modelli.</string>
+    <string name="new_from_this">Nuovo muro da questo</string>
+    <string name="show_its_picture">Mostra l’immagine</string>
+    <string name="hide_its_picture">Togli l’immagine</string>
+    <string name="asking_the_page">Chiedo alla pagina…</string>
+    <string name="page_has_nothing">La pagina non ha niente da mostrare.</string>
+    <string name="waits_in_unsorted">Aspetta in Da sistemare, nel menu di questo muro.</string>
+    <string name="nothing_waits">Qui non aspetta niente</string>
+    <string name="keep_what_has_no_place">Tieni qui quello che non ha ancora un posto sul muro.</string>
+    <string name="put_it_on_the_wall">Mettilo sul muro</string>
+    <string name="begin_from">Comincia da %1$s</string>
 </resources>

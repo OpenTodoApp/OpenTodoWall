@@ -137,7 +137,7 @@ class Store(val kept: Kept, val clock: Clock, private val scope: CoroutineScope,
         val after = LinkedHashMap<String, Card>()
         for (w in d.writes) if (w.kind == Kind.card) after[w.entity] = (after[w.entity] ?: state.cards[w.entity] ?: Card(w.entity)).take(w.field, w.value)
         for (wall in after.values.flatMap { listOfNotNull(it.wall, state.cards[it.id]?.wall) }.toSet()) {
-            val here = after.values.mapNotNull { if (it.wall == wall) it else if (state.cards[it.id]?.wall == wall) it.copy(gone = true) else null }
+            val here = after.values.mapNotNull { if (it.wall == wall && !it.aside) it else if (state.cards[it.id]?.wall == wall) it.copy(gone = true) else null }
             for (c in settled(cardsOf(wall), here)) d.card(c.id, "x" to c.x, "y" to c.y, "w" to c.w, "h" to c.h)
         }
     }
@@ -204,6 +204,12 @@ class Store(val kept: Kept, val clock: Clock, private val scope: CoroutineScope,
     fun copyWall(d: Draft, wall: String, title: String? = null, seen: List<String> = emptyList()): String {
         val look = state.walls[wall]?.let { mapOf("icon" to it.icon, "color" to it.color).filterValues { v -> v.isNotEmpty() } } ?: emptyMap()
         val copy = d.add(Kind.wall, look + mapOf("title" to (title ?: title(wall)), "gone" to false))
+        copyOnto(d, wall, copy, seen)
+        return copy
+    }
+
+    /** Puts what is on a wall on another one too. */
+    fun copyOnto(d: Draft, wall: String, copy: String, seen: List<String> = emptyList()) {
         val now = HashMap<String, String>()
         for (c in cardsOf(wall)) {
             val fields = HashMap(c.like)
@@ -217,7 +223,6 @@ class Store(val kept: Kept, val clock: Clock, private val scope: CoroutineScope,
         for (l in linesOf(wall)) {
             d.add(Kind.line, l.like + mapOf("wall" to copy, "a" to (now[l.a] ?: continue), "b" to (now[l.b] ?: continue)))
         }
-        return copy
     }
 
     // What is on the walls
@@ -237,6 +242,8 @@ class Store(val kept: Kept, val clock: Clock, private val scope: CoroutineScope,
 
     fun card(id: String): Card? = state.cards[id]?.takeIf { !it.gone }
     fun cardsOf(wall: String): List<Card> = look().cards[wall] ?: emptyList()
+    /** What waits beside a wall, the last put there first. */
+    fun asideOf(wall: String): List<Card> = look().aside[wall] ?: emptyList()
     fun linesOf(wall: String): List<Line> = look().lines[wall] ?: emptyList()
 
     /** What was said about the cards of a wall that are there, the oldest first. */
@@ -260,8 +267,14 @@ class Store(val kept: Kept, val clock: Clock, private val scope: CoroutineScope,
     /** Whether a wall can be opened: it is there, and so are the walls it is in. */
     fun isOpen(wall: String): Boolean = trail(wall).all { state.walls[it]?.gone == false }
 
+    /** Whether a wall is a template, or is in one. */
+    fun isOfTemplate(wall: String): Boolean = state.walls[trail(wall).first()]?.template == true
+
+    /** The templates the owner made, the oldest first. */
+    fun templates(): List<Wall> = state.walls.values.filter { !it.gone && it.template }.sortedWith(compareBy({ state.at(it.id, "gone") ?: "" }, { it.id }))
+
     /** The walls in no other wall: the pinned ones, then the oldest first. */
-    fun tops(): List<Wall> = state.walls.values.filter { !it.gone && door(it.id) == null }
+    fun tops(): List<Wall> = state.walls.values.filter { !it.gone && !it.template && door(it.id) == null }
         .sortedWith(compareBy({ !it.pinned }, { state.at(it.id, "gone") ?: "" }, { it.id }))
 
     private var workedAt = -1
@@ -279,8 +292,14 @@ class Store(val kept: Kept, val clock: Clock, private val scope: CoroutineScope,
             for ((id, stamp) in state.latest()) on(if (id in state.walls) id else state.cards[id]?.wall ?: state.lines[id]?.wall ?: "", timeOf(stamp))
             for ((id, at) in worked.toMap()) for (up in trail(id)) on(up, at)
         }
-        return (if (inner) state.walls.values.filter { isOpen(it.id) } else tops()).map { it to (worked[it.id] ?: 0) }
+        return (if (inner) state.walls.values.filter { isOpen(it.id) && !isOfTemplate(it.id) } else tops()).map { it to (worked[it.id] ?: 0) }
             .sortedWith(compareBy({ !it.first.pinned }, { -it.second }, { it.first.id }))
+    }
+
+    /** When a wall, or one in it, was last worked on. */
+    fun workedOn(wall: String): Long {
+        recent()
+        return worked[wall] ?: 0
     }
 
     /** The walls that were deleted, the last one first. */
@@ -298,7 +317,7 @@ class Store(val kept: Kept, val clock: Clock, private val scope: CoroutineScope,
         val wanted = color ?: Colour.names[trim(query).lowercase()]
         if (words.isEmpty() && wanted == null) return emptyList()
         val open = HashMap<String, Boolean>()
-        return state.cards.values.filter { !it.gone && open.getOrPut(it.wall) { isOpen(it.wall) } }
+        return state.cards.values.filter { !it.gone && open.getOrPut(it.wall) { isOpen(it.wall) && !isOfTemplate(it.wall) } }
             .sortedWith(compareBy({ it.wall }, { it.y }, { it.x }, { it.id })).mapNotNull { card ->
                 val text = if (card.type == Type.wall) title(card.to) else bare(listOf(card.text, card.caption).filter { it.isNotEmpty() }.joinToString("\n")).replace("\t", "  ")
                 if (wanted != null && Colour.isNear(card.colors, wanted)) return@mapNotNull Found(card, text)

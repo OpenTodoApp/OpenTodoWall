@@ -123,6 +123,23 @@ class ContractTest {
             assertEquals(want, store.recent(inner).map { (w, at) -> listOf(w.id, at.toDouble()) })
         }
         assertEquals((r["found"] as List<Any?>).toSet(), store.find("CAFFE").map { listOf(it.card.id, it.text) }.toSet())
+        assertEquals(r["templates"], store.templates().map { it.id })
+        assertEquals(r["on"], listOf(store.cardsOf("w2").map { it.id }, store.asideOf("w2").map { it.id }, store.linesOf("w2").map { it.id }, store.commentsOf("w2").map { it.id }))
+    }
+
+    @Test fun room() {
+        for (w in list(all["room"])) for (g in list(w["grown"])) {
+            val want = (g["made"] as List<List<Any?>>).associate { (id, y, h) -> id to if (y != null) "y" to y else "h" to h }
+            assertEquals(want, roomFor(cards(w["cards"]), listOf(card(g["one"]))))
+        }
+    }
+
+    @Test fun links() {
+        for (l in list(all["links"])) {
+            val c = Card(type = Type.link, url = l["url"] as String, text = l["text"] as String)
+            assertEquals(l["name"], nameOf(c.url))
+            assertEquals(c.url, l["unnamed"], c.isUnnamed)
+        }
     }
 
     @Test fun badges() {

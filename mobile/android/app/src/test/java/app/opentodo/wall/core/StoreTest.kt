@@ -247,6 +247,58 @@ class StoreTest {
         assertEquals(3, s.cardsOf(there).size)
     }
 
+    @Test fun whatWaitsBesideAWall() = with { s ->
+        var (wall, a, b, c) = listOf("", "", "", "")
+        s.edit { d ->
+            wall = d.newWall("Here")
+            a = d.newOn(wall, "type" to "link", "url" to "https://example.com/a", "text" to "a", "w" to 300.0)
+            b = d.newOn(wall, "type" to "note", "text" to "under", "y" to 100.0)
+            c = d.newOn(wall, "type" to "zone", "x" to -20.0, "y" to -20.0, "w" to 400.0, "h" to 200.0)
+            d.add(Kind.line, mapOf("wall" to wall, "a" to a, "b" to b))
+        }
+        // A link shows its page, and what is under it makes room; the name it had by its address goes.
+        s.show(mapOf(a to mapOf("text" to "A page", "picture" to "p", "colors" to listOf("#112233"))))
+        val link = s.card(a)!!
+        assertEquals("A page", link.text)
+        assertEquals(rounded(link.box.bottom + 20), s.card(b)!!.y, 0.0)
+        assertTrue(s.card(c)!!.box.bottom > s.card(b)!!.box.bottom)
+        s.hidePages(listOf(link))
+        assertEquals(0.0, s.card(a)!!.shown, 0.0)
+        // Off the wall it takes its lines along; sections stay.
+        s.putAside(s.cardsOf(wall))
+        assertEquals(listOf(c), s.cardsOf(wall).map { it.id })
+        assertEquals(setOf(a, b), s.asideOf(wall).map { it.id }.toSet())
+        assertEquals(0, s.linesOf(wall).size)
+        s.addAside(listOf(mapOf("text" to "later")), wall)
+        assertEquals("later", s.asideOf(wall).first().text)
+        s.putDown(a, Point(900.0, 900.0))
+        s.putDown(b, Point(900.0, 900.0))
+        assertEquals(1, s.linesOf(wall).size)
+        assertFalse(s.card(a)!!.box.meets(s.card(b)!!.box))
+        s.undo()
+        assertTrue(s.card(b)!!.aside)
+    }
+
+    @Test fun aTemplateBeginsAWall() = with { s ->
+        var wall = ""
+        var empty = ""
+        s.edit { d ->
+            wall = d.add(Kind.wall, mapOf("title" to "Trip", "icon" to "plane", "gone" to false))
+            d.newOn(wall, "type" to "note", "text" to "Pack")
+            d.newOn(wall, "type" to "note", "text" to "not yet", "aside" to true)
+            empty = d.newWall("")
+        }
+        s.saveTemplate(wall)
+        val t = s.templates().single()
+        assertEquals(setOf(wall, empty), s.tops().map { it.id }.toSet())
+        assertTrue(s.workedOn(t.id) > 0)
+        s.begin(empty, t.id, named = true)
+        assertEquals("Trip" to "plane", s.state.walls.getValue(empty).let { it.title to it.icon })
+        assertEquals(listOf("Pack"), s.cardsOf(empty).map { it.text })
+        s.undo()
+        assertEquals("" to 0, s.title(empty) to s.cardsOf(empty).size)
+    }
+
     @Test fun aDrawingStaysWhereItWasDrawn() = with { s ->
         var wall = ""
         var ink = ""

@@ -49,6 +49,7 @@ import app.opentodo.wall.core.linesOf
 import app.opentodo.wall.core.link
 import app.opentodo.wall.core.move
 import app.opentodo.wall.core.passes
+import app.opentodo.wall.core.picturePart
 import app.opentodo.wall.core.place
 import app.opentodo.wall.core.remove
 import app.opentodo.wall.core.resize
@@ -275,7 +276,7 @@ class BoardView(context: Context, val desk: Desk) : FrameLayout(context) {
         val z = cam.z
         val now = sightNow()
         val wall = desk.wall
-        val hidden = shown.keys.toMutableSet().apply { fieldCard?.let { if (!it.hasPicture) add(it.id) } }
+        val hidden = shown.keys.toMutableSet().apply { fieldCard?.let { if (it.picturePart == 0.0) add(it.id) } }
         val seenAs = Seen(
             hidden, fieldCard?.id, HashMap(around), slots, (drag as? Drag.Rub)?.let { HashSet(it.ids) } ?: emptySet(), desk.found, desk.line, colours, desk.session.pictures,
         )
@@ -308,7 +309,7 @@ class BoardView(context: Context, val desk: Desk) : FrameLayout(context) {
     private class Seen(
         /** The cards drawn elsewhere for now: moved, or written. */
         val hidden: Set<String>,
-        /** The picture of which the caption is written, and not drawn. */
+        /** The card of which the picture is drawn and the words are not, as they are being written. */
         val written: String?,
         /** Those that make room, and the room. */
         val around: Map<String, Box>, val slots: List<Box>,
@@ -345,7 +346,11 @@ class BoardView(context: Context, val desk: Desk) : FrameLayout(context) {
             val r = boxes.getValue(c.id)
             if (c.type == Kinds.zone || c.id in by.hidden || !r.meets(seen)) continue
             dimmed(isFound(c.id), r) {
-                if (c.id == by.written) p.card(c.copy(caption = ""), Box(r.x, r.y, r.w, r.h - c.captionHeight)) else p.card(c, r)
+                when {
+                    c.id != by.written -> p.card(c, r)
+                    c.hasPicture -> p.card(c.copy(caption = ""), Box(r.x, r.y, r.w, r.h - c.captionHeight))
+                    else -> p.card(c.copy(text = "", url = ""), r)
+                }
                 sight.said[c.id]?.let { p.said(it, r) }
             }
         }
@@ -1197,7 +1202,7 @@ class BoardView(context: Context, val desk: Desk) : FrameLayout(context) {
         val z = if (c.size == "big") ((wide - 40) / c.w).coerceIn(0.3, 1.0) else cam.z.coerceIn(1.0, maxOf(1.0, minOf(1.25, (wide - 24) / c.w)))
         placeField()
         // Of a picture, one sees the end, where its words go.
-        val top = if (c.hasPicture) maxOf(c.y, c.y + c.h - 180 / z) else c.y
+        val top = maxOf(c.y, c.y + c.picturePart - 180 / z)
         fly(Camera(maxOf(12.0, (wide - c.w * z) / 2) - c.x * z, room.top + 12 - top * z, z), 0.3)
         f.onChange = {
             placeField()
@@ -1217,7 +1222,7 @@ class BoardView(context: Context, val desk: Desk) : FrameLayout(context) {
         val r = cam.screen(c.box)
         f.sized(cam.z * density)
         f.translationX = (r.x * density).toFloat()
-        val y = r.y + if (c.hasPicture) c.h * cam.z else 0.0
+        val y = r.y + c.picturePart * cam.z
         f.translationY = (y * density).toFloat()
         // Longer than what is free above the keyboard, it scrolls.
         val most = (maxOf(120.0, high - keyboard - y - 12) * density).toInt()

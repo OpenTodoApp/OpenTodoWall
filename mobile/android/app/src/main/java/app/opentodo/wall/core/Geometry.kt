@@ -64,8 +64,15 @@ val Card.height: Double
     get() {
         if (type == Type.table) return TableText.layOut(text, w).height
         if (!isWords) return (if (h == 0.0) 120.0 else h) + captionHeight
-        return heightOf(linesOf(words(), w - 2 * Metrics.PAD_X, size)) + 2 * Metrics.PAD_Y + if (headline == null) 0.0 else Metrics.LINK_TOP - Metrics.PAD_Y
+        return heightOf(linesOf(words(), w - 2 * Metrics.PAD_X, size)) + 2 * Metrics.PAD_Y + (if (headline == null) 0.0 else Metrics.LINK_TOP - Metrics.PAD_Y) + shown
     }
+
+/** How high the picture of a link's page is: as wide as the card, in the shape pages make them for. */
+val Card.shown get() = if (type == Type.link && picture.isNotEmpty()) rounded(w * 0.525) else 0.0
+
+/** How much of its top is a picture, that stays in sight while the words under it are written. */
+val Card.picturePart get() = if (hasPicture) h else shown
+
 val Card.hasPicture get() = picture.isNotEmpty() && (type == Type.image || type == Type.file)
 val Card.captionLines get() = linesOf(caption, w - 2 * Metrics.CAPTION_X, "caption")
 
@@ -75,7 +82,7 @@ val Card.captionHeight get() = if (caption.isEmpty() || !hasPicture) 0.0 else he
 val Card.box get() = Box(x, y, w, height)
 
 /** Where its words begin, from its top. */
-val Card.wordsTop get() = if (headline == null) Metrics.PAD_Y else Metrics.LINK_TOP
+val Card.wordsTop get() = shown + if (headline == null) Metrics.PAD_Y else Metrics.LINK_TOP
 
 /** The address of the words at a point, from the top left of the card. */
 fun Card.link(p: Point): String? {

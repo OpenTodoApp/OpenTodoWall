@@ -8,6 +8,7 @@ import android.graphics.Matrix
 import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Shader
 import android.text.format.DateFormat
@@ -41,6 +42,7 @@ import app.opentodo.wall.core.hasPicture
 import app.opentodo.wall.core.part
 import app.opentodo.wall.core.headline
 import app.opentodo.wall.core.linesOf
+import app.opentodo.wall.core.shown
 import app.opentodo.wall.core.words
 import app.opentodo.wall.core.wordsTop
 import java.time.LocalDate
@@ -212,7 +214,12 @@ class Painter(
         if (c.type == Kinds.wall) return door(c, r, depth)
         if (c.type == Kinds.table) return table(c, r)
         if (!c.isKnown) return write(pictures.update, r.x + Metrics.PAD_X, r.y + 24, 13.0, colours.muted)
-        c.headline?.let { write(it, r.x + Metrics.PAD_X, r.y + 20, 13.0, colours.muted) }
+        if (c.shown > 0) clipped(r, if (scale > 0.15) 10.0 else 0.0) {
+            val top = Box(r.x, r.y, r.w, c.shown)
+            rect(top, c.colors.firstOrNull()?.let(::hex) ?: colours.line)
+            pictures.image(c.picture, r.w * scale)?.let { cover(top, it) }
+        }
+        c.headline?.let { write(it, r.x + Metrics.PAD_X, r.y + c.shown + 20, 13.0, colours.muted) }
         text(c, r)
     }
 
@@ -254,6 +261,14 @@ class Painter(
             round(Box(r.x + 8, r.bottom - 32, w + 16.0, 24.0), 7.0, filled(SHADE))
             write(c.about.line, r.x + 16, r.bottom - 20, look, WHITE)
         }
+    }
+
+    /** The middle of a picture, as large as it takes to fill a box. */
+    private fun cover(r: Box, image: Bitmap) {
+        val k = maxOf(r.w / image.width, r.h / image.height)
+        val (w, h) = (r.w / k).toInt() to (r.h / k).toInt()
+        val (x, y) = (image.width - w) / 2 to (image.height - h) / 2
+        g.drawBitmap(image, Rect(x, y, x + w, y + h), r.rect, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
     }
 
     private fun palette(c: Card, r: Box) = clipped(r, 10.0) {

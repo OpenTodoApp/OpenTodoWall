@@ -164,6 +164,14 @@ class Api(
     /** Takes that key back. */
     suspend fun forgetKey(key: String) = Api(origin, null, agent, secure).call("DELETE", "/phone/key", { it.setRequestProperty("Authorization", "Bearer $key") }) { }
 
+    /** What a page says of itself: its name, and the address of its picture. The server asks it; the phone never does. */
+    suspend fun page(url: String): Pair<String, String> = call("POST", "/fetch-page", { write(it, mapOf("url" to url)) }) { c ->
+        body(c).let { (it["title"] as? String ?: "") to (it["picture"] as? String ?: "") }
+    }
+
+    /** A picture of the web, brought by the server. */
+    suspend fun picture(url: String, to: File) = call("POST", "/fetch-picture", { write(it, mapOf("url" to url)) }) { c -> to.outputStream().use { c.inputStream.copyTo(it) } }
+
     suspend fun changes(after: Long, last: String): Page = get("/changes?after=$after" + if (last.isEmpty()) "" else "&last=$last").let { m ->
         @Suppress("UNCHECKED_CAST")
         val all = m["changes"] as? List<Map<String, Any?>> ?: throw Refusal("offline")
