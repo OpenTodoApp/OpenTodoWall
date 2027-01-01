@@ -137,8 +137,8 @@ struct BoardScreen: View {
                 if store.isOpen(p.wall) { desk.board?.visit(p.wall) }
             }
             HStack(spacing: 0) {
-                key("arrow.uturn.backward", "Undo") { desk.undo() }.disabled(!store.canUndo)
-                key("arrow.uturn.forward", "Redo") { desk.redo() }.disabled(!store.canRedo)
+                key("arrow.uturn.backward", "Undo") { desk.undo() }.disabled(!store.canUndo).opacity(store.canUndo ? 1 : 0.35)
+                key("arrow.uturn.forward", "Redo") { desk.redo() }.disabled(!store.canRedo).opacity(store.canRedo ? 1 : 0.35)
             }
             .modifier(Glass(radius: 24))
         }

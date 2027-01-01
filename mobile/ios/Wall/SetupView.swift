@@ -124,7 +124,7 @@ struct SetupView: View {
     }
     private func passwordField(_ type: UITextContentType) -> some View {
         labelled(type == .newPassword ? "Password, at least 10 characters" : "Password") {
-            SecureField("", text: $password).textContentType(type).focused($field, equals: .password).submitLabel(.go).onSubmit(signIn)
+            SecureField("", text: $password).textContentType(Trial.server == nil ? type : nil).focused($field, equals: .password).submitLabel(.go).onSubmit(signIn)
                 .accessibilityIdentifier("password")
         }
     }

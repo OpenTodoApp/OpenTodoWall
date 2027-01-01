@@ -52,7 +52,8 @@ private struct Root: View {
     }
 }
 
-/// For the tests that press the buttons: the app begins as new, or with the address already written.
+/// For the tests that press the buttons: the app begins as new, or with the address already written, and the system offers no password
+/// of its own over the field.
 enum Trial {
     static let server = ProcessInfo.processInfo.environment["WALL_SERVER"]
     @MainActor static func begin(_ model: AppModel) {

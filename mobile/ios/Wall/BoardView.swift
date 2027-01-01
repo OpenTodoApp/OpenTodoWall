@@ -577,6 +577,15 @@ final class BoardView: UIView, UIGestureRecognizerDelegate, UITextViewDelegate, 
         @MainActor @objc func step(_ link: CADisplayLink) { if let board { board.step(link) } else { link.invalidate() } }
     }
 
+    /// Some of the wall stays on the screen: nobody gets lost beside it.
+    private func inSight(_ c: Camera) -> Camera {
+        if cards.isEmpty { return c }
+        let r = c.screen(content), (w, h) = (bounds.width, bounds.height), edge = 120.0
+        return Camera(
+            x: c.x + clamp(0, edge - r.x - r.w, w - edge - r.x), y: c.y + clamp(0, edge - r.y - r.h, h - edge - r.y), z: c.z
+        )
+    }
+
     private func halt() {
         if case .cards = motion { drop(); shown = [:]; ask() }
         motion = nil
@@ -588,8 +597,11 @@ final class BoardView: UIView, UIGestureRecognizerDelegate, UITextViewDelegate, 
         case .glide(var v):
             v.x *= pow(0.998, dt * 1000)
             v.y *= pow(0.998, dt * 1000)
+            let to = Camera(x: cam.x + v.x * dt, y: cam.y + v.y * dt, z: cam.z), kept = inSight(to)
+            if kept.x != to.x { v.x = 0 }
+            if kept.y != to.y { v.y = 0 }
             motion = hypot(v.x, v.y) < 12 ? nil : .glide(velocity: v)
-            look(Camera(x: cam.x + v.x * dt, y: cam.y + v.y * dt, z: cam.z))
+            look(kept)
         case .flight(let from, let to, let start, let lasts, let then):
             let p = clamp((now - start) / lasts, 0, 1)
             if p == 1 {
@@ -724,7 +736,7 @@ final class BoardView: UIView, UIGestureRecognizerDelegate, UITextViewDelegate, 
             finger = p
             if case .camera = drag ?? .camera {
                 let t = g.translation(in: self)
-                look(Camera(x: cam.x + t.x, y: cam.y + t.y, z: cam.z))
+                look(inSight(Camera(x: cam.x + t.x, y: cam.y + t.y, z: cam.z)))
                 g.setTranslation(.zero, in: self)
             } else if g.numberOfTouches > 1 {
                 cancel()

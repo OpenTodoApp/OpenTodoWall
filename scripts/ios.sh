@@ -20,6 +20,10 @@ serve fresh 18499 false
 code=$(grep -oE '[A-Z0-9]{4}(-[A-Z0-9]{4})+' "$work/fresh.log" | head -1)
 sim=${SIM:-$(xcrun simctl list devices available | sed -n 's/^[[:space:]]*//; s/ (.*//; /^iPhone/p' | head -1)}
 echo "simulator: $sim"
+# Without the lesson the keyboard gives to a new phone, which covers it.
+xcrun simctl boot "$sim" 2>/dev/null || true
+xcrun simctl bootstatus "$sim" >/dev/null
+xcrun simctl spawn "$sim" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true
 (cd mobile/ios && xcodegen generate --quiet)
 result=mobile/ios/build/result-${LOOK:-light}.xcresult
 rm -rf "$result"
