@@ -28,11 +28,26 @@ val Card.about: About
         return About(parts[0].toDoubleOrNull() ?: 0.0, kind, if (kind.isEmpty() || name.lowercase().endsWith(".$kind")) name else "$name.$kind")
     }
 
-/** What the server takes. */
-object Most {
-    const val PICTURE = 40L shl 20
-    const val FILE = 200L shl 20
-    const val IN_DEMO = 10L shl 20
+/** How much the server takes, in bytes (internal/server/room.go). With `originals` a picture is kept as it was too, beside the light one. */
+data class Limits(val originals: Boolean = false, val picture: Long = 10L shl 20, val file: Long = 50L shl 20) {
+    val fields get() = mapOf("originals" to originals, "picture" to picture.toDouble(), "file" to file.toDouble())
+
+    companion object {
+        /** As the server says them, or the usual ones from a server that does not. */
+        fun of(m: Any?): Limits = Limits().let { usual ->
+            fun n(name: String) = ((m as? Map<*, *>)?.get(name) as? Double)?.toLong()?.takeIf { it > 0 }
+            Limits((m as? Map<*, *>)?.get("originals") == true, n("picture") ?: usual.picture, n("file") ?: usual.file)
+        }
+    }
+}
+
+/** How large a picture is kept (web/src/data/pictures.ts). */
+object Size {
+    /** The longest side of a picture that is kept: sharp on a large screen, a tenth of what a camera makes. */
+    const val DETAIL = 2560
+
+    /** A picture no larger than that and no heavier than this stays as it is. */
+    const val LIGHT = 2L shl 20
 
     /** The long side of a small picture. */
     const val SMALL = 640

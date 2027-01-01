@@ -11,7 +11,7 @@ import app.opentodo.wall.core.Api
 import app.opentodo.wall.core.Caught
 import app.opentodo.wall.core.Hash
 import app.opentodo.wall.core.Json
-import app.opentodo.wall.core.Most
+import app.opentodo.wall.core.Limits
 import app.opentodo.wall.core.Refusal
 import app.opentodo.wall.core.newId
 import java.io.File
@@ -23,7 +23,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /** Where what is caught goes: the walls to choose from, as the app last saw them. For the share menu and the widgets. */
-class Destination(val origin: String, val walls: List<Place>, val last: String?, val mostFile: Long, val mostPicture: Long) {
+class Destination(val origin: String, val walls: List<Place>, val last: String?, val limits: Limits) {
     /** `path` is the names of the walls it is in, the outermost first. */
     data class Place(val id: String, val title: String, val path: List<String>, val badge: Badge)
 
@@ -35,7 +35,7 @@ class Destination(val origin: String, val walls: List<Place>, val last: String?,
             val m = Json.map(file(c).readText())
             Destination(
                 m["origin"] as String, (m["walls"] as List<*>).map { (it as Map<*, *>).let { p -> Place(p["id"] as String, p["title"] as String, (p["path"] as List<*>).map { s -> s as String }, Badge.of(p["id"] as String, p["icon"] as? String ?: "", p["color"] as? String ?: "")) } },
-                m["last"] as? String, (m["mostFile"] as Double).toLong(), (m["mostPicture"] as Double).toLong(),
+                m["last"] as? String, Limits.of(m["limits"]),
             )
         } catch (_: Exception) {
             null // not written yet, or by another version of the app
@@ -46,11 +46,11 @@ class Destination(val origin: String, val walls: List<Place>, val last: String?,
             val part = File(c.filesDir, "destination.part")
             part.writeText(Json.write(mapOf(
                 "origin" to d.origin, "walls" to d.walls.map { mapOf("id" to it.id, "title" to it.title, "path" to it.path, "icon" to it.badge.sign, "color" to it.badge.colour) }, "last" to d.last,
-                "mostFile" to d.mostFile.toDouble(), "mostPicture" to d.mostPicture.toDouble(),
+                "limits" to d.limits.fields,
             )))
             part.renameTo(file(c))
         }
-        fun chose(c: Context, wall: String) = now(c)?.let { set(c, Destination(it.origin, it.walls, wall, it.mostFile, it.mostPicture)) }
+        fun chose(c: Context, wall: String) = now(c)?.let { set(c, Destination(it.origin, it.walls, wall, it.limits)) }
     }
 }
 
@@ -76,16 +76,17 @@ object Outbox {
                     is Piece.Words -> Caught.Item("note", piece.text.take(20_000))
                     is Piece.Link -> Caught.Item("link", piece.title.take(500), piece.url)
                     is Piece.Picture -> {
-                        val p = PictureFile.of(piece.file) ?: throw Problem(R.string.cannot_be_read)
-                        if (p.data.size > to.mostPicture) throw Problem(R.string.too_large_named, piece.file.name)
+                        val p = try { PictureFile.of(piece.file, to.limits) } catch (_: TooHeavy) { throw Problem(R.string.too_large_named, piece.file.name) }
+                            ?: throw Problem(R.string.cannot_be_read)
                         val hash = Hash.of(p.data)
                         fun kept(kind: String, data: ByteArray) { parts += Caught.Part(kind, hash, File(work, "$kind $hash").apply { writeBytes(data) }) }
                         kept("picture", p.data)
                         kept("small", p.small)
-                        Caught.Item("image", picture = hash)
+                        val original = p.original?.let { f -> Hash.of(f).also { parts += Caught.Part("file", it, f) } }
+                        Caught.Item("image", picture = hash, original = original ?: "", size = p.original?.let { Pictures.sizeOf(it, piece.file.name) } ?: "")
                     }
                     is Piece.Other -> {
-                        if (piece.file.length() > to.mostFile) throw Problem(R.string.too_large_named, piece.file.name)
+                        if (piece.file.length() > to.limits.file) throw Problem(R.string.too_large_named, piece.file.name)
                         val hash = Hash.of(piece.file)
                         parts += Caught.Part("file", hash, piece.file)
                         Caught.Item("file", piece.file.name.take(500), file = hash, size = Pictures.sizeOf(piece.file, piece.file.name))
@@ -115,6 +116,7 @@ object Outbox {
         val key = Secrets(c)[Secrets.KEY] ?: return true
         val to = Destination.now(c) ?: return true
         val api = Api(to.origin, null, AppModel.agent(c)) { ClientCert.secure(c, it) }
+        var all = true
         for (place in (folder(c).listFiles() ?: emptyArray()).sortedBy { it.lastModified() }) {
             val body = File(place, "body")
             if (File(place, "refused").exists() || !body.exists()) continue
@@ -122,12 +124,14 @@ object Outbox {
                 api.sendCaught(place.name, body, key)
                 place.deleteRecursively()
             } catch (e: Refusal) {
+                // No room for a picture now: it waits, and the rest goes on.
+                if (e.code == "no_room") { all = false; continue }
                 if (!e.isFinal) return e.isSignedOut
                 // The server will not take it: it stays, and the app says so.
                 File(place, "refused").createNewFile()
             }
         }
-        true
+        all
     }
 
     fun clear(c: Context) { folder(c).deleteRecursively() }

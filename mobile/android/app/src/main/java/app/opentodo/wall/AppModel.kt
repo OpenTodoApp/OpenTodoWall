@@ -15,7 +15,7 @@ import app.opentodo.wall.core.Box
 import app.opentodo.wall.core.Card
 import app.opentodo.wall.core.FileStore
 import app.opentodo.wall.core.Json
-import app.opentodo.wall.core.Most
+import app.opentodo.wall.core.Limits
 import app.opentodo.wall.core.Person
 import app.opentodo.wall.core.Refusal
 import app.opentodo.wall.core.Store
@@ -222,10 +222,14 @@ class AppModel(private val c: Context) {
 /** The walls of whoever is signed in. */
 class Session private constructor(
     private val c: Context, val store: Store, val api: Api, val files: FileStore, val person: Person, val isDemo: Boolean, private val kept: KeptInFile,
-    private val scope: CoroutineScope,
+    private val scope: CoroutineScope, limits: Limits,
 ) {
     val sync = Sync(store, api, files, person.name, scope)
     val pictures = Pictures(files, scope, c.getString(R.string.update_wall))
+
+    /** How much the server takes, as it said last. */
+    var limits by mutableStateOf(limits)
+        private set
 
     /** Goes up with every change of the walls, for what is on the screen. */
     var version by mutableIntStateOf(0)
@@ -259,7 +263,7 @@ class Session private constructor(
         val file = Incoming.place(this.c, "page")
         try {
             api.picture(address, file)
-            val p = withContext(Dispatchers.IO) { PictureFile.of(file) } ?: return name
+            val p = withContext(Dispatchers.IO) { try { PictureFile.of(file) } catch (_: TooHeavy) { null } } ?: return name
             return name + pictures.add(p).filterKeys { it == "picture" || it == "colors" }
         } catch (_: Refusal) {
             return name
@@ -303,6 +307,9 @@ class Session private constructor(
     fun begin() {
         scope.launch {
             sync.start()
+            try {
+                api.status().limits?.let { l -> if (l != limits) { limits = l; store.onDisk { it.setAbout("limits", Json.write(l.fields)) } } }
+            } catch (_: Refusal) {}
             publish()
             copy()
         }
@@ -310,7 +317,7 @@ class Session private constructor(
 
     /** Brings the small pictures here while there is a network. */
     private fun copy() {
-        if (copying?.isActive == true || sync.state != Sync.State.saved) return
+        if (copying?.isActive == true || sync.state != Sync.State.saved && sync.state != Sync.State.noRoom) return
         val all = store.state.cards.values.filter { !it.gone && it.picture.isNotEmpty() }.map { it.picture }.toSet()
         copying = scope.launch {
             files.copy(all)
@@ -355,8 +362,7 @@ class Session private constructor(
     /** Tells the share menu and the widgets which walls there are, and how they look. */
     fun publish() {
         val all = places()
-        val most = if (isDemo) Most.IN_DEMO else Most.FILE
-        Destination.set(c, Destination(api.origin, all, Destination.now(c)?.last, most, minOf(most, Most.PICTURE)))
+        Destination.set(c, Destination(api.origin, all, Destination.now(c)?.last, limits))
         val tops = all.filter { it.path.isEmpty() }
         Shortcuts.publish(c, tops)
         drawing?.cancel()
@@ -373,17 +379,16 @@ class Session private constructor(
 
     /** What was caught, as cards, with its pictures and files kept here. What cannot be read is told apart. */
     suspend fun cards(pieces: List<Piece>): List<Map<String, Any?>> {
-        val most = if (isDemo) Most.IN_DEMO else Most.FILE
         val no = ArrayList<String>()
         val cards = pieces.mapNotNull { piece ->
             when (piece) {
                 is Piece.Words -> mapOf("type" to Kinds.note, "text" to piece.text.take(20_000))
                 is Piece.Link -> mapOf("type" to Kinds.link, "url" to piece.url, "text" to piece.title)
                 is Piece.Picture -> {
-                    val p = withContext(Dispatchers.IO) { PictureFile.of(piece.file) }
-                    if (p == null || p.data.size > minOf(most, Most.PICTURE)) null.also { no += piece.file.name } else pictures.add(p)
+                    val p = withContext(Dispatchers.IO) { try { PictureFile.of(piece.file, limits) } catch (_: TooHeavy) { null } }
+                    if (p == null) null.also { no += piece.file.name } else pictures.add(p, name = piece.file.name)
                 }
-                is Piece.Other -> if (piece.file.length() > most) null.also { no += piece.file.name } else pictures.add(piece.file, piece.file.name)
+                is Piece.Other -> if (piece.file.length() > limits.file) null.also { no += piece.file.name } else pictures.add(piece.file, piece.file.name)
             }
         }
         refused = no
@@ -399,7 +404,8 @@ class Session private constructor(
             }
             val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
             val store = Store.open(kept, scope, disk)
-            return Session(c, store, api, FileStore(folder, kept, disk), person, demo, kept, scope)
+            val limits = store.onDisk { it.about("limits") }?.let { Limits.of(Json.map(it)) } ?: if (demo) Limits(file = Limits().picture) else Limits()
+            return Session(c, store, api, FileStore(folder, kept, disk), person, demo, kept, scope, limits)
         }
     }
 }

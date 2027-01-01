@@ -1,9 +1,13 @@
 package app.opentodo.wall.core
 
 import java.io.File
+import java.io.IOException
+import java.net.InetAddress
+import java.net.ServerSocket
 import java.nio.file.Files
 import java.util.Base64
 import java.util.concurrent.Executors
+import kotlin.concurrent.thread
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asCoroutineDispatcher
@@ -111,6 +115,14 @@ class LiveTest {
             assertEquals(1, a.store.cardsOf(wall).count { it.type == Type.zone })
             assertEquals(1, a.store.cardsOf(wall).count { it.type == Type.file })
 
+            // With the file as it was beside the picture, from a server that says how much it takes.
+            if (api.status().limits != null) {
+                val more = Caught(wall = wall, section = "Phone", cards = listOf(Caught.Item("image", picture = hash, original = file, size = "15 jpg")))
+                more.write(listOf(Caught.Part("picture", hash, whole), Caught.Part("file", file, plan)), body)
+                api.sendCaught(more.id, body, key)
+                until("the original") { a.store.cardsOf(wall).any { it.original == file && it.about.kind == "jpg" } }
+            }
+
             // A phone whose clock is a day ahead.
             val c = phone(other) { System.currentTimeMillis() + 86_400_000 }
             c.store.edit { it.add(Kind.card, mapOf("wall" to wall, "text" to "from tomorrow")) }
@@ -130,6 +142,47 @@ class LiveTest {
             d.sync.start()
             assertEquals(Sync.State.offline, d.sync.state)
             d.sync.stop()
+        }
+    }
+
+    /** A server whose space is full takes the words, and the picture waits on the phone. */
+    @Test fun noRoom() {
+        System.setProperty("sun.net.http.allowRestrictedHeaders", "true")
+        val heard = java.util.Collections.synchronizedList(ArrayList<String>())
+        ServerSocket(0, 50, InetAddress.getLoopbackAddress()).use { server ->
+            thread(isDaemon = true) {
+                while (true) {
+                    val visit = try { server.accept() } catch (_: IOException) { break }
+                    visit.use {
+                        val from = it.getInputStream().buffered()
+                        fun line() = generateSequence { from.read().takeIf { b -> b >= 0 && b != 10 } }.map(Int::toChar).joinToString("").trim()
+                        val what = line()
+                        val length = generateSequence { line().takeIf(String::isNotEmpty) }.toList().firstOrNull { h -> h.startsWith("Content-Length", true) }?.substringAfter(':')?.trim()?.toInt() ?: 0
+                        repeat(length) { from.read() }
+                        heard += what.substringBeforeLast(' ')
+                        val (code, said) = when {
+                            "/pictures/" in what -> "507 Insufficient Storage" to """{"error":{"code":"no_room","message":""}}"""
+                            "/news" in what -> "404 Not Found" to "{}"
+                            else -> "200 OK" to """{"changes":[],"more":false}"""
+                        }
+                        it.getOutputStream().write("HTTP/1.1 $code\r\nContent-Length: ${said.length}\r\nConnection: close\r\n\r\n$said".toByteArray())
+                    }
+                }
+            }
+            runBlocking {
+                val a = phone(Api("http://127.0.0.1:${server.localPort}", "s=1", "test"))
+                val hash = a.files.add(byteArrayOf(1, 2, 3), byteArrayOf(1))
+                a.store.edit { it.add(Kind.card, mapOf("wall" to "w", "type" to "image", "picture" to hash)) }
+                a.sync.start()
+                assertEquals(Sync.State.noRoom, a.sync.state)
+                assertEquals(listOf(hash), a.store.onDisk { it.waiting() }.map { it.hash })
+                assertEquals(1, a.store.onDisk { it.waits() })
+                a.sync.run()
+                assertEquals("it is not sent again at once", 1, heard.count { "/pictures/" in it })
+                assertTrue(a.sync.lost.isEmpty())
+                a.sync.stop()
+                coroutineContext[kotlinx.coroutines.Job]!!.children.forEach { it.cancel() }
+            }
         }
     }
 }

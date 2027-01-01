@@ -58,6 +58,7 @@ object Words {
         Sync.State.saved -> R.string.saved to R.drawable.ic_cloud
         Sync.State.saving -> R.string.saving to R.drawable.ic_cloud
         Sync.State.offline -> R.string.offline to R.drawable.ic_cloud_off
+        Sync.State.noRoom -> R.string.no_room to R.drawable.ic_alert
         Sync.State.signedOut -> R.string.signed_out to R.drawable.ic_alert
     }
 

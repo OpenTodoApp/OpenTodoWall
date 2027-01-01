@@ -227,6 +227,7 @@ private fun Notices(model: AppModel, session: Session) = Column(verticalArrangem
     }
     if (session.store.broken) line(stringResource(R.string.no_room_left), R.drawable.ic_alert)
     if (session.state == Sync.State.signedOut) line(stringResource(R.string.signed_out_see_account), R.drawable.ic_alert)
+    if (session.state == Sync.State.noRoom) line(stringResource(R.string.no_room), R.drawable.ic_alert)
     if (session.state == Sync.State.offline) line(stringResource(R.string.offline), R.drawable.ic_cloud_off)
     val (coming, refused) = model.waiting
     if (refused > 0) line(stringResource(R.string.refused_by_server, refused), R.drawable.ic_alert)

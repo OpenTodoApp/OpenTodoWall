@@ -8,7 +8,7 @@ import kotlinx.coroutines.launch
 
 /** Sends what this device did and takes in what others did, whenever there is a network (web/src/data/sync.ts). */
 class Sync(private val store: Store, val api: Api, private val files: FileStore, private val name: String, private val scope: CoroutineScope) {
-    enum class State { saved, saving, offline, signedOut }
+    enum class State { saved, saving, offline, signedOut, /** For pictures and files: the words are saved. */ noRoom }
     var state = State.saving
         private set(v) { if (field != v) { field = v; onChange() } }
 
@@ -86,7 +86,11 @@ class Sync(private val store: Store, val api: Api, private val files: FileStore,
                 pull()
             }
             wait = 2000
-            state = State.saved
+            state = if (noRoom > 0) State.noRoom else State.saved
+            if (noRoom > 0) retry = scope.launch {
+                delay(ROOM_AGAIN)
+                scope.launch { run() }
+            }
         } catch (e: Refusal) {
             if (stopped) return
             if (e.isSignedOut) {
@@ -112,7 +116,12 @@ class Sync(private val store: Store, val api: Api, private val files: FileStore,
         pushFiles(pictures = false)
     }
 
+    /** The server's space is full: until this time what waits is not sent again. */
+    private var noRoom = 0L
+
     private suspend fun pushFiles(pictures: Boolean) {
+        if (System.nanoTime() / 1_000_000 < noRoom) return
+        if (pictures) noRoom = 0
         for (w in store.onDisk { it.waiting() }) {
             if (w.isPicture != pictures) continue
             state = State.saving
@@ -120,6 +129,11 @@ class Sync(private val store: Store, val api: Api, private val files: FileStore,
                 api.put(if (w.isPicture) "/pictures/${w.hash}" else "/files/${w.hash}", files.here(w.hash, false) ?: throw Refusal("not_found"))
                 if (w.isPicture) files.here(w.hash, true)?.let { api.put("/pictures/${w.hash}/small", it) }
             } catch (e: Refusal) {
+                // No room now is not no for ever: the file waits here, and the words go on.
+                if (e.code == "no_room") {
+                    noRoom = System.nanoTime() / 1_000_000 + ROOM_AGAIN
+                    return
+                }
                 if (!e.isFinal) throw e
                 lost.add(w.hash) // the server will never take it: the card stays without it
             }
@@ -192,5 +206,8 @@ class Sync(private val store: Store, val api: Api, private val files: FileStore,
     companion object {
         private const val BATCH = 400
         private const val BYTES = 2 shl 20
+
+        /** How long a file waits that the server had no room for. */
+        private const val ROOM_AGAIN = 5 * 60_000L
     }
 }

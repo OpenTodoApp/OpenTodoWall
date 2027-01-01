@@ -279,7 +279,7 @@ private fun Above(
                     session.version
                     BadgeMark(store.state.walls[desk.wall].badge, 24.dp)
                     Text(Words.title(context, store.title(desk.wall)), Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
-                    if (session.state == Sync.State.offline || session.state == Sync.State.signedOut) Symbol(Words.sync(session.state).second, size = 16.dp, tint = colours.muted.color)
+                    if (session.state in setOf(Sync.State.offline, Sync.State.signedOut, Sync.State.noRoom)) Symbol(Words.sync(session.state).second, size = 16.dp, tint = colours.muted.color)
                     Symbol(R.drawable.ic_down, size = 14.dp, tint = colours.muted.color)
                 }
             }

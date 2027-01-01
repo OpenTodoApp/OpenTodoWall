@@ -66,12 +66,12 @@ class Pictures(private val files: FileStore, private val scope: CoroutineScope, 
         come++
     }
 
-    /** Takes a picture in, as a card of it. */
-    suspend fun add(p: PictureFile, wide: Double = 300.0): Map<String, Any?> {
+    /** Takes a picture in, as a card of it. `name` is its file's. */
+    suspend fun add(p: PictureFile, wide: Double = 300.0, name: String = ""): Map<String, Any?> {
         val w = minOf(wide, p.width)
         return mapOf(
             "type" to "image", "picture" to files.add(p.data, p.small), "colors" to p.colors, "w" to rounded(w), "h" to maxOf(1.0, rounded(p.height * w / p.width)),
-        )
+        ) + (p.original?.let { mapOf("original" to files.add(it), "size" to sizeOf(it, name)) } ?: emptyMap())
     }
 
     /** Takes any other file in, with a picture of it when it is a film. */

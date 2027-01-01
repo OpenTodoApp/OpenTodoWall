@@ -28,7 +28,7 @@ data class Person(val id: String, val email: String, val name: String) {
 }
 
 /** `setup` when nobody has an account there yet. */
-class Status(val version: String, val setup: Boolean, val now: Long, val demo: Boolean)
+class Status(val version: String, val setup: Boolean, val now: Long, val demo: Boolean, /** Missing when nobody is signed in, or from an older server. */ val limits: Limits?)
 
 /** `again` when the server does not have the last change this device took from it: it went back to a backup. */
 class Page(val changes: List<Change>, val more: Boolean, val again: Boolean)
@@ -142,7 +142,7 @@ class Api(
     }
 
     suspend fun status(): Status = get("/status").let {
-        Status(it["version"] as? String ?: throw Refusal("offline"), it["setup"] == true, (it["now"] as? Double ?: 0.0).toLong(), it["demo"] == true)
+        Status(it["version"] as? String ?: throw Refusal("offline"), it["setup"] == true, (it["now"] as? Double ?: 0.0).toLong(), it["demo"] == true, (it["me"] as? Map<*, *>)?.get("limits")?.let(Limits::of))
     }
 
     /** Signs in and returns the API for whoever is signed in. */

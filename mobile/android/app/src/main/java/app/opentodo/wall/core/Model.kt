@@ -90,6 +90,8 @@ data class Card(
     val color: String = "",
     /** The hash of the picture's file. */
     val picture: String = "",
+    /** The hash of the picture as it was before it was made light, where the owner keeps those. `size` is its. */
+    val original: String = "",
     /** What stands out in a picture, or a palette: #rrggbb. */
     val colors: List<String> = emptyList(),
     /** The part of the picture that shows, as "x y w h" in parts of the whole, or "" for all of it. `h` is as tall as it. */
@@ -104,7 +106,7 @@ data class Card(
     val stroke: String = "",
     /** The hash of a file that is not a picture. `text` is its name. */
     val file: String = "",
-    /** "big" for a headline; the box of a drawing, as "w h"; the bytes and the kind of a file, as "2400000 pdf". */
+    /** "big" for a headline; the box of a drawing, as "w h"; the bytes and the kind of a file or an original, as "2400000 pdf". */
     val size: String = "",
     /** A task in OpenTodo, by its id there. */
     val task: String = "", val done: Boolean = false,
@@ -127,6 +129,7 @@ data class Card(
         "text" -> text
         "color" -> color
         "picture" -> picture
+        "original" -> original
         "colors" -> colors
         "crop" -> crop
         "caption" -> caption
@@ -158,6 +161,7 @@ data class Card(
         "text" -> if (v is String) copy(text = v) else this
         "color" -> if (v is String) copy(color = v) else this
         "picture" -> if (v is String) copy(picture = v) else this
+        "original" -> if (v is String) copy(original = v) else this
         "crop" -> if (v is String) copy(crop = v) else this
         "caption" -> if (v is String) copy(caption = v) else this
         "stroke" -> if (v is String) copy(stroke = v) else this
@@ -179,7 +183,7 @@ data class Card(
 
     companion object {
         val names = listOf(
-            "wall", "type", "x", "y", "w", "h", "z", "locked", "aside", "gone", "text", "color", "picture", "colors", "crop", "caption", "url", "to", "path",
+            "wall", "type", "x", "y", "w", "h", "z", "locked", "aside", "gone", "text", "color", "picture", "original", "colors", "crop", "caption", "url", "to", "path",
             "stroke", "file", "size", "task", "done", "due",
         )
         private val always = setOf("type", "x", "y", "w", "h", "z", "gone")

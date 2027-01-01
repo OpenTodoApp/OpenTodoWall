@@ -8,6 +8,7 @@ import android.net.Uri
 import android.view.Gravity
 import android.widget.FrameLayout
 import android.widget.MediaController
+import android.widget.Toast
 import android.widget.VideoView
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -29,6 +30,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -79,8 +82,8 @@ fun Viewer(session: Session, card: Card, others: List<Card>, close: () -> Unit) 
     }
     val at = rememberPagerState(cards.indexOfFirst { it.id == card.id }) { cards.size }
     val files = remember { mutableStateMapOf<String, File>() }
-    fun hand(action: String) {
-        val uri = Incoming.uri(context, files[cards[at.currentPage].id] ?: return)
+    fun hand(action: String, file: File? = files[cards[at.currentPage].id]) {
+        val uri = Incoming.uri(context, file ?: return)
         val type = context.contentResolver.getType(uri) ?: "*/*"
         val i = Intent(action).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         if (action == Intent.ACTION_SEND) i.setType(type).putExtra(Intent.EXTRA_STREAM, uri).clipData = ClipData.newRawUri("", uri) else i.setDataAndType(uri, type)
@@ -95,7 +98,25 @@ fun Viewer(session: Session, card: Card, others: List<Card>, close: () -> Unit) 
             }
             Row(Modifier.fillMaxWidth().safeDrawingPadding().padding(6.dp), Arrangement.SpaceBetween) {
                 Key(R.drawable.ic_close, R.string.close, tint = Color.White, act = close)
-                if (cards[at.currentPage].id in files) Key(R.drawable.ic_export, R.string.share, tint = Color.White) { hand(Intent.ACTION_SEND) }
+                val now = cards[at.currentPage]
+                if (now.id in files) Box {
+                    var chooses by remember { mutableStateOf(false) }
+                    Key(R.drawable.ic_export, R.string.share, tint = Color.White) { if (now.original.isEmpty()) hand(Intent.ACTION_SEND) else chooses = true }
+                    DropdownMenu(chooses, { chooses = false }) {
+                        Choice(R.string.share, R.drawable.ic_export) { chooses = false; hand(Intent.ACTION_SEND) }
+                        DropdownMenuItem({ Text(stringResource(R.string.share_original, now.about.line), style = MaterialTheme.typography.bodyLarge) }, {
+                            chooses = false
+                            session.launch {
+                                try {
+                                    val whole = session.files.whole(now.original, isPicture = false)
+                                    hand(Intent.ACTION_SEND, withContext(Dispatchers.IO) { named(context, now, whole) })
+                                } catch (_: Refusal) {
+                                    Toast.makeText(context, R.string.not_here_yet, Toast.LENGTH_LONG).show()
+                                }
+                            }
+                        }, leadingIcon = { Symbol(R.drawable.ic_image) })
+                    }
+                }
             }
             val caption = cards[at.currentPage].caption
             if (caption.isNotEmpty()) {

@@ -4,17 +4,23 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.media.ExifInterface
+import android.os.Build
 import app.opentodo.wall.core.Colour
-import app.opentodo.wall.core.Most
+import app.opentodo.wall.core.Limits
+import app.opentodo.wall.core.Size
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 
+/** A picture that cannot be made light enough: one that moves. */
+class TooHeavy : Exception()
+
 /**
- * A picture as the server takes it: PNG, JPEG, WebP or GIF, without the place it was taken, and a small version of it.
- * `width` and `height` are its size on the wall, before it is made to fit.
+ * A picture as the server takes it: PNG, JPEG, WebP or GIF, light, without the place it was taken, and a small version of it.
+ * `width` and `height` are its size on the wall, before it is made to fit. `original` is the file as it was, when it was made light and
+ * the owner keeps those.
  */
-class PictureFile(val data: ByteArray, val small: ByteArray, val width: Double, val height: Double, val colors: List<String>) {
+class PictureFile(val data: ByteArray, val small: ByteArray, val width: Double, val height: Double, val colors: List<String>, val original: File? = null) {
     companion object {
         /** The kind of a picture, by its first bytes: names lie. */
         private fun kind(b: ByteArray): String {
@@ -29,27 +35,62 @@ class PictureFile(val data: ByteArray, val small: ByteArray, val width: Double, 
         }
 
         /** Reads a file, null when it is not a picture. Blocking. */
-        fun of(file: File): PictureFile? {
+        fun of(file: File, limits: Limits = Limits()): PictureFile? {
             val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeFile(file.path, size)
             if (size.outWidth <= 0) return null
-            val small = reduced(file, Most.SMALL) ?: return null
-            val head = file.inputStream().use { ByteArray(12).also(it::read) }
-            val data = when (kind(head)) {
-                "gif", "webp", "png" -> file.readBytes()
-                "jpeg" -> withoutPlace(file.readBytes())
-                // HEIC and the rest become a JPEG, at most as large as a screen ever shows.
-                else -> encoded(reduced(file, 4096) ?: return null, 88)
+            val small = reduced(file, Size.SMALL) ?: return null
+            val head = file.inputStream().use { from -> ByteArray(4096).let { it.copyOf(maxOf(0, from.read(it))) } }
+            val kind = kind(head)
+            val isSmall = maxOf(size.outWidth, size.outHeight) <= Size.DETAIL
+            fun same() = if (kind == "jpeg") withoutPlace(file.readBytes()) else file.readBytes()
+            var original: File? = null
+            val data = if (kind.isNotEmpty() && isSmall && file.length() <= minOf(Size.LIGHT, limits.picture)) same()
+            else if (moves(kind, head)) {
+                if (file.length() > limits.picture) throw TooHeavy()
+                same()
+            } else {
+                // HEIC and the rest, and what is heavy, are drawn again.
+                val light = light(file, limits.picture) ?: return null
+                if (kind.isNotEmpty() && isSmall && file.length() <= light.size) same()
+                else light.also { if (limits.originals) original = asItWas(file, kind)?.takeIf { it.length() <= limits.file } }
             }
             val long = maxOf(size.outWidth, size.outHeight) / maxOf(small.width, small.height).toDouble()
             // The small one has been turned the right way up.
-            return PictureFile(data, encoded(small, 82), small.width * long, small.height * long, standOut(small))
+            return PictureFile(data, encoded(small, 82), small.width * long, small.height * long, standOut(small), original)
+        }
+
+        /** Whether a picture moves, by how its file begins. To draw it would stop it. */
+        fun moves(kind: String, head: ByteArray): Boolean = when (kind) {
+            "gif" -> true
+            "webp" -> head.size > 20 && String(head, 12, 4, Charsets.ISO_8859_1) == "VP8X" && head[20].toInt() and 2 != 0
+            "png" -> "acTL" in String(head, Charsets.ISO_8859_1).substringBefore("IDAT")
+            else -> false
+        }
+
+        private fun light(file: File, most: Long): ByteArray? {
+            var side = Size.DETAIL
+            while (true) {
+                val drawn = encoded(reduced(file, side) ?: return null, 82)
+                if (drawn.size <= most || side <= Size.SMALL) return drawn
+                side = side * 7 / 10
+            }
+        }
+
+        /** The file to keep beside the light picture, without the place: null when the place cannot be taken out of it. */
+        private fun asItWas(file: File, kind: String): File? = try {
+            if (kind == "jpeg") File(file.path + ".bare").also { it.writeBytes(withoutPlace(file.readBytes())) }
+            else file.takeUnless { ExifInterface(it.path).getLatLong(FloatArray(2)) }
+        } catch (_: OutOfMemoryError) {
+            null
+        } catch (_: IOException) {
+            file // nothing is written in it
         }
 
         fun of(image: Bitmap): PictureFile {
-            val k = minOf(1.0, Most.SMALL / maxOf(image.width, image.height).toDouble())
+            val k = minOf(1.0, Size.SMALL / maxOf(image.width, image.height).toDouble())
             val small = Bitmap.createScaledBitmap(image, maxOf(1, (image.width * k).toInt()), maxOf(1, (image.height * k).toInt()), true)
-            return PictureFile(encoded(image, 85), encoded(small, 82), image.width.toDouble(), image.height.toDouble(), standOut(small))
+            return PictureFile(encoded(image, 82), encoded(small, 82), image.width.toDouble(), image.height.toDouble(), standOut(small))
         }
 
         /** A picture no longer than this on its long side, the right way up. Never holds it whole when it is large. */
@@ -77,8 +118,12 @@ class PictureFile(val data: ByteArray, val small: ByteArray, val width: Double, 
         }
 
         private fun encoded(image: Bitmap, quality: Int): ByteArray = ByteArrayOutputStream().also {
-            image.compress(if (image.hasAlpha()) Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG, quality, it)
+            image.compress(if (image.hasAlpha()) clear else Bitmap.CompressFormat.JPEG, quality, it)
         }.toByteArray()
+
+        /** What keeps the see-through parts. */
+        @Suppress("DEPRECATION")
+        private val clear = if (Build.VERSION.SDK_INT >= 30) Bitmap.CompressFormat.WEBP_LOSSY else Bitmap.CompressFormat.WEBP
 
         private fun standOut(image: Bitmap): List<String> {
             val n = 48

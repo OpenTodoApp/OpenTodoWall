@@ -258,4 +258,6 @@
     <string name="keep_what_has_no_place">Tieni qui quello che non ha ancora un posto sul muro.</string>
     <string name="put_it_on_the_wall">Mettilo sul muro</string>
     <string name="begin_from">Comincia da %1$s</string>
+    <string name="no_room">Sul tuo server non c’è più spazio per immagini e file. Quelli nuovi aspettano su questo dispositivo.</string>
+    <string name="share_original">Condividi l’originale (%1$s)</string>
 </resources>
