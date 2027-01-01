@@ -94,6 +94,7 @@ var migrations = []string{
 	 ) STRICT;
 	 ALTER TABLE changes ADD COLUMN share TEXT NOT NULL DEFAULT ''; -- the link a change came through`,
 	`ALTER TABLE tokens ADD COLUMN phone INTEGER NOT NULL DEFAULT 0; -- 1 for a phone app's key, which can only add`,
+	`ALTER TABLE shares ADD COLUMN written INTEGER NOT NULL DEFAULT 0; -- bytes of changes that came through it`,
 }
 
 // File is the name of the database file in the data folder.

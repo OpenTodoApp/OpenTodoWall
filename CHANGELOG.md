@@ -32,6 +32,7 @@ until 1.0, a new 0.x may need a step, and it is written here.
 - **A slow or silent server** no longer keeps Wall from opening: after a moment it opens with what is on the device.
 - **After going back to a backup** the server gets back from your devices what the copy did not have.
 - **A task ticked right after it was written** on a wall stays ticked; the tick was taken back before.
+- **Links you share** have a limit for words too, 100 MB, so that nobody can fill your server with them.
 - **On a phone** the note you write stays above the keyboard, and iOS no longer zooms into it.
 
 ## 0.1.0 - 2026-12-31

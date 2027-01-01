@@ -1339,7 +1339,8 @@ dialog.panel small {
   color: var(--color-warning-text);
 }
 .sync:has(> :not(.only-read)),
-.sync-offline {
+.sync-offline,
+.sync-full {
   padding: 5px 11px;
   border-radius: 9px;
   background: var(--color-warning-soft);
