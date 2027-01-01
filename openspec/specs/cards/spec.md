@@ -37,6 +37,20 @@ A card added without pointing at a place SHALL go to the free place nearest to t
 - **WHEN** the person presses a box
 - **THEN** the line is struck through, on every device
 
+### Requirement: Marks in words
+
+In a note `**words**` SHALL be bold, `*words*` italic, `~~words~~` struck through, and `[words](address)` a link; addresses on their own SHALL be links. Marks that enclose nothing, or stand in a word, SHALL be shown as written, as SHALL a mark after a backslash. Keys and a bar over the note SHALL write them, and the browser's undo take them back. An address pasted on selected words SHALL become their link, and words copied from a page SHALL keep these looks. The wall, the page, the canvas and an exported picture SHALL show the same. A link SHALL only lead to `http`, `https` or `mailto`.
+
+#### Scenario: Bold
+
+- **WHEN** the person selects a word and presses ⌘B
+- **THEN** it is bold once the note is closed, and pressing it again takes the mark away
+
+#### Scenario: Not a mark
+
+- **WHEN** a note says `2 * 3 * 4` or `snake_case_name`
+- **THEN** it is shown so
+
 ### Requirement: Sections move together
 
 What lies in a section SHALL move with it.

@@ -1,9 +1,13 @@
 /** The words of a card, broken into lines here rather than by the browser: so a card is as tall on every device, its height
  * is known without drawing it, and the page, the canvas and an exported picture show the same lines. */
+import { bare, runsOf, type Run } from './inline'
+
 export type Style = 'text' | 'heading' | 'item' | 'todo' | 'done' | 'small'
 
 export interface TextLine {
   text: string
+  /** The same words, in parts that look the same. */
+  runs: Run[]
   style: Style
   /** The first line of what the person wrote as one, where a bullet or a box goes; `source` is that line's number. */
   first: boolean
@@ -47,6 +51,16 @@ export const BIG: Record<Style, Look> = {
   ...LOOKS,
   text: look(20, 400, 30, 0, 4),
   heading: look(72, 720, 72, 0, 12, -3.4),
+}
+/** The same look for words in bold. */
+const bolds = new Map<Look, Look>()
+export function boldOf(l: Look): Look {
+  let b = bolds.get(l)
+  if (!b) {
+    const weight = l.weight < 600 ? 680 : Math.min(900, l.weight + 170)
+    bolds.set(l, (b = { ...l, weight, font: l.font.replace(/^\d+/, String(weight)) }))
+  }
+  return b
 }
 export const looksOf = (size: string) => (size === 'big' ? BIG : LOOKS)
 
@@ -100,37 +114,59 @@ export function breakLines(text: string, width: number, looks: Record<Style, Loo
     const [style, words] = styleOf(written)
     const look = looks[style]
     const room = Math.max(20, width - look.indent)
+    const runs = style === 'small' ? [{ text: words }] : runsOf(words)
+    const all = runs.map((r) => r.text).join('')
+    /** The runs from one letter to another. */
+    const cut = (a: number, b: number) => {
+      let at = 0
+      return runs.flatMap((r): Run[] => {
+        const text = r.text.slice(Math.max(0, a - at), Math.max(0, b - at))
+        at += r.text.length
+        return text ? [{ ...r, text }] : []
+      })
+    }
+    const wide = (a: number, b: number) =>
+      runs.length === 1 && !runs[0]!.bold
+        ? by(all.slice(a, b), look)
+        : cut(a, b).reduce((sum, r) => sum + by(r.text, r.bold ? boldOf(look) : look), 0)
     let first = true
-    let line = ''
-    let used = 0
+    // The line so far: its letters, and how wide they are.
+    let [from, to, used] = [0, 0, 0]
     if (lines.length) y += look.above
     const end = () => {
-      lines.push({ text: line.trimEnd(), style, first, source, y, height: look.height })
+      const text = all.slice(from, to).trimEnd()
+      lines.push({ text, runs: cut(from, from + text.length), style, first, source, y, height: look.height })
       y += look.height
       first = false
-      line = ''
+      from = to
       used = 0
     }
-    for (let piece of words.match(PIECES) ?? []) {
+    for (const { 0: piece, index } of all.matchAll(PIECES)) {
+      let at = index
+      const till = at + piece.length
       const blank = piece.trim() === ''
-      if (blank && !line && !first) continue // a line does not start with the space it was broken at
-      let w = by(piece, look)
-      if (!blank && used + w > room && line) end()
+      if (blank && from === to && !first) {
+        from = to = till // a line does not start with the space it was broken at
+        continue
+      }
+      let w = wide(at, till)
+      if (!blank && used + w > room && to > from) end()
       // A word longer than a line breaks where the line ends.
       while (!blank && w > room) {
-        const letters = Array.from(piece)
+        const letters = Array.from(all.slice(at, till))
         let n = 1
-        while (n < letters.length && by(letters.slice(0, n + 1).join(''), look) <= room) n++
+        let size = letters[0]!.length
+        while (n < letters.length && wide(at, at + size + letters[n]!.length) <= room) size += letters[n++]!.length
         if (n >= letters.length) break
-        line = letters.slice(0, n).join('')
+        to = at + size
         end()
-        piece = letters.slice(n).join('')
-        w = by(piece, look)
+        at = to
+        w = wide(at, till)
       }
-      line += piece
+      to = till
       used += w
     }
-    if (line || first) end()
+    if (to > from || first) end()
   })
   return lines
 }
@@ -172,7 +208,7 @@ export function tasksIn(text: string): { tasks: { text: string; done: boolean }[
   const rest = text.split('\n').filter((line) => {
     const [style, words] = styleOf(line)
     if (style !== 'todo' && style !== 'done') return true
-    if (words.trim()) tasks.push({ text: words.trim(), done: style === 'done' })
+    if (words.trim()) tasks.push({ text: bare(words.trim()), done: style === 'done' })
     return false
   })
   return { tasks, rest: rest.join('\n').trim() }

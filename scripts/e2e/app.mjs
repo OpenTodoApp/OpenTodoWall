@@ -187,6 +187,29 @@ try {
   await page.waitForTimeout(350)
   check('a new note goes under the one selected, and the column grows', (await order(362)) === 'one,four\nand more' && (await tall('Done')) > before1, await cards())
   await shot(page, 'columns')
+
+  // Marks in words
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('n')
+  await page.keyboard.type('a bold word, and ')
+  await page.keyboard.press('Control+b')
+  await page.keyboard.type('more')
+  await page.keyboard.press('Control+b')
+  await page.evaluate(() => document.activeElement.setSelectionRange(2, 6))
+  await page.getByRole('toolbar', { name: 'Edit' }).getByRole('button', { name: 'Italic' }).click()
+  await page.evaluate(() => {
+    document.activeElement.setSelectionRange(9, 13)
+    const clipboardData = new DataTransfer()
+    clipboardData.setData('text/plain', 'https://open-todo.app/')
+    document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }))
+  })
+  await shot(page, 'marks')
+  await page.keyboard.press('Escape')
+  await rest()
+  const marked = (await cards()).find((c) => c.text.startsWith('a '))
+  check('marks by key, by button, and an address pasted on a word', marked?.text === 'a *bold* [word](https://open-todo.app/), and **more**', marked)
+  const seen = page.locator('.card-note', { hasText: 'word' })
+  check('the note shows them', (await seen.innerText()).replace(/\s+/g, ' ').trim() === 'a bold word, and more' && (await seen.locator('em').innerText()) === 'bold' && (await seen.locator('a').getAttribute('href')) === 'https://open-todo.app/')
   await page.evaluate((outside) => {
     const id = window.board.wall
     window.board.open(outside)

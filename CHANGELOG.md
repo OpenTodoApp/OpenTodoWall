@@ -7,6 +7,9 @@ until 1.0, a new 0.x may need a step, and it is written here.
 
 - **Columns:** sections that keep their cards one under the other. Drag a card in and the others make room; a note that
   grows moves those under it. Columns from Milanote stay columns.
+- **Bold, italic, struck-through words and links** in notes, with <kbd>⌘B</kbd>, <kbd>⌘I</kbd>, <kbd>⌘⇧X</kbd> and
+  <kbd>⌘K</kbd> or the bar over the note. Paste an address on a word to link it. What you copy from a page, and what comes
+  from Milanote and Markdown, keeps its look.
 - Drag a card to the edge of the window and the wall moves on. Cards glide to their places.
 
 ## 0.1.0 - 2026-12-31

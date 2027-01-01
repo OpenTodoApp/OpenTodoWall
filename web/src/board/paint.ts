@@ -3,7 +3,7 @@ import type { Pictures } from '../data/pictures'
 import { isDark } from './colour'
 import { about, aboutLine } from '../data/files'
 import { bounds, curve, HEAD, headed, lens, LINK_TOP, PAD, rectOf, wordsOf, type Rect } from './geometry'
-import { linesOf, looksOf } from './text'
+import { boldOf, linesOf, looksOf } from './text'
 import { CELL, CELL_LOOKS, layOut } from './table'
 
 export interface Colours {
@@ -254,11 +254,18 @@ function paintText({ g, scale, colours }: Brush, c: Card, r: Rect) {
       l.style === 'done' || l.style === 'small' || (c.size === 'big' && l.style === 'text')
         ? colours.muted
         : colours.text
-    g.font = look.font
     g.letterSpacing = `${look.spacing}px`
     g.textBaseline = 'middle'
-    g.fillText(l.text, x, y + 0.5)
-    if (l.style === 'done') g.fillRect(x, y, g.measureText(l.text).width, 1.2)
+    const plain = g.fillStyle
+    let at = x
+    for (const r of l.runs) {
+      g.font = (r.italic ? 'italic ' : '') + (r.bold ? boldOf(look) : look).font
+      g.fillStyle = r.url ? colours.accent : plain
+      g.fillText(r.text, at, y + 0.5)
+      const w = g.measureText(r.text).width
+      if (r.strike || l.style === 'done') g.fillRect(at, y, w, 1.2)
+      at += w
+    }
     g.letterSpacing = '0px'
   }
 }

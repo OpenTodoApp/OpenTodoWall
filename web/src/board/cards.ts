@@ -6,6 +6,7 @@ import { isDark } from './colour'
 import { headed, LINK_TOP, PAD, wordsOf } from './geometry'
 import type { Source } from './paint'
 import { CELL, layOut } from './table'
+import type { Run } from './inline'
 import { linesOf, looksOf } from './text'
 
 /** A card's inside, as elements: what the canvas paints when the card is far (paint.ts), sharp and with words that can be
@@ -111,7 +112,7 @@ function words(c: Card, top: number): HTMLElement {
     line.dir = 'auto'
     line.style.top = `${top + l.y}px`
     line.style.left = `${PAD.x + looks[l.style].indent}px`
-    line.append(...linked(l.text))
+    line.append(...l.runs.map(said))
     box.append(line)
     if (l.first && l.style === 'item') mark('span', 'bullet')
     if (l.first && (l.style === 'todo' || l.style === 'done')) {
@@ -133,8 +134,23 @@ function words(c: Card, top: number): HTMLElement {
   return box
 }
 
+/** Words as they are marked. */
+function said({ text, bold, italic, strike, url }: Run): string | HTMLElement {
+  let el: string | HTMLElement = text
+  const around = (tag: string, name = '') => {
+    const e = make(tag, name)
+    e.append(el)
+    return (el = e)
+  }
+  if (bold) around('strong')
+  if (italic) around('em')
+  if (strike) around('s')
+  if (url) Object.assign(around('a', 'inline'), { href: url, target: '_blank', rel: 'noopener noreferrer' })
+  return el
+}
+
 /** Words, with the addresses in them as links. */
-export function linked(text: string): (string | HTMLElement)[] {
+function linked(text: string): (string | HTMLElement)[] {
   return text.split(/(https?:\/\/[^\s<>"]+)/).map((part, i) => {
     if (i % 2 === 0) return part
     const a = make('a', 'inline', part) as HTMLAnchorElement

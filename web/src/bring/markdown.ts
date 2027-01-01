@@ -22,7 +22,7 @@ export function pageWall(markdown: string, title: string, pictureAt: (path: stri
   for (const line of pageWords(markdown).replaceAll('\r\n', '\n').split('\n')) {
     if (/^\s*```/.test(line)) code = !code
     const head = !code && /^#{1,2}\s+(.*?)\s*#*$/.exec(line)
-    if (head) sections.push({ title: plain(head[1]!), body: '' })
+    if (head) sections.push({ title: inline(head[1]!), body: '' })
     else sections.at(-1)!.body += `${line}\n`
   }
   // The title of the page is the wall's, not a column with nothing in it.

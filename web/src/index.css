@@ -779,6 +779,15 @@ dialog.panel small {
   color: var(--color-muted);
   text-decoration: line-through;
 }
+.line strong {
+  font-weight: 680;
+}
+.line-heading strong {
+  font-weight: 820;
+}
+.big .line-heading strong {
+  font-weight: 890;
+}
 .big .line-text {
   font: 400 20px/30px var(--font);
   color: var(--color-muted);
@@ -826,6 +835,21 @@ dialog.panel small {
 }
 .tick[aria-checked='true'] .icon {
   opacity: 1;
+}
+/* On the page */
+.written-note {
+  display: grid;
+  gap: 8px;
+}
+.written-note .marks {
+  position: sticky;
+  z-index: 2;
+  top: 64px;
+  justify-self: start;
+  max-width: 100%;
+}
+.written-note textarea {
+  field-sizing: content;
 }
 .card.writing {
   z-index: 100001 !important;

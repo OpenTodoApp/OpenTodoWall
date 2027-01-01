@@ -1,7 +1,7 @@
 import { naturalWidth, rowsOf, textOf } from '../board/table'
 import { emptyPlan, isWeb, newPlanned, paperOf, type Piece, type Plan } from './plan'
 import { inflated } from './unzip'
-import { named } from './words'
+import { bare, marked } from '../board/inline'
 
 /** What the browser extension read of a Milanote board (extension/milanote.js). Milanote has no published format: this is
  * what its own page works with, so every field may be missing or of another shape. */
@@ -82,7 +82,7 @@ export function milanotePlan(said: unknown): Plan {
       y: Math.round(number(p.y) * GRID),
       w: Math.round(Math.min(200, Math.max(6, number(c.width, 30))) * GRID),
     }
-    const title = wordsOf(c.title)
+    const title = titleOf(c.title)
     const text = wordsOf(c.textContent)
     const caption = wordsOf(c.caption) || text
     const note = (words: string, color = ''): Piece | null =>
@@ -154,7 +154,7 @@ export function milanotePlan(said: unknown): Plan {
       }
       case 'ALIAS': {
         const to = all.get(string(c.linkTo))
-        return note(`→ ${title || wordsOf(to?.content.title) || ''}`)
+        return note(`→ ${title || titleOf(to?.content.title) || ''}`)
       }
       case 'COMMENT_THREAD':
         return note(saidIn(comments, string(c.threadId) || e.id).join('\n\n'), 'yellow')
@@ -166,7 +166,7 @@ export function milanotePlan(said: unknown): Plan {
   const waiting = [plan.first]
   for (let id = waiting.shift(); id !== undefined; id = waiting.shift()) {
     if (plan.walls.has(id)) continue
-    const wall = newPlanned(wordsOf(all.get(id)?.content.title) || 'Milanote')
+    const wall = newPlanned(titleOf(all.get(id)?.content.title) || 'Milanote')
     plan.walls.set(id, wall)
     const lines: Element[] = []
     const take = (e: Element, column?: string) => {
@@ -191,7 +191,7 @@ export function milanotePlan(said: unknown): Plan {
     for (const e of lines) {
       const [start, end] = [fields(e.content.start), fields(e.content.end)]
       const [a, b] = [string(start.elementId), string(end.elementId)]
-      if (a && b) wall.lines.push({ a, b, text: wordsOf(e.content.lineLabel) || wordsOf(e.content.title) })
+      if (a && b) wall.lines.push({ a, b, text: titleOf(e.content.lineLabel) || titleOf(e.content.title) })
       else {
         const loose = lineAlone(e, start, end, wall.pieces)
         if (loose) wall.pieces.push(loose)
@@ -254,7 +254,7 @@ function dayOf(v: unknown): string {
 
 function cellOf(cell: unknown): string {
   const value = cell && typeof cell === 'object' && 'value' in cell ? cell.value : cell
-  return typeof value === 'number' ? String(value) : wordsOf(value).replace(/\s+/g, ' ')
+  return typeof value === 'number' ? String(value) : titleOf(value).replace(/\s+/g, ' ')
 }
 
 /** The comments of a thread, in whichever way they are grouped. */
@@ -331,23 +331,34 @@ export function wordsOf(v: unknown): string {
     .trim()
 }
 
+/** The same without marks, for a name. */
+const titleOf = (v: unknown) => bare(wordsOf(v))
+
 const HEADS = /^(heading|header-|title)/i
 
 function blocks(o: Fields): string[] {
   const links = fields(o.entityMap)
   return list(o.blocks).map((b) => {
-    const { text, type, data, entityRanges } = fields(b)
-    let words = string(text)
-    for (const r of list(entityRanges)
-      .map(fields)
-      .sort((a, b) => number(b.offset) - number(a.offset))) {
-      const url = fields(fields(links[String(r.key)]).data).url
-      const [from, to] = [number(r.offset), number(r.offset) + number(r.length)]
-      if (isWeb(url)) words = words.slice(0, from) + named(words.slice(from, to), url) + words.slice(to)
-    }
+    const { text, type, data, entityRanges, inlineStyleRanges } = fields(b)
+    const words = string(text)
+    // Where the look of the words changes, and how they look from there.
+    const looks = [...list(inlineStyleRanges), ...list(entityRanges)].map(fields).map((r) => ({
+      from: number(r.offset),
+      to: number(r.offset) + number(r.length),
+      style: string(r.style),
+      url: r.style ? undefined : fields(fields(links[String(r.key)]).data).url,
+    }))
+    const edges = [...new Set([0, words.length, ...looks.flatMap((l) => [l.from, l.to])])].sort((x, y) => x - y)
+    const all = edges.slice(1).map((to, i) => {
+      const on = looks.filter((l) => l.from <= edges[i]! && l.to >= to)
+      const is = (style: string) => on.some((l) => l.style === style)
+      const url = on.find((l) => isWeb(l.url))?.url as string | undefined
+      const style = { bold: is('BOLD'), italic: is('ITALIC'), strike: is('STRIKETHROUGH'), ...(url ? { url } : {}) }
+      return marked(words.slice(edges[i], to), style)
+    })
     const kind = string(type)
-    if (/check/i.test(kind)) return `[${fields(data).checked === true ? 'x' : ' '}] ${words}`
-    return (HEADS.test(kind) ? '# ' : kind.includes('list-item') ? '- ' : '') + words
+    if (/check/i.test(kind)) return `[${fields(data).checked === true ? 'x' : ' '}] ${all.join('')}`
+    return (HEADS.test(kind) ? '# ' : kind.includes('list-item') ? '- ' : '') + all.join('')
   })
 }
 
@@ -370,9 +381,13 @@ function nodes(node: Fields, mark = ''): string[] {
 function run(n: Fields): string {
   if (n.type === 'hardBreak') return '\n'
   if (n.type === 'mention') return `@${string(fields(n.attrs).label)}`
-  const link = list(n.marks)
-    .map(fields)
-    .find((m) => m.type === 'link')
-  const url = link && fields(link.attrs).href
-  return isWeb(url) ? named(string(n.text), url) : string(n.text)
+  const marks = list(n.marks).map(fields)
+  const is = (name: RegExp) => marks.some((m) => name.test(string(m.type)))
+  const url = fields(marks.find((m) => m.type === 'link')?.attrs).href
+  return marked(string(n.text), {
+    bold: is(/^(bold|strong)$/),
+    italic: is(/^(italic|em)$/),
+    strike: is(/^strike/),
+    ...(isWeb(url) ? { url } : {}),
+  })
 }

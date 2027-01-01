@@ -1,11 +1,14 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
-import { linked, table } from './board/cards'
+import { table } from './board/cards'
 import { contentOf } from './board/paint'
 import { gridOf } from './board/grid'
 import { naturalWidth } from './board/table'
 import { headed, inside, reading, wordsOf } from './board/geometry'
+import { bare, runsOf } from './board/inline'
 import { styleOf, toggleLine } from './board/text'
+import { pasted, pressed } from './board/writing'
+import { Marks } from './ui/Marks'
 import type { Card } from './data/model'
 import { about, aboutLine } from './data/files'
 import type { Pictures } from './data/pictures'
@@ -175,19 +178,25 @@ export function Page({
             }}
           />
         ) : writing === c.id ? (
-          <textarea
-            key={c.id}
-            className="card card-note"
-            autoFocus
-            dir="auto"
-            defaultValue={c.text}
-            rows={c.text.split('\n').length + 1}
-            onBlur={(e) => {
-              const text = e.target.value.trimEnd()
-              store.edit((d) => d.card(c.id, text.trim() ? { text } : { gone: true }))
-              setWriting(null)
-            }}
-          />
+          <div key={c.id} className="written-note">
+            <div className="float marks" role="toolbar" aria-label={t.edit}>
+              <Marks />
+            </div>
+            <textarea
+              className={`card card-note${c.color ? ` paper-${c.color}` : ''}`}
+              autoFocus
+              dir="auto"
+              onKeyDown={(e) => (e.key === 'Escape' ? e.currentTarget.blur() : pressed(e.nativeEvent, e.currentTarget))}
+              onPaste={(e) => pasted(e.nativeEvent, e.currentTarget)}
+              defaultValue={c.text}
+              rows={c.text.split('\n').length + 1}
+              onBlur={(e) => {
+                const text = e.target.value.trimEnd()
+                store.edit((d) => d.card(c.id, text.trim() ? { text } : { gone: true }))
+                setWriting(null)
+              }}
+            />
+          </div>
         ) : (
           <Note
             key={c.id}
@@ -267,6 +276,21 @@ function TableCard({ card, readonly, onWrite }: { card: Card; readonly: boolean;
   )
 }
 
+const Words = ({ text }: { text: string }) =>
+  runsOf(text).map(({ text, bold, italic, strike, url }, i) => {
+    let el: React.ReactNode = text
+    if (bold) el = <strong>{el}</strong>
+    if (italic) el = <em>{el}</em>
+    if (strike) el = <s>{el}</s>
+    return url ? (
+      <a key={i} href={url} target="_blank" rel="noopener noreferrer">
+        {el}
+      </a>
+    ) : (
+      <Fragment key={i}>{el}</Fragment>
+    )
+  })
+
 function Note({
   card,
   readonly,
@@ -290,7 +314,7 @@ function Note({
           if (style === 'heading')
             return (
               <h3 key={i} dir="auto">
-                {text}
+                <Words text={text} />
               </h3>
             )
           const done = style === 'done'
@@ -303,26 +327,14 @@ function Note({
                   className="tick"
                   role="checkbox"
                   aria-checked={done}
-                  aria-label={text}
+                  aria-label={bare(text)}
                   disabled={readonly}
                   onClick={() => onTick(i)}
                 >
                   <Icon name="check" />
                 </button>
               )}
-              <span>
-                {text
-                  ? linked(text).map((part, k) =>
-                      typeof part === 'string' ? (
-                        part
-                      ) : (
-                        <a key={k} href={(part as HTMLAnchorElement).href} target="_blank" rel="noopener noreferrer">
-                          {part.textContent}
-                        </a>
-                      ),
-                    )
-                  : ' '}
-              </span>
+              <span>{text ? <Words text={text} /> : ' '}</span>
             </p>
           )
         })}

@@ -15,7 +15,9 @@ it. To use a wall of your own as a template, press **Duplicate this wall** at th
   else is saved with its name.
 - **Links:** paste one. The card shows its address; Wall never visits the page.
 - **Notes:** double-click where you want to write, or press <kbd>N</kbd>. `# ` makes a heading, `- ` a bullet and `[ ] ` a box
-  to tick.
+  to tick. Select some words for **bold** (<kbd>Ctrl</kbd> or <kbd>⌘</kbd> with <kbd>B</kbd>), *italic* (<kbd>I</kbd>) or a link
+  (<kbd>K</kbd>), or paste an address on them. They are written as in Markdown: `**bold**`, `*italic*`, `~~gone~~`,
+  `[name](https://…)`.
 - **Tables:** press **Table** or <kbd>B</kbd>, or paste cells from a spreadsheet. <kbd>Tab</kbd> goes to the next cell and
   <kbd>Enter</kbd> to the one below, and both add what is missing at the end. The first row holds the names. A row or a column
   you empty goes away. With a table selected, **Download** saves it for a spreadsheet (CSV).

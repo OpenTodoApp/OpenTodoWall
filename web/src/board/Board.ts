@@ -39,7 +39,8 @@ import {
   type Colours,
   type Source,
 } from './paint'
-import { heightOf, linesOf, nextLine, tasksIn, toggleLine } from './text'
+import { pasted, pressed } from './writing'
+import { heightOf, linesOf, tasksIn, toggleLine } from './text'
 import { tidy, type Order } from './tidy'
 
 /** From this many cards in view on, they are painted on the canvas: they are small by then, and a browser moves one
@@ -562,11 +563,17 @@ export class Board {
   }
 
   /** Keeps the bar and the handles at the selection. */
+  /** Whether a note is being written. */
+  get isNoted() {
+    return !!this.writing && this.card(this.writing)?.type === 'note'
+  }
+
   private anchor() {
     const { bar, cam, view } = this
-    const cards = this.chosen
+    const note = this.writing && this.card(this.writing)
+    const cards = note ? [note] : this.chosen
     const busy = !!(
-      this.writing ||
+      (this.writing && !this.isNoted) ||
       this.past ||
       this.found ||
       this.pen ||
@@ -575,7 +582,7 @@ export class Board {
     const one = cards.length === 1 && !busy
     // In a column a card is as wide as the column.
     const held = one && cards[0]!.type !== 'zone' && !!columnOf(this.cards, cards[0]!)
-    this.liner.hidden = !one || this.readonly
+    this.liner.hidden = !one || !!note || this.readonly
     this.sizer.hidden = this.liner.hidden || held
     if (!cards.length || busy) {
       if (bar) bar.style.visibility = 'hidden'
@@ -1222,29 +1229,19 @@ export class Board {
       if (isWords(c)) this.makeRoom([{ ...c, text: field.value }])
     }
     grow()
-    field.addEventListener('input', grow)
+    field.addEventListener('input', () => (grow(), this.ask()))
     field.addEventListener('keydown', (e) => {
       e.stopPropagation()
       if ((e as KeyboardEvent).isComposing) return
-      const { key, metaKey, ctrlKey, shiftKey } = e as KeyboardEvent
+      const { key, metaKey, ctrlKey } = e as KeyboardEvent
       if (key === 'Escape' || (key === 'Enter' && (title || c.type === 'task' || metaKey || ctrlKey))) {
         e.preventDefault()
         this.finish()
         this.stage.focus()
-      } else if (
-        key === 'Enter' &&
-        !shiftKey &&
-        field.selectionStart === field.selectionEnd &&
-        field.selectionStart !== null
-      ) {
-        const next = nextLine(field.value, field.selectionStart)
-        if (next.at === field.selectionStart + 1) return
-        e.preventDefault()
-        field.value = next.text
-        field.setSelectionRange(next.at, next.at)
-        grow()
-      }
+      } else if (c.type === 'note') pressed(e as KeyboardEvent, field as HTMLTextAreaElement)
     })
+    if (c.type === 'note')
+      field.addEventListener('paste', (e) => pasted(e as ClipboardEvent, field as HTMLTextAreaElement))
     field.addEventListener('blur', () => this.field === field && this.finish())
     field.focus({ preventScroll: true })
     if (title) field.select()

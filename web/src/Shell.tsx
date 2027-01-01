@@ -10,6 +10,8 @@ import { tasksIn } from './board/text'
 import { coloursOf } from './board/paint'
 import type { Card } from './data/model'
 import { isBoard, planOf } from './bring/files'
+import { fromHTML } from './board/inline'
+import { Marks } from './ui/Marks'
 import { isColumn } from './board/columns'
 import { asCsv, naturalWidth, pastedTable } from './board/table'
 import { had } from './bring/pictures'
@@ -414,7 +416,8 @@ export function Shell({
       if (isField(e)) return
       const list = files(e.clipboardData)
       if (list.length) void addFiles(list)
-      else addText(e.clipboardData?.getData('text/plain') ?? '')
+      else
+        addText(fromHTML(e.clipboardData?.getData('text/html') ?? '') ?? e.clipboardData?.getData('text/plain') ?? '')
     }
     const all = { dragover: over, dragleave: leave, drop, paste } as const
     for (const [name, f] of Object.entries(all)) addEventListener(name, f as EventListener)
@@ -751,100 +754,106 @@ export function Shell({
 
         {board && !page && !presenting && (mayEdit || mayTalk) && (
           <div ref={bar} className="float bar" role="toolbar" aria-label={t.edit}>
-            {mayTalk && one && (
-              <Button icon="comment" label={mayEdit ? t.comment : undefined} onClick={() => setBeside('comments')}>
-                {mayEdit ? null : t.comment}
-              </Button>
-            )}
-            {mayEdit &&
-              one?.type === 'note' &&
-              Object.entries(t.papers).map(([name, label]) => (
-                <button
-                  key={name}
-                  type="button"
-                  className={`dot paper-${name || 'white'}`}
-                  aria-label={label}
-                  title={label}
-                  aria-pressed={one.color === name}
-                  onClick={() => board.paper(name)}
-                />
-              ))}
-            {mayEdit && one?.type === 'note' && links.opentodo && tasksIn(one.text).tasks.length > 0 && (
-              <Button icon="task" onClick={() => board.makeTasks()}>
-                {t.makeTasks}
-              </Button>
-            )}
-            {one?.type === 'image' && one.colors.length > 0 && (
+            {board.isNoted ? (
+              <Marks />
+            ) : (
               <>
-                {mayEdit && (
-                  <Button icon="drop" onClick={() => board.palette()}>
-                    {t.takeColours}
+                {mayTalk && one && (
+                  <Button icon="comment" label={mayEdit ? t.comment : undefined} onClick={() => setBeside('comments')}>
+                    {mayEdit ? null : t.comment}
                   </Button>
                 )}
-                <Button icon="search" onClick={() => similar(one)}>
-                  {t.similar}
-                </Button>
-              </>
-            )}
-            {one?.type === 'image' && /^https?:/.test(one.url) && (
-              <Button
-                icon="open"
-                label={t.openPage}
-                onClick={() => window.open(one.url, '_blank', 'noopener,noreferrer')}
-              />
-            )}
-            {one?.type === 'file' && (
-              <>
-                <Button icon="open" onClick={() => openIt(one)}>
-                  {about(one).film ? t.playFile : t.openFile}
-                </Button>
-                {about(one).plays && (
-                  <Button icon="save" label={t.download} onClick={() => openFile(one, pictures, true)} />
+                {mayEdit &&
+                  one?.type === 'note' &&
+                  Object.entries(t.papers).map(([name, label]) => (
+                    <button
+                      key={name}
+                      type="button"
+                      className={`dot paper-${name || 'white'}`}
+                      aria-label={label}
+                      title={label}
+                      aria-pressed={one.color === name}
+                      onClick={() => board.paper(name)}
+                    />
+                  ))}
+                {mayEdit && one?.type === 'note' && links.opentodo && tasksIn(one.text).tasks.length > 0 && (
+                  <Button icon="task" onClick={() => board.makeTasks()}>
+                    {t.makeTasks}
+                  </Button>
                 )}
+                {one?.type === 'image' && one.colors.length > 0 && (
+                  <>
+                    {mayEdit && (
+                      <Button icon="drop" onClick={() => board.palette()}>
+                        {t.takeColours}
+                      </Button>
+                    )}
+                    <Button icon="search" onClick={() => similar(one)}>
+                      {t.similar}
+                    </Button>
+                  </>
+                )}
+                {one?.type === 'image' && /^https?:/.test(one.url) && (
+                  <Button
+                    icon="open"
+                    label={t.openPage}
+                    onClick={() => window.open(one.url, '_blank', 'noopener,noreferrer')}
+                  />
+                )}
+                {one?.type === 'file' && (
+                  <>
+                    <Button icon="open" onClick={() => openIt(one)}>
+                      {about(one).film ? t.playFile : t.openFile}
+                    </Button>
+                    {about(one).plays && (
+                      <Button icon="save" label={t.download} onClick={() => openFile(one, pictures, true)} />
+                    )}
+                  </>
+                )}
+                {one?.type === 'table' && (
+                  <Button
+                    icon="save"
+                    label={t.download}
+                    onClick={() => save(new Blob([asCsv(one.text)], { type: 'text/csv' }), `${fileName(title)}.csv`)}
+                  />
+                )}
+                {one?.type === 'wall' && (
+                  <Button icon="open" onClick={() => void board.visit(one.to)}>
+                    {t.enter}
+                  </Button>
+                )}
+                {mayEdit && (chosen.length > 1 || one?.type === 'zone') && (
+                  <>
+                    <Button icon="tidy" onClick={() => tidy('reading')}>
+                      {t.tidy}
+                    </Button>
+                    <Button icon="drop" onClick={() => tidy('colour')}>
+                      {t.byColour}
+                    </Button>
+                  </>
+                )}
+                {mayEdit && one?.type === 'zone' && (
+                  <Button icon="column" aria-pressed={isColumn(one)} onClick={() => board.turnColumn()}>
+                    {t.column}
+                  </Button>
+                )}
+                {mayEdit && chosen.length > 1 && (
+                  <Button icon="column" onClick={() => board.addColumn(t.column)}>
+                    {t.column}
+                  </Button>
+                )}
+                {mayEdit && chosen.length > 1 && (
+                  <Button icon="zone" onClick={() => board.addZone(t.zoneTitle)}>
+                    {t.group}
+                  </Button>
+                )}
+                {mayEdit && one && one.type !== 'ink' && one.type !== 'palette' && !one.picture && (
+                  <Button icon="pen" label={t.edit} onClick={() => board.edit(one.id)} />
+                )}
+                {mayEdit && <Button icon="copy" label={t.duplicate} onClick={() => board.duplicate()} />}
+                {mayEdit && <Button icon="trash" label={t.delete} onClick={remove} />}
               </>
             )}
-            {one?.type === 'table' && (
-              <Button
-                icon="save"
-                label={t.download}
-                onClick={() => save(new Blob([asCsv(one.text)], { type: 'text/csv' }), `${fileName(title)}.csv`)}
-              />
-            )}
-            {one?.type === 'wall' && (
-              <Button icon="open" onClick={() => void board.visit(one.to)}>
-                {t.enter}
-              </Button>
-            )}
-            {mayEdit && (chosen.length > 1 || one?.type === 'zone') && (
-              <>
-                <Button icon="tidy" onClick={() => tidy('reading')}>
-                  {t.tidy}
-                </Button>
-                <Button icon="drop" onClick={() => tidy('colour')}>
-                  {t.byColour}
-                </Button>
-              </>
-            )}
-            {mayEdit && one?.type === 'zone' && (
-              <Button icon="column" aria-pressed={isColumn(one)} onClick={() => board.turnColumn()}>
-                {t.column}
-              </Button>
-            )}
-            {mayEdit && chosen.length > 1 && (
-              <Button icon="column" onClick={() => board.addColumn(t.column)}>
-                {t.column}
-              </Button>
-            )}
-            {mayEdit && chosen.length > 1 && (
-              <Button icon="zone" onClick={() => board.addZone(t.zoneTitle)}>
-                {t.group}
-              </Button>
-            )}
-            {mayEdit && one && one.type !== 'ink' && one.type !== 'palette' && !one.picture && (
-              <Button icon="pen" label={t.edit} onClick={() => board.edit(one.id)} />
-            )}
-            {mayEdit && <Button icon="copy" label={t.duplicate} onClick={() => board.duplicate()} />}
-            {mayEdit && <Button icon="trash" label={t.delete} onClick={remove} />}
           </div>
         )}
         {line && spot && !page && mayEdit && (
