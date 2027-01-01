@@ -25,6 +25,8 @@ export function Menu({
 }) {
   const ref = useRef<HTMLDivElement>(null)
   const [place, setPlace] = useState(at)
+  /** The finger that asked for the menu may be over it when it is lifted: that is no press of what is there. */
+  const pressed = useRef(false)
   useLayoutEffect(() => {
     const el = ref.current!
     const { offsetWidth: w, offsetHeight: h } = el
@@ -73,6 +75,8 @@ export function Menu({
       style={{ left: place.x, top: place.y }}
       onKeyDown={go}
       onContextMenu={(e) => e.preventDefault()}
+      onPointerDownCapture={() => (pressed.current = true)}
+      onClickCapture={(e) => e.detail > 0 && !pressed.current && e.stopPropagation()}
     >
       {groups()
         .map((g) => g.filter(isOn))

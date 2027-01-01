@@ -6,7 +6,7 @@ ends, and it saves by itself.
 ## Begin
 
 An empty wall offers a moodboard, a brief, a storyboard, a brainstorm, a project plan and a decision. Press one and write over
-it. To use a wall of your own as a template, press its symbol beside the name and then **Duplicate**: the walls
+it. To keep a wall of your own as a template, press its symbol beside the name and then **Save as a template**: the walls
 inside it are copied too.
 
 ## Put things on it
@@ -14,7 +14,8 @@ inside it are copied too.
 - **Pictures:** drop them, paste them, or press **Upload**. PNG, JPEG, WebP, GIF and AVIF, up to 40 MB each.
 - **Files:** the same way, up to 200 MB each. Films and recordings play over the wall, a PDF opens beside it, and anything
   else is saved with its name.
-- **Links:** paste one. The card shows its address; Wall never visits the page.
+- **Links:** paste one. Wall visits the page only if you press **Show its picture**: your server asks it once for its name and
+  its picture, and keeps them. Select several links to do them all.
 - **Notes:** double-click where you want to write, or press <kbd>N</kbd>. `# ` makes a heading, `- ` a bullet and `[ ] ` a box
   to tick. Select some words for **bold** (<kbd>Ctrl</kbd> or <kbd>⌘</kbd> with <kbd>B</kbd>), *italic* (<kbd>I</kbd>) or a link
   (<kbd>K</kbd>), or paste an address on them. They are written as in Markdown: `**bold**`, `*italic*`, `~~gone~~`,
@@ -30,6 +31,12 @@ Select a picture to **crop** it, to write a **caption** under it, or to see it a
 it twice), where the arrows go to the next one. The file stays whole: crop it again and the rest is there.
 
 Select a note to give it another paper: white, yellow, blue, green or pink.
+
+## Not sorted yet
+
+Press the tray at the top, or <kbd>U</kbd>, for a place beside the wall. Write or paste there, or drop things on it, and decide
+later: drag a card on the wall, or press it and it finds a free place. To take one off the wall, drag it there, or press it with
+the right button and choose **Put aside**. Guests do not see what waits.
 
 ## Move around
 
@@ -160,7 +167,7 @@ Press the wheel at the bottom of the side. Your name, address, password and lang
 | <kbd>D</kbd> <kbd>E</kbd> | Draw, erase | <kbd>0</kbd> | The whole wall |
 | <kbd>K</kbd> | Task, with OpenTodo connected | <kbd>+</kbd> <kbd>-</kbd> | Zoom |
 | <kbd>M</kbd> | Comments | <kbd>P</kbd> | Present |
-| <kbd>W</kbd> | All walls | | |
+| <kbd>W</kbd> | All walls | <kbd>U</kbd> | Unsorted |
 | <kbd>Enter</kbd> | Write in a card, or open a wall | <kbd>Tab</kbd> | The next card |
 | <kbd>Delete</kbd> | Delete | Arrows | Move what is selected; further with <kbd>Shift</kbd> |
 | <kbd>Space</kbd> | See a picture large; held, drag to move around | <kbd>Esc</kbd> | Let go, then out to the wall around |

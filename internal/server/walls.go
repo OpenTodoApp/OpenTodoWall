@@ -38,6 +38,7 @@ func (s *Server) wallRoutes() {
 	s.handle("GET /api/v1/walls/{id}/history", signedIn, s.history)
 	s.handle("GET /api/v1/pictures/{hash}", signedIn, s.picture)
 	s.handle("POST /api/v1/fetch-picture", signedIn, s.fetchPicture)
+	s.handle("POST /api/v1/fetch-page", signedIn, s.fetchPage)
 	s.handle("PUT /api/v1/pictures/{hash}", signedIn.upTo(picture), s.addPicture)
 	s.handle("PUT /api/v1/pictures/{hash}/small", signedIn.upTo(maxSmall), s.addSmall)
 	s.fileRoutes()
@@ -46,8 +47,8 @@ func (s *Server) wallRoutes() {
 // schema is what can be written: the fields of each kind of thing. Only ever added to; the app's half is
 // web/src/data/model.ts.
 var schema = map[string]map[string]bool{
-	"wall": fields("title", "gone", "pinned", "icon", "color"),
-	"card": fields("wall", "type", "x", "y", "w", "h", "z", "gone", "text", "color", "picture", "colors", "url", "to", "path", "size", "task", "done", "due", "file", "crop", "caption", "locked", "stroke"),
+	"wall": fields("title", "gone", "pinned", "icon", "color", "template"),
+	"card": fields("wall", "type", "x", "y", "w", "h", "z", "gone", "text", "color", "picture", "colors", "url", "to", "path", "size", "task", "done", "due", "file", "crop", "caption", "locked", "stroke", "aside"),
 	"line": fields("wall", "a", "b", "text", "color", "style", "ends", "gone"),
 	// guest is the server's to say; when is the time it was written, in milliseconds.
 	"comment": fields("wall", "card", "text", "by", "when", "done", "gone", "guest"),

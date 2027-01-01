@@ -54,7 +54,8 @@ screen instead.
 4. **Every route has a policy.** `s.handle(pattern, policy, handler)`: `signedIn`, `guests(role)`, or `public("reason")`
    only when a spec says so. A new kind or field says in `index.allow` what a guest may do with it.
 5. **No request to anyone the owner did not choose.** The app talks only to its server; the server only to the OpenTodo and
-   Read connected in Account, and for a picture the person adds by its address, always through `internal/outbound`. No
+   Read connected in Account, for a picture the person adds by its address, and for a link whose
+   picture they ask for, always through `internal/outbound`. No
    telemetry, no third-party fonts or previews, no required variable.
 6. **One server, one owner.** No accounts for others: guests come with a link.
 7. **It stays fast.** 1,000 cards move and zoom without a hitch on a phone: `make speed`.

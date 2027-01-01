@@ -23,6 +23,7 @@ import {
   holds,
   inside,
   isWords,
+  shownOf,
   lens,
   lineAt,
   meets,
@@ -1224,6 +1225,39 @@ export class Board {
       void this.fitTo({ ...r, ...to }, this.cam.z)
   }
 
+  /** Takes cards off the wall, to wait beside it. Sections and walls are places, and stay. */
+  aside(cards = this.free): number {
+    const go = cards.filter((c) => c.type !== 'zone' && c.type !== 'wall')
+    if (this.fixed || !go.length) return 0
+    this.glide(() => this.store.edit((d) => go.forEach((c) => d.card(c.id, { aside: true }))), 220)
+    this.select([])
+    return go.length
+  }
+  /** The same with new ones. */
+  addAside(cards: Partial<Card>[]) {
+    this.store.edit((d) => {
+      for (const c of cards) d.add('card', { w: 260, x: 0, y: 0, z: 0, ...c, wall: this.wall, aside: true })
+    })
+  }
+  /** Gives one of them its place, with its middle at a point, or where there is room. */
+  putDown(id: string, at?: Point) {
+    const c = this.store.state.cards.get(id)
+    if (this.fixed || !c?.aside) return
+    const { w, h } = rectOf(c)
+    const to = at ? { x: at.x - w / 2, y: at.y - Math.min(h / 2, 200) } : this.freeSpot({ w, h })
+    this.store.edit((d) => move(this.store, d, [c], this.wall, to))
+    this.select([id])
+    this.reveal(bounds(this.chosen.map(rectOf)))
+  }
+  /** Whether a point of the window is over what waits beside the wall, and whether cards are held there now. */
+  isBeside: (e: { clientX: number; clientY: number }) => boolean = () => false
+  beside = false
+  private setBeside(on: boolean) {
+    if (on === this.beside) return
+    this.beside = on
+    this.onChange()
+  }
+
   /** Sends cards to another wall, under what is there, and says how many went. */
   send(wall: string, cards = this.carried(this.free)): number {
     if (this.fixed || wall === this.wall) return 0
@@ -1409,6 +1443,8 @@ export class Board {
     field.dir = 'auto'
     field.setAttribute('aria-label', t.spoken.kinds[c.type] ?? t.note)
     const el = this.nodes.get(id)?.el
+    const top = shownOf(c)
+    if (top) field.style.top = `${top}px`
     if (c.type === 'zone' || !el) {
       field.style.transform = `translate(${c.x + 22}px,${c.y + 14}px)`
       field.style.width = `${c.w - 44}px`
@@ -1438,7 +1474,7 @@ export class Board {
         2 * PAD.y
       const h = Math.max(words, field.scrollHeight)
       field.style.height = `${h}px`
-      el.style.height = `${h}px`
+      el.style.height = `${top + h}px`
       if (isWords(c)) this.makeRoom([{ ...c, text: field.value }])
     }
     grow()
@@ -1756,7 +1792,10 @@ export class Board {
       // The browser gathers what moved between two frames; a drawing needs all of it.
       const all = e.getCoalescedEvents?.() ?? []
       for (const q of all.length ? all : [e]) drag.points.push(this.at(this.here(q)))
-    } else this.pull(drag, w, e.altKey)
+    } else {
+      this.pull(drag, w, e.altKey)
+      this.setBeside(drag.kind === 'move' && this.isBeside(e))
+    }
     if (this.isUnder(drag)) this.ask()
     else this.askToMove()
   }
@@ -1796,7 +1835,7 @@ export class Board {
   /** Near the edge of the window the wall moves on under what is dragged. */
   private drift() {
     const { held, drag, view } = this
-    if (!held || !drag?.moved) return
+    if (!held || !drag?.moved || this.beside) return
     const reach = 44
     const push = (v: number, size: number) =>
       v < reach ? Math.min(1, (reach - v) / reach) : v > size - reach ? -Math.min(1, (v - size + reach) / reach) : 0
@@ -1934,6 +1973,7 @@ export class Board {
   }
 
   private cancel = (e: PointerEvent) => {
+    this.setBeside(false)
     clearTimeout(this.holding)
     this.pointers.delete(e.pointerId)
     this.pinch = null
@@ -1961,7 +2001,11 @@ export class Board {
     else {
       this.lastTap.at = 0
       if (drag.kind === 'pan' && e.pointerType !== 'mouse') this.coast(e.timeStamp)
-      this.drop(drag)
+      if (this.beside && drag.kind === 'move') {
+        this.letGo()
+        this.aside(drag.cards)
+      } else this.drop(drag)
+      this.setBeside(false)
     }
     this.ask()
     this.onChange()

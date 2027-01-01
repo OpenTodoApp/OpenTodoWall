@@ -143,11 +143,12 @@ export function Page({
         return (
           <a
             key={c.id}
-            className="card card-link"
+            className={`card card-link${c.picture ? ' shown' : ''}`}
             href={/^https?:/.test(c.url) ? c.url : undefined}
             target="_blank"
             rel="noopener noreferrer"
           >
+            {c.picture && <img src={pictures.url(c.picture)} alt="" loading="lazy" decoding="async" />}
             <span className="site">{headed(c)}</span>
             <strong dir="auto">{c.text || c.url}</strong>
           </a>

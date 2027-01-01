@@ -18,6 +18,8 @@ let photos = []
 const PDF = '%PDF-1.1\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj 3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 300]>>endobj\ntrailer<</Root 1 0 R>>'
 const files = createServer((r, w) => {
   if (r.url === '/plan.pdf') return w.writeHead(200, { 'Content-Type': 'application/pdf' }).end(PDF)
+  if (r.url.startsWith('/brass'))
+    return w.writeHead(200, { 'Content-Type': 'text/html' }).end('<title>No</title><meta property="og:title" content="Brass lamps for evenings"><meta property="og:image" content="/2.jpg">')
   const photo = photos[Number(/^\/(\d)\.jpg/.exec(r.url)?.[1])]
   w.writeHead(photo ? 200 : 404, { 'Content-Type': 'image/jpeg' }).end(photo)
 })
@@ -229,6 +231,29 @@ try {
   await page.locator(".wall-menu").getByRole("button", { name: "Duplicate" }).click()
   await page.waitForFunction(() => window.store.state.walls.get(window.board.wall).title === 'Brainstorm, copy')
   check('a wall is duplicated with all that is on it', (await cards()).length === 7)
+
+  // A link, which shows its page when asked to
+  await page.keyboard.press('Escape')
+  await page.evaluate((text) => {
+    const data = new DataTransfer()
+    data.setData('text/plain', text)
+    dispatchEvent(Object.defineProperty(new Event('paste', { bubbles: true }), 'clipboardData', { value: data }))
+  }, `${address}/brass-lamps`)
+  const link2 = async () => (await cards()).find((c) => c.type === 'link')
+  check('a pasted link asks nothing of its page', (await link2())?.text === 'brass lamps' && !(await link2()).picture, await link2())
+  await page.getByRole('button', { name: 'Show its picture' }).click()
+  await page.waitForFunction(() => window.store.cardsOf(window.board.wall).some((c) => c.type === 'link' && c.picture))
+  check('and then has its name and its picture', (await link2()).text === 'Brass lamps for evenings', await link2())
+  await page.waitForFunction(() => document.querySelector('.card-link .shot img')?.naturalWidth)
+  await shot(page, 'link')
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  const [field, pic] = await Promise.all(['.card-link .field', '.card-link .shot'].map((s) => page.locator(s).boundingBox()))
+  check('its name is written under the picture', Math.abs(field.y - pic.y - pic.height) < 2, [field, pic])
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Hide its picture' }).click()
+  check('the picture goes, the name stays', !(await link2()).picture && (await link2()).text === 'Brass lamps for evenings')
+  await page.keyboard.press('ControlOrMeta+z')
+  check('and one undo brings it back', !!(await link2()).picture)
 
   if (shots) {
     const phone = await (await app.browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, colorScheme: 'dark', locale: 'it-IT' })).newPage()

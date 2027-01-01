@@ -70,7 +70,7 @@ export function move(store: Store, d: Draft, cards: Card[], wall: string, at: Po
   const top = topOf(store, wall)
   go.forEach((c, i) => {
     const [x, y] = [Math.round(at.x + c.x - from.x), Math.round(at.y + c.y - from.y)]
-    d.card(c.id, { wall, x, y, z: top + 1 + i, gone: false })
+    d.card(c.id, { wall, x, y, z: top + 1 + i, aside: false, gone: false })
     if (c.type === 'wall') d.wall(c.to, { gone: false })
   })
   for (const l of store.state.lines.values()) if (!l.gone && ids.has(l.a) && ids.has(l.b)) d.line(l.id, { wall })
@@ -85,7 +85,7 @@ export function copy(store: Store, d: Draft, cards: Card[], wall: string, at: Po
   const now = new Map<string, string>()
   const top = topOf(store, wall)
   go.forEach((c, i) => {
-    const like = store.like(c)
+    const like = { ...store.like(c), aside: undefined }
     if (guest && c.type === 'task')
       Object.assign(like, {
         type: 'note',

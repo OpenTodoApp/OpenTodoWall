@@ -25,7 +25,7 @@ What an attacker could try, what stops them, the test that shows it, and what is
 | Threat | What stops it | Test |
 | --- | --- | --- |
 | Guessing a link | Its secret is 256 random bits; the address holds it after `#`, so it is not in the logs of servers and proxies | `TestGuestSeesOneWall` |
-| Reading other walls | A guest's routes are their own, and only the cookie of that link counts there. What the link reaches is worked out for each request, for changes, pictures and who is here | `TestGuestSeesOneWall`, `TestWhoIsHere` |
+| Reading other walls | A guest's routes are their own, and only the cookie of that link counts there. What the link reaches is worked out for each request, for changes, pictures and who is here. What waits beside a wall is never sent | `TestGuestSeesOneWall`, `TestWhoIsHere` |
 | Making a way to another wall | A guest cannot point a card at what the link does not reach, move a card there, or bring back what the owner deleted | `TestGuestEdits` |
 | Doing more than the link allows | The role is checked on every change; tasks, and deleting the shared wall, are the owner's | `TestGuestEdits`, `TestComments` |
 | Passing for the owner | The server marks each comment of a guest. Beside a cursor is only the name they gave | `TestComments` |
@@ -46,14 +46,14 @@ What an attacker could try, what stops them, the test that shows it, and what is
 | --- | --- | --- |
 | Running a script from a note, a name or a link | The app writes text as text, never as HTML; a link opens only when it is http or https; the content security policy allows no inline script and nobody else's | `TestApp` for the policy |
 | A file that is not a picture, served as a page | The kind comes from the first bytes, five kinds are allowed (no SVG), with `nosniff` | `TestPictures` |
-| Telling a site that its link was pasted | A link is never fetched, and the app makes requests only to the server | the content security policy (`connect-src 'self'`) |
+| Telling a site that its link was pasted | A pasted link is not fetched. Only when the owner presses **Show its picture** does the server ask the page, once, saying nothing but the app's name; the browser never does, and neither do guests | the content security policy (`connect-src 'self'`), `TestFetchPage` |
 
 ## The other apps, and addresses
 
 | Threat | What stops it | Test |
 | --- | --- | --- |
 | A file served as a page of Wall, to act as the owner | The kind comes from the first bytes. PDF, MP4, WebM, MP3, M4A, WAV and Ogg are shown; every other file, HTML and SVG too, is `application/octet-stream`, `attachment` and `nosniff` | `TestFiles` |
-| Making the server read the network it is in (SSRF) | It asks only the two addresses the owner connects, and for a picture or a file the owner adds by its address. The address is checked when connecting to it, after DNS: private ones are refused unless `OTW_ALLOW_PRIVATE=true`, those of cloud metadata always. Of an answer that is not a picture nothing is shown | `internal/outbound` tests, `TestFetchPicture` |
+| Making the server read the network it is in (SSRF) | It asks only the two addresses the owner connects, and for a picture or a file the owner adds by its address, or a link whose picture they ask for. The address is checked when connecting to it, after DNS: private ones are refused unless `OTW_ALLOW_PRIVATE=true`, those of cloud metadata always. Of a page only its title and the address of its picture are shown, of any other answer that is not a picture nothing | `internal/outbound` tests, `TestFetchPicture`, `TestFetchPage` |
 | Taking the tokens of OpenTodo and Read | They never go to the browser, are encrypted in the database with a key kept in a file beside it, and are not sent on a redirect to another site | `internal/outbound` and `internal/server/family_test.go` |
 | A harmful address on OpenTodo's list of apps | Only http and https addresses become links, on the server's side; a link followed says nothing of where it came from | `TestYourApps` |
 | Using the demo to reach others | Connecting apps, tokens and pictures by address are refused there | `TestDemoRefusesConnections` |

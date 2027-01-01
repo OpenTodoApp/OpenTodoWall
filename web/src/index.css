@@ -704,6 +704,22 @@ dialog.panel small {
   translate: 0 -2px;
   box-shadow: var(--lift);
 }
+.templates em {
+  overflow: hidden;
+  font-style: normal;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.templates button > .cover {
+  margin: 0;
+  padding: 0;
+  border-radius: 8px;
+  box-shadow: none;
+}
+.templates .cover canvas {
+  aspect-ratio: auto;
+  height: 104px;
+}
 .templates button > svg {
   width: 100%;
   height: 104px;
@@ -827,6 +843,14 @@ dialog.panel small {
   flex: 1;
   min-height: 0;
   overflow: hidden;
+}
+.card-link > .shot {
+  border-radius: 9px 9px 0 0;
+}
+.card-link > .shot img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 .card-image:has(.caption, .field-caption, figcaption) {
   background-color: var(--color-surface) !important;
@@ -1120,7 +1144,7 @@ dialog.panel small {
 }
 .card-task.writing > .words,
 .card-note.writing > .words,
-.card-link.writing > :not(.field) {
+.card-link.writing > :not(.field, .shot) {
   visibility: hidden;
 }
 .field {
@@ -1885,17 +1909,17 @@ dialog.panel small {
   color: var(--color-muted);
   background: var(--color-selected);
 }
-.find li :is(img, .icon) {
+.find li > :is(img, .icon, .badge) {
   width: 34px;
   height: 34px;
   border-radius: 6px;
   object-fit: cover;
 }
-.find li .icon {
+.find li > .icon {
   padding: 8px;
   color: var(--color-muted);
 }
-.find li span {
+.find li > span:not(.badge) {
   flex: 1;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2554,6 +2578,12 @@ dialog.panel[open]::backdrop,
   font-weight: 700;
   letter-spacing: -0.03em;
 }
+.home h2 {
+  margin: 44px 0 18px;
+  font-size: 19px;
+  font-weight: 680;
+  letter-spacing: -0.02em;
+}
 .home > ul {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(300px, 42%), 1fr));
@@ -2716,7 +2746,8 @@ dialog.panel[open]::backdrop,
   color: var(--color-default);
   background: var(--color-selected);
 }
-.shelf > input {
+.shelf > input,
+.tray form input {
   flex: none;
   height: 38px;
   padding: 0 11px;
@@ -3204,6 +3235,17 @@ figcaption {
   text-decoration: none;
   font-size: 16px;
 }
+.page .card-link.shown {
+  padding-top: 0;
+  overflow: hidden;
+}
+.page .card-link > img {
+  display: block;
+  width: calc(100% + 30px);
+  margin: 0 -15px 11px;
+  aspect-ratio: 1.905;
+  object-fit: cover;
+}
 .page .card-link strong {
   display: block;
   font-weight: 600;
@@ -3230,6 +3272,89 @@ figcaption {
   flex: 1;
   height: 100%;
   object-fit: cover;
+}
+
+/* What waits beside the wall */
+.tray h2 {
+  flex: 1;
+  padding-inline-start: 6px;
+  font-size: 15px;
+  font-weight: 620;
+}
+.tray form input {
+  width: 100%;
+}
+.tray .empty {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 34px 26px;
+  border: 1.5px dashed var(--color-line);
+  border-radius: 12px;
+  text-align: center;
+  text-wrap: balance;
+  color: var(--color-muted);
+}
+.tray .empty .icon {
+  width: 26px;
+  height: 26px;
+}
+.tray li {
+  position: relative;
+}
+.shelf.tray li > button:first-child {
+  gap: 4px;
+  max-height: 260px;
+  overflow: hidden;
+  cursor: grab;
+}
+.tray li img {
+  width: calc(100% + 24px);
+  max-height: 170px;
+  margin: -9px -12px;
+  object-fit: cover;
+}
+.tray li img + * {
+  margin-top: 9px;
+}
+.tray li span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+  overflow: hidden;
+  white-space: pre-line;
+}
+.tray li .colours {
+  display: flex;
+  height: 44px;
+  margin: -9px -12px;
+}
+.tray li i {
+  flex: 1;
+}
+.tray li > .button:last-child {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 32px;
+  min-height: 32px;
+  padding: 0;
+  place-content: center;
+  border-radius: 8px;
+  background: var(--color-surface);
+  box-shadow: var(--shadow);
+  opacity: 0;
+}
+.tray li:is(:hover, :focus-within) > .button:last-child,
+.on-phone .tray li > .button:last-child {
+  opacity: 1;
+}
+.on-phone .tray li > button:first-child:not(.with-picture) {
+  padding-inline-end: 54px;
+}
+.tray.takes {
+  box-shadow: inset 0 0 0 2.5px var(--color-accent-text);
+  background: var(--color-accent-soft);
 }
 
 @media (max-width: 760px) {

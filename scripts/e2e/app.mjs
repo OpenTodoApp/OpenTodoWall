@@ -424,6 +424,11 @@ try {
   check('words are found on another wall', (await page.locator('.find li').count()) === 1 && (await page.locator('.find li small').textContent()) === 'Kitchen')
   await page.locator('.find input').fill('blue')
   check('and a colour by its name', (await page.locator('.find li').count()) >= 2)
+  await page.locator('.find input').fill('kitchen')
+  // As it is laid out: the field may still be growing into its place.
+  const sign = await page.locator('.find li > .badge').first().evaluate((e) => [e.offsetWidth, e.offsetHeight])
+  check("a wall's symbol is a square", sign.join() === '34,34', sign)
+  await page.locator('.find input').fill('blue')
   await shot(page, 'find')
   await page.keyboard.press('Escape')
 

@@ -7,6 +7,12 @@ until 1.0, a new 0.x may need a step, and it is written here.
 
 - **Apps for iPhone, iPad and Android,** native: walls by touch, without a network too, and a second to keep words, a photo, a
   file or your voice, from the app, the share menu or a widget. They are in no store yet.
+- **Unsorted:** a tray beside each wall, for what has no place yet. Write, paste or drop things in it and drag them on the wall
+  later, or drag cards off the wall into it. Press the tray at the top, or <kbd>U</kbd>.
+- **Your own templates:** save any wall as a template from the menu of its symbol. New walls begin from it, and **All walls**
+  shows them under the others.
+- **Links with their picture:** press **Show its picture** on a link, and your server brings the name and the picture of the
+  page. Nothing is asked before you press it.
 - **A new look,** in every screen: each tool has its name under it, all the walls show large covers, and who signs in finds a
   wall of paintings. On a phone **More** has what was missing: tables, headlines, columns and sections.
 - **A symbol and a colour for each wall:** press the symbol beside its name. Pinning, duplicating and deleting are there too, and

@@ -5,7 +5,7 @@ import { BADGES } from '../ui/badge'
 import { icon } from '../ui/icons'
 import { isDark } from './colour'
 import { cropOf, partStyle } from './crop'
-import { CAPTION_PAD, captionHeight, captionLines, headed, LINK_TOP, PAD, wordsOf } from './geometry'
+import { CAPTION_PAD, captionHeight, captionLines, headed, LINK_TOP, PAD, shownOf, wordsOf } from './geometry'
 import type { Source } from './paint'
 import { CELL, layOut } from './table'
 import type { Run } from './inline'
@@ -56,7 +56,20 @@ export function fill(el: HTMLElement, c: Card, pictures: Pictures, source: Sourc
       a.target = '_blank'
       a.rel = 'noopener noreferrer'
       a.append(icon('open'))
-      el.replaceChildren(a, words(c, LINK_TOP))
+      const top = shownOf(c)
+      el.replaceChildren(a, words(c, LINK_TOP + top))
+      if (!top) return
+      a.style.marginTop = `${top}px`
+      const img = document.createElement('img')
+      img.draggable = false
+      img.decoding = 'async'
+      img.alt = ''
+      show(img, c, pictures, wide)
+      const box = make('div', 'shot')
+      box.style.height = `${top}px`
+      box.style.backgroundColor = c.colors[0] ?? ''
+      box.append(img)
+      el.prepend(box)
       return
     }
     case 'table':

@@ -105,7 +105,7 @@ func (s *Server) phoneWalls(w http.ResponseWriter, r *http.Request, _ *visitor) 
 	}
 	in := map[string][]*thing{}
 	for _, t := range now.all {
-		if t.kind != "wall" || !now.open(t.id) {
+		if t.kind != "wall" || t.Template || !now.open(t.id) {
 			continue
 		}
 		on := ""
@@ -369,7 +369,7 @@ func missing(err error) error {
 // first is the first wall that is in no other, or "".
 func (n *wallsNow) first() string {
 	for _, t := range n.all {
-		if t.kind == "wall" && n.open(t.id) && n.door(t.id) == nil {
+		if t.kind == "wall" && !t.Template && n.open(t.id) && n.door(t.id) == nil {
 			return t.id
 		}
 	}
