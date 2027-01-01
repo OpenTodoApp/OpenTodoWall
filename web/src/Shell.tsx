@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { About, Welcome } from './About'
 import { Account } from './Account'
+import { Look } from './Look'
 import { AddTo } from './AddTo'
 import { api, type Links, type OtherApp } from './api'
 import type { Session } from './App'
@@ -27,7 +28,7 @@ import { Present } from './Present'
 import { openFile, Player } from './Player'
 import { Templates } from './Templates'
 import { Share } from './Share'
-import { Page } from './Page'
+import { Page, partsOf } from './Page'
 import { Shelf, SHELF } from './Shelf'
 import { Side } from './Side'
 import { Time } from './Time'
@@ -75,6 +76,9 @@ export function Shell({
   const [side, setSide] = useState(!phone && !guest)
   const [open, setOpen] = useState<'find' | 'time' | 'export' | 'account' | 'about' | 'present' | null>(null)
   const [state, setState] = useState(sync.state)
+  /** The picture seen large. */
+  const [looking, setLooking] = useState<string | null>(null)
+  const spaceAt = useRef(0)
   const [welcome, setWelcome] = useState(!guest && !session.demo && !!session.me.welcome)
   const [dropping, setDropping] = useState(false)
   const [incoming, setIncoming] = useState<{ what: Incoming; first: string } | null>(null)
@@ -118,6 +122,7 @@ export function Shell({
         history.pushState(null, '', guest ? `/g/${guest.id}/${id}${location.hash}` : `/w/${id}`)
     }
     b.onOpen = (c) => opens.current(c)
+    b.onPicture = (c) => setLooking(c.id)
     setBoard(b)
     // For scripts/e2e, which looks at what is on the wall.
     if ('wallTest' in window) Object.assign(window, { board: b, store })
@@ -507,6 +512,7 @@ export function Shell({
         return
       }
       if (e.altKey) return
+      if (board.cropping) return k === 'escape' || k === 'enter' ? does(() => board.endCrop(k === 'enter')) : undefined
       if (k === 'escape') {
         if (open) return does(closeFind)
         if (board.pen) return board.setPen(false)
@@ -518,7 +524,10 @@ export function Shell({
       if (k === '/') return does(() => setOpen('find'))
       if (page || open === 'time') return
       const onButton = (e.target as Element).closest('button, a')
-      if (k === ' ' && !onButton) return does(() => board.hold(true))
+      if (k === ' ' && !onButton) {
+        if (!e.repeat) spaceAt.current = Date.now()
+        return does(() => board.hold(true))
+      }
       if (k === 'tab' && document.activeElement === stage.current && (board.selected.size || !e.shiftKey)) {
         const [last] = board.chosen
         if (last || !board.selected.size) return does(() => board.step(e.shiftKey))
@@ -559,7 +568,15 @@ export function Shell({
       const f = looks[k] ?? (mayEdit ? writes[k] : undefined)
       if (f) does(f)
     }
-    const up = (e: KeyboardEvent) => e.key === ' ' && board.hold(false)
+    const up = (e: KeyboardEvent) => {
+      if (e.key !== ' ') return
+      board.hold(false)
+      // Held it moves the wall; pressed it shows the picture selected.
+      const [c, more] = board.chosen
+      const isTap = Date.now() - spaceAt.current < 300
+      spaceAt.current = 0
+      if (isTap && c?.type === 'image' && !more && !page) setLooking(c.id)
+    }
     addEventListener('keydown', down)
     addEventListener('keyup', up)
     return () => {
@@ -613,7 +630,7 @@ export function Shell({
             wall={wall}
             found={foundHere}
             onWall={(id) => void goTo(id)}
-            onPicture={(id) => void goTo(wall, id)}
+            onPicture={setLooking}
             onFile={openIt}
             readonly={!mayEdit}
             invite={mayTalk && !mayEdit}
@@ -754,7 +771,15 @@ export function Shell({
 
         {board && !page && !presenting && (mayEdit || mayTalk) && (
           <div ref={bar} className="float bar" role="toolbar" aria-label={t.edit}>
-            {board.isNoted ? (
+            {board.cropping ? (
+              <>
+                <Button main onClick={() => board.endCrop(true)}>
+                  {t.done}
+                </Button>
+                <Button onClick={() => board.cropping!.whole()}>{t.wholePicture}</Button>
+                <Button onClick={() => board.endCrop(false)}>{t.cancel}</Button>
+              </>
+            ) : board.isNoted ? (
               <Marks />
             ) : (
               <>
@@ -780,6 +805,13 @@ export function Shell({
                   <Button icon="task" onClick={() => board.makeTasks()}>
                     {t.makeTasks}
                   </Button>
+                )}
+                {one?.type === 'image' && (
+                  <>
+                    <Button icon="look" label={t.look} onClick={() => setLooking(one.id)} />
+                    {mayEdit && <Button icon="crop" label={t.crop} onClick={() => board.crop()} />}
+                    {mayEdit && <Button icon="caption" label={t.caption} onClick={() => board.edit(one.id)} />}
+                  </>
                 )}
                 {one?.type === 'image' && one.colors.length > 0 && (
                   <>
@@ -847,7 +879,7 @@ export function Shell({
                     {t.group}
                   </Button>
                 )}
-                {mayEdit && one && one.type !== 'ink' && one.type !== 'palette' && !one.picture && (
+                {mayEdit && one && one.type !== 'ink' && one.type !== 'palette' && one.type !== 'image' && (
                   <Button icon="pen" label={t.edit} onClick={() => board.edit(one.id)} />
                 )}
                 {mayEdit && <Button icon="copy" label={t.duplicate} onClick={() => board.duplicate()} />}
@@ -988,6 +1020,25 @@ export function Shell({
             wall={wall}
             onClose={() => setOpen(null)}
             onBack={() => setToast({ text: t.wentBack, undo: true })}
+          />
+        )}
+        {looking && here && (
+          <Look
+            cards={partsOf(board?.source.cards(wall) ?? store.cardsOf(wall))
+              .flatMap((p) => p.blocks.flat())
+              .filter((c) => c.type === 'image' && c.picture)}
+            first={looking}
+            pictures={pictures}
+            from={(id) => {
+              if (!page) return board?.onScreen(id) ?? null
+              const r = document.querySelector(`.page [data-picture="${id}"]`)?.getBoundingClientRect()
+              return r ? { x: r.x, y: r.y, w: r.width, h: r.height } : null
+            }}
+            onClose={(id) => {
+              setLooking(null)
+              if (!page && id !== looking) board?.show(id)
+              stage.current?.focus()
+            }}
           />
         )}
         {playing && <Player card={playing} pictures={pictures} onClose={() => setPlaying(null)} />}

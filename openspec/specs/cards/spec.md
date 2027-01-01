@@ -79,6 +79,20 @@ A section MAY be a column: its cards SHALL stand one under the other, as wide as
 - **WHEN** the person writes another line in a card of a column
 - **THEN** the cards under it move down while they write
 
+### Requirement: Pictures up close
+
+A picture SHALL be cropped on the wall, with the whole of it around the frame, and the file SHALL stay whole: cropping again shows all of it. A picture MAY have words under it, which its card grows for. Pressing the space bar, or twice on a picture, SHALL show it as large as the window, in the part that was kept, with the other pictures of the wall one step away in reading order.
+
+#### Scenario: Crop
+
+- **WHEN** the person moves a corner of the frame and presses Done
+- **THEN** the card shows only that part, where it was on the wall, on every device
+
+#### Scenario: One after another
+
+- **WHEN** a picture is shown large and the person presses the right arrow, or swipes
+- **THEN** the next one is shown, and closing it leaves that one selected on the wall
+
 ### Requirement: Tidy up
 
 Tidying SHALL put the chosen cards, or the whole wall, in columns where none lies on another, in reading order or by colour, and keep each card in its section.

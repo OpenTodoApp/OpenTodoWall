@@ -220,7 +220,7 @@ it('takes a Milanote board over: places, columns, colours, pictures, lines, boar
       ],
     ]),
   )
-  const by = (text: string) => cards.find((c) => c.text === text)!
+  const by = (text: string) => cards.find((c) => (c.caption || c.text) === text)!
   const column = by('Light')
   expect(column).toMatchObject({ type: 'zone', x: 100, y: 50, w: 340 })
   const [first, second, under] = [by('# First'), by('second'), by('under the column')]

@@ -29,6 +29,10 @@ export interface Card {
   picture: string
   /** What stands out in a picture, or a palette: #rrggbb. */
   colors: string[]
+  /** The part of the picture that shows, as "x y w h" in parts of the whole, or '' for all of it. `h` is as tall as it. */
+  crop: string
+  /** The words under a picture. */
+  caption: string
   url: string
   /** The wall a wall's card opens. */
   to: string
@@ -110,6 +114,8 @@ export const newCard = (id: string): Card => ({
   color: '',
   picture: '',
   colors: [],
+  crop: '',
+  caption: '',
   url: '',
   to: '',
   path: '',

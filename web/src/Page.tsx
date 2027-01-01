@@ -8,6 +8,7 @@ import { headed, inside, reading, wordsOf } from './board/geometry'
 import { bare, runsOf } from './board/inline'
 import { styleOf, toggleLine } from './board/text'
 import { pasted, pressed } from './board/writing'
+import { cropOf, partStyle } from './board/crop'
 import { Marks } from './ui/Marks'
 import type { Card } from './data/model'
 import { about, aboutLine } from './data/files'
@@ -67,15 +68,28 @@ export function Page({
     switch (c.type) {
       case 'image':
         return (
-          <button
-            key={c.id}
-            type="button"
-            className="card card-image"
-            onClick={() => onPicture(c.id)}
-            style={{ aspectRatio: `${c.w}/${c.h}`, backgroundColor: c.colors[0] }}
-          >
-            <img src={pictures.url(c.picture, true)} alt={c.text || t.picture} loading="lazy" decoding="async" />
-          </button>
+          <figure key={c.id} className="card card-image">
+            <button
+              type="button"
+              className="shot"
+              data-picture={c.id}
+              onClick={() => onPicture(c.id)}
+              style={{ aspectRatio: `${c.w}/${c.h}`, backgroundColor: c.colors[0] }}
+            >
+              <img
+                src={pictures.url(c.picture, cropOf(c).w > 0.5)}
+                alt={c.caption || c.text || t.picture}
+                loading="lazy"
+                decoding="async"
+                style={partStyle(c)}
+              />
+            </button>
+            {c.caption && (
+              <figcaption dir="auto">
+                <Words text={c.caption} />
+              </figcaption>
+            )}
+          </figure>
         )
       case 'palette':
         return (

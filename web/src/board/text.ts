@@ -62,7 +62,9 @@ export function boldOf(l: Look): Look {
   }
   return b
 }
-export const looksOf = (size: string) => (size === 'big' ? BIG : LOOKS)
+/** The words under a picture. */
+const CAPTION: Record<Style, Look> = { ...LOOKS, text: look(13, 400, 19) }
+export const looksOf = (size: string) => (size === 'big' ? BIG : size === 'caption' ? CAPTION : LOOKS)
 
 /** Before a line the app adds to what was written, such as the day of a task. Nobody types it. */
 export const SMALL = '\u001f'

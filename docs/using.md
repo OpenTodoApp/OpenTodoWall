@@ -23,6 +23,9 @@ it. To use a wall of your own as a template, press **Duplicate this wall** at th
   you empty goes away. With a table selected, **Download** saves it for a spreadsheet (CSV).
 - **Drawings:** <kbd>D</kbd>, then draw. <kbd>Esc</kbd> when you are done.
 
+Select a picture to **crop** it, to write a **caption** under it, or to see it as large as the window (<kbd>Space</kbd>, or press
+it twice), where the arrows go to the next one. The file stays whole: crop it again and the rest is there.
+
 Select a note to give it another paper: white, yellow, blue, green or pink.
 
 ## Move around
@@ -105,7 +108,7 @@ That file comes back in the same way: drop it on a wall. [Bring what you have](i
 | <kbd>M</kbd> | Comments | <kbd>P</kbd> | Present |
 | <kbd>Enter</kbd> | Write in a card, or open a wall | <kbd>Tab</kbd> | The next card |
 | <kbd>Delete</kbd> | Delete | Arrows | Move what is selected; further with <kbd>Shift</kbd> |
-| <kbd>Space</kbd> and drag | Move around | <kbd>Esc</kbd> | Let go, then out to the wall around |
+| <kbd>Space</kbd> | See a picture large; held, drag to move around | <kbd>Esc</kbd> | Let go, then out to the wall around |
 
 With <kbd>Ctrl</kbd> or <kbd>⌘</kbd>: <kbd>Z</kbd> undo, <kbd>Shift</kbd> <kbd>Z</kbd> redo, <kbd>D</kbd> duplicate, <kbd>A</kbd>
 select all. Hold <kbd>Alt</kbd> while dragging to put a card down without it lining up with the others, and <kbd>Shift</kbd>

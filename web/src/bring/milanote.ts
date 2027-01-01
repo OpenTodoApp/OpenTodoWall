@@ -98,7 +98,8 @@ export function milanotePlan(said: unknown): Plan {
         picture,
         url,
         h: w && h ? Math.round((at.w * h) / w) : 0,
-        text: (caption || title).slice(0, 2000),
+        text: title.slice(0, 2000),
+        caption: caption.slice(0, 2000),
       }
     }
     switch (e.elementType) {
@@ -119,7 +120,7 @@ export function milanotePlan(said: unknown): Plan {
         const link = fields(c.link)
         const url = [link.url, c.url].find(isWeb)
         if (!url) return note(title || caption)
-        if (picture) return { ...shaped(url), text: title || string(link.title) || caption }
+        if (picture) return { ...shaped(url), caption: title || string(link.title) || caption }
         return { ...at, type: 'link', url, text: (title || string(link.title) || new URL(url).hostname).slice(0, 500) }
       }
       case 'IMAGE':

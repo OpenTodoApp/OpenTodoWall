@@ -625,6 +625,35 @@ dialog.panel small {
 .card-wall {
   overflow: hidden;
 }
+.card-image {
+  display: flex;
+  flex-direction: column;
+}
+.shot {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.card-image:has(.caption, .field-caption, figcaption) {
+  background-color: var(--color-surface) !important;
+}
+.caption {
+  position: relative;
+  flex: none;
+}
+.caption .line,
+.field.field-caption {
+  font: 400 13px/19px var(--font);
+}
+.field.field-caption {
+  z-index: 1;
+  padding: 9px 12px;
+  background: var(--color-surface);
+}
+.card-image.writing .caption {
+  visibility: hidden;
+}
 .card-image img {
   display: block;
   width: 100%;
@@ -974,6 +1003,225 @@ dialog.panel small {
 .card-table .site,
 .card-table .inline {
   color: inherit;
+}
+
+/* Cropping */
+.crop {
+  position: absolute;
+  z-index: 200000;
+  cursor: move;
+  touch-action: none;
+  border-radius: 4px;
+}
+.card.cropping {
+  visibility: hidden;
+}
+.crop > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.crop-shade {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.crop-hole,
+.crop-frame {
+  position: absolute;
+}
+.crop-hole {
+  box-shadow: 0 0 0 99999px rgb(0 0 0 / 0.55);
+}
+.crop-frame {
+  --px: calc(1px / var(--z));
+  outline: calc(2 * var(--px)) solid #fff;
+  /* The thirds */
+  background:
+    linear-gradient(rgb(255 255 255 / 0.45) 0 0) 33.33% 0 / var(--px) 100%,
+    linear-gradient(rgb(255 255 255 / 0.45) 0 0) 66.66% 0 / var(--px) 100%,
+    linear-gradient(rgb(255 255 255 / 0.45) 0 0) 0 33.33% / 100% var(--px),
+    linear-gradient(rgb(255 255 255 / 0.45) 0 0) 0 66.66% / 100% var(--px);
+  background-repeat: no-repeat;
+}
+.crop-handle {
+  --size: calc(28 * var(--px));
+  position: absolute;
+  width: var(--size);
+  height: var(--size);
+  translate: -50% -50%;
+}
+.crop-handle::after {
+  content: '';
+  position: absolute;
+  inset: calc(8 * var(--px));
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 calc(3 * var(--px)) rgb(0 0 0 / 0.5);
+}
+.crop-nw,
+.crop-n,
+.crop-ne {
+  top: 0;
+}
+.crop-sw,
+.crop-s,
+.crop-se {
+  top: 100%;
+}
+.crop-w,
+.crop-e {
+  top: 50%;
+}
+.crop-nw,
+.crop-w,
+.crop-sw {
+  left: 0;
+}
+.crop-ne,
+.crop-e,
+.crop-se {
+  left: 100%;
+}
+.crop-n,
+.crop-s {
+  left: 50%;
+  cursor: ns-resize;
+}
+.crop-w,
+.crop-e {
+  cursor: ew-resize;
+}
+.crop-nw,
+.crop-se {
+  cursor: nwse-resize;
+}
+.crop-ne,
+.crop-sw {
+  cursor: nesw-resize;
+}
+
+/* A picture as large as the window: always dark, as a room where one looks at pictures */
+.look {
+  color-scheme: dark;
+  color: #fff;
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  overflow: hidden;
+  outline: 0;
+}
+.look::backdrop {
+  background: rgb(8 10 16 / 0.94);
+  animation: appear 0.25s;
+}
+.look > :not(.strip) {
+  animation: appear 0.3s;
+}
+.look.leaving::backdrop {
+  background: none;
+  transition: background 0.2s;
+}
+.look.leaving > :not(.strip) {
+  opacity: 0;
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+.look .strip {
+  display: flex;
+  height: 100%;
+  overflow: auto hidden;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  outline: 0;
+}
+.slide {
+  flex: none;
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  container-type: size;
+  overflow: hidden;
+}
+.looked {
+  position: relative;
+  overflow: hidden;
+  width: min(100cqw - 32px, (100cqh - 128px) * var(--ratio));
+  aspect-ratio: var(--ratio);
+  border-radius: 4px;
+  cursor: zoom-in;
+  transform-origin: 0 0;
+}
+.looked img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.slide.near {
+  overflow: auto;
+  place-items: safe center;
+}
+.near .looked {
+  width: calc(min(100cqw - 32px, (100cqh - 128px) * var(--ratio)) * 2.5);
+  cursor: zoom-out;
+}
+.look header {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: calc(8px + env(safe-area-inset-top)) 12px 8px 20px;
+}
+.look header p {
+  flex: 1;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 560;
+}
+.look small {
+  color: rgb(255 255 255 / 0.65);
+  font-variant-numeric: tabular-nums;
+  margin-inline-end: 6px;
+}
+.look .before,
+.look .after {
+  position: absolute;
+  top: calc(50% - 22px);
+  width: 44px;
+  height: 44px;
+  justify-content: center;
+  border-radius: 50%;
+  background: rgb(30 34 44 / 0.7);
+}
+.look .before {
+  left: 16px;
+}
+.look .after {
+  right: 16px;
+}
+@media (pointer: coarse) {
+  .look .before,
+  .look .after {
+    display: none;
+  }
 }
 
 /* What floats over the wall */
@@ -1638,6 +1886,20 @@ dialog.panel small {
 }
 .page .card-image img {
   height: 100%;
+}
+.page .card-image {
+  margin: 0;
+  padding: 0;
+}
+.page .card-image .shot {
+  display: block;
+  width: 100%;
+  flex: none;
+}
+figcaption {
+  padding: 9px 12px;
+  font-size: 14px;
+  text-align: start;
 }
 .page .card-task,
 .page .card-note {

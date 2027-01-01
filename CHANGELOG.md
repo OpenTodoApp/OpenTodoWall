@@ -10,6 +10,8 @@ until 1.0, a new 0.x may need a step, and it is written here.
 - **Bold, italic, struck-through words and links** in notes, with <kbd>⌘B</kbd>, <kbd>⌘I</kbd>, <kbd>⌘⇧X</kbd> and
   <kbd>⌘K</kbd> or the bar over the note. Paste an address on a word to link it. What you copy from a page, and what comes
   from Milanote and Markdown, keeps its look.
+- **Pictures up close:** press <kbd>Space</kbd> to see one as large as the window, and go through the others with the
+  arrows. Crop a picture on the wall, without losing the rest of it. Write a caption under it.
 - Drag a card to the edge of the window and the wall moves on. Cards glide to their places.
 
 ## 0.1.0 - 2026-12-31

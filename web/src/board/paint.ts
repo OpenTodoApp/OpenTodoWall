@@ -2,8 +2,23 @@ import type { Card, Line } from '../data/model'
 import type { Pictures } from '../data/pictures'
 import { isDark } from './colour'
 import { about, aboutLine } from '../data/files'
-import { bounds, curve, HEAD, headed, lens, LINK_TOP, PAD, rectOf, wordsOf, type Rect } from './geometry'
-import { boldOf, linesOf, looksOf } from './text'
+import {
+  CAPTION_PAD,
+  captionHeight,
+  captionLines,
+  bounds,
+  curve,
+  HEAD,
+  headed,
+  lens,
+  LINK_TOP,
+  PAD,
+  rectOf,
+  wordsOf,
+  type Rect,
+} from './geometry'
+import { cropOf } from './crop'
+import { boldOf, linesOf, looksOf, type TextLine } from './text'
 import { CELL, CELL_LOOKS, layOut } from './table'
 
 export interface Colours {
@@ -117,17 +132,27 @@ export function paintCard(brush: Brush, c: Card, r: Rect, depth = 0) {
     g.fill()
   }
   if (c.picture && (c.type === 'image' || c.type === 'file')) {
-    const map = pictures.bitmap(c.picture, c.w * scale)
+    const part = cropOf(c)
+    const map = pictures.bitmap(c.picture, (c.w / part.w) * scale)
+    const under = captionHeight(c)
+    if (under) {
+      box(g, r, 10)
+      g.fillStyle = colours.surface
+      g.fill()
+      paintRuns(brush, captionLines(c), 'caption', r.x + CAPTION_PAD.x, r.y + r.h - under + CAPTION_PAD.y)
+    }
     if (!map) return
     g.save()
     if (scale > 0.15) {
       box(g, r, 10)
       g.clip()
     }
-    // As object-fit: cover does.
-    const k = Math.max(r.w / map.width, r.h / map.height)
-    const [w, h] = [r.w / k, r.h / k]
-    g.drawImage(map, (map.width - w) / 2, (map.height - h) / 2, w, h, r.x, r.y, r.w, r.h)
+    // As object-fit: cover does, with the part of it that shows.
+    const tall = r.h - under
+    const [W, H] = [map.width * part.w, map.height * part.h]
+    const k = Math.max(r.w / W, tall / H)
+    const [w, h] = [r.w / k, tall / k]
+    g.drawImage(map, map.width * part.x + (W - w) / 2, map.height * part.y + (H - h) / 2, w, h, r.x, r.y, r.w, tall)
     g.restore()
     if (c.type === 'file' && about(c).film) paintPlay(g, r)
     else if (c.type === 'file' && scale > 0.3) paintKind(brush, aboutLine(c), r)
@@ -226,12 +251,23 @@ function paintWords(
   g.fillText(text, x, y)
 }
 
-function paintText({ g, scale, colours }: Brush, c: Card, r: Rect) {
+function paintText(brush: Brush, c: Card, r: Rect) {
   const top = r.y + (headed(c) === null ? PAD.y : LINK_TOP)
-  const looks = looksOf(c.size)
-  for (const l of linesOf(wordsOf(c), c.w - 2 * PAD.x, c.size)) {
+  paintRuns(brush, linesOf(wordsOf(c), c.w - 2 * PAD.x, c.size), c.size, r.x + PAD.x, top, c.w - 2 * PAD.x)
+}
+
+function paintRuns(
+  { g, scale, colours }: Brush,
+  lines: TextLine[],
+  size: string,
+  left: number,
+  top: number,
+  width = Infinity,
+) {
+  const looks = looksOf(size)
+  for (const l of lines) {
     const look = looks[l.style]
-    const x = r.x + PAD.x + look.indent
+    const x = left + look.indent
     const y = top + l.y + l.height / 2
     if (look.size * scale < 4) {
       if (!l.text) continue
@@ -240,20 +276,17 @@ function paintText({ g, scale, colours }: Brush, c: Card, r: Rect) {
       g.fillRect(
         x,
         y - look.size * 0.22,
-        Math.min(c.w - 2 * PAD.x - look.indent, l.text.length * look.size * 0.5),
+        Math.min(width - look.indent, l.text.length * look.size * 0.5),
         look.size * 0.44,
       )
       g.globalAlpha /= 0.45
       continue
     }
     g.fillStyle = l.style === 'done' ? colours.muted : colours.text
-    if (l.first && l.style === 'item') dot(g, r.x + PAD.x + 6, y, 2.4)
-    if (l.first && (l.style === 'todo' || l.style === 'done'))
-      paintBox(g, r.x + PAD.x + 9, y, l.style === 'done', colours)
+    if (l.first && l.style === 'item') dot(g, left + 6, y, 2.4)
+    if (l.first && (l.style === 'todo' || l.style === 'done')) paintBox(g, left + 9, y, l.style === 'done', colours)
     g.fillStyle =
-      l.style === 'done' || l.style === 'small' || (c.size === 'big' && l.style === 'text')
-        ? colours.muted
-        : colours.text
+      l.style === 'done' || l.style === 'small' || (size && l.style === 'text') ? colours.muted : colours.text
     g.letterSpacing = `${look.spacing}px`
     g.textBaseline = 'middle'
     const plain = g.fillStyle

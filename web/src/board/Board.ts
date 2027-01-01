@@ -3,9 +3,13 @@ import type { Card, Line } from '../data/model'
 import type { Pictures } from '../data/pictures'
 import type { Store } from '../data/store'
 import { COLUMN, columnOf, EDGE, isColumn, settled, stacked, TITLE as NAME, WIDTH } from './columns'
+import { t } from '../i18n'
+import { Cropper } from './crop'
 import { fill, show } from './cards'
 import { gridOf } from './grid'
 import {
+  captionHeight,
+  hasPicture,
   bounds,
   clamp,
   curve,
@@ -96,6 +100,8 @@ export class Board {
   onWall: (wall: string) => void = () => {}
   /** Told when a file is to be opened. */
   onOpen: (file: Card) => void = () => {}
+  /** Told when a picture is to be seen large. */
+  onPicture: (picture: Card) => void = () => {}
   onZoom: (z: number) => void = () => {}
   /** Another part of the wall is seen. */
   onLook: () => void = () => {}
@@ -141,6 +147,9 @@ export class Board {
   private lastTap = { at: 0, p: { x: 0, y: 0 } }
   private calm: ReturnType<typeof setTimeout> | undefined
   private field: HTMLElement | null = null
+  cropping: Cropper | null = null
+  /** Where one looked before the picture came near to be cropped. */
+  private before: Camera | null = null
   /** What is written in the field now. */
   private written = () => ''
   private readonly stops: (() => void)[] = []
@@ -507,7 +516,7 @@ export class Board {
         n.card = c
       }
       left.delete(c.id)
-      if (this.drag?.kind === 'size' && this.drag.card.id === c.id && !c.h)
+      if (this.drag?.kind === 'size' && this.drag.card.id === c.id && (!c.h || c.caption))
         fill(n.el, { ...c, w: Math.round(r.w) }, this.pictures, this.source, 0)
       const { style, classList } = n.el
       style.transform = `translate(${r.x}px,${r.y}px)`
@@ -516,6 +525,7 @@ export class Board {
       style.zIndex = String(
         order + (this.drag?.kind === 'move' && this.shown.has(c.id) && !this.aims.has(c.id) ? 100_000 : 0),
       )
+      classList.toggle('cropping', this.cropping?.card.id === c.id)
       classList.toggle('selected', this.selected.has(c.id))
       classList.toggle('lifted', this.drag?.kind === 'move' && this.drag.moved && this.selected.has(c.id))
       const said = this.past ? undefined : this.said.get(c.id)
@@ -579,7 +589,7 @@ export class Board {
       this.pen ||
       (this.drag?.moved && this.drag.kind !== 'pan')
     )
-    const one = cards.length === 1 && !busy
+    const one = cards.length === 1 && !busy && !this.cropping
     // In a column a card is as wide as the column.
     const held = one && cards[0]!.type !== 'zone' && !!columnOf(this.cards, cards[0]!)
     this.liner.hidden = !one || !!note || this.readonly
@@ -588,7 +598,7 @@ export class Board {
       if (bar) bar.style.visibility = 'hidden'
       return
     }
-    const r = bounds(cards.map((c) => this.rect(c)))
+    const r = this.cropping?.rect ?? bounds(cards.map((c) => this.rect(c)))
     const [x, y, X, Y] = [
       cam.x + r.x * cam.z,
       cam.y + r.y * cam.z,
@@ -933,6 +943,12 @@ export class Board {
   }
 
   /** Moves the window as little as it takes to see a box. */
+  /** Selects a card, and moves no more than it takes to see it. */
+  show(id: string) {
+    this.select([id])
+    this.reveal(bounds(this.chosen.map(rectOf)))
+  }
+
   private reveal(r: Rect) {
     const { cam, view, room } = this
     const over = (from: number, to: number, a: number, b: number) =>
@@ -1118,7 +1134,7 @@ export class Board {
         wall: this.wall,
         colors: c.colors,
         x: c.x,
-        y: c.y + c.h + 14,
+        y: c.y + rectOf(c).h + 14,
         w: c.w,
         h: 100,
         z: this.top + 1,
@@ -1186,8 +1202,8 @@ export class Board {
   /** Opens a card's words. A card is written in place, in a field that looks like it. */
   edit(id: string, fresh = false) {
     const c = this.card(id)
-    if (!c || this.fixed || !['note', 'link', 'zone', 'wall', 'task', 'file', 'table'].includes(c.type)) return
-    if (c.type === 'file' && c.picture) return
+    if (!c || this.fixed || c.type === 'palette' || c.type === 'ink') return
+    const under = hasPicture(c)
     this.finish()
     if (this.cam.z < 0.55)
       this.look({ ...this.fitting(rectOf(c), 1), z: Math.max(0.55, Math.min(1, this.fitting(rectOf(c), 1).z)) })
@@ -1200,7 +1216,14 @@ export class Board {
     this.field = field
     this.written = () => field.value
     field.className = `field field-${c.type}${c.size === 'big' ? ' field-big' : ''}`
-    field.value = c.type === 'wall' ? this.live.title(c.to) : c.text
+    field.value = c.type === 'wall' ? this.live.title(c.to) : under ? c.caption : c.text
+    if (under) {
+      field.className = 'field field-caption'
+      field.placeholder = t.caption
+      field.style.top = `${c.h}px`
+      const shot = this.nodes.get(id)?.el.querySelector<HTMLElement>('.shot')
+      if (shot) Object.assign(shot.style, { flex: 'none', height: `${c.h}px` })
+    }
     field.dir = 'auto'
     const el = this.nodes.get(id)?.el
     if (c.type === 'zone' || !el) {
@@ -1214,6 +1237,13 @@ export class Board {
     const grow = () => {
       if (!(field instanceof HTMLTextAreaElement) || !el) return
       field.style.height = '0'
+      if (under) {
+        const next = { ...c, caption: field.value || ' ' }
+        const h = Math.max(captionHeight(next), field.scrollHeight)
+        field.style.height = `${h}px`
+        el.style.height = `${c.h + h}px`
+        return this.makeRoom([next])
+      }
       const words =
         heightOf(
           linesOf(
@@ -1234,7 +1264,7 @@ export class Board {
       e.stopPropagation()
       if ((e as KeyboardEvent).isComposing) return
       const { key, metaKey, ctrlKey } = e as KeyboardEvent
-      if (key === 'Escape' || (key === 'Enter' && (title || c.type === 'task' || metaKey || ctrlKey))) {
+      if (key === 'Escape' || (key === 'Enter' && (title || under || c.type === 'task' || metaKey || ctrlKey))) {
         e.preventDefault()
         this.finish()
         this.stage.focus()
@@ -1283,6 +1313,7 @@ export class Board {
     if (c) {
       const empty = !text.replace(/^(# |- |\[.\] )/, '').trim()
       this.store.edit((d) => {
+        if (hasPicture(c)) return d.card(c.id, { caption: text.trim().slice(0, 2000) })
         if ((c.type === 'note' || c.type === 'table' || (c.type === 'task' && !c.task)) && empty)
           d.card(c.id, { gone: true })
         else if (empty) return
@@ -1353,6 +1384,7 @@ export class Board {
 
   private down = (e: PointerEvent) => {
     const target = e.target as Element
+    if (this.cropping) this.endCrop(true)
     if (this.field && (target === this.field || this.field.contains(target))) return
     this.finish()
     const p = this.here(e)
@@ -1527,8 +1559,8 @@ export class Board {
       }
       this.shown.set(c.id, now)
       if (!into || !wide) return { ...c, x: c.x + dx, y: c.y + dy }
-      const h = shaped ? Math.round((r.h * wide) / r.w) : c.h
-      const tall = shaped ? h : r.h
+      const h = shaped ? Math.round((c.h * wide) / r.w) : c.h
+      const tall = rectOf({ ...c, w: wide, h }).h
       const mid = clamp(now.y + now.h / 2, into.y + 1, into.y + into.h - 1)
       return { ...c, x: into.x + EDGE, w: wide, h, y: mid - tall / 2 }
     })
@@ -1654,8 +1686,45 @@ export class Board {
     if (!c) return this.readonly ? undefined : this.write('note', w)
     if (c.type === 'wall') return void this.visit(c.to)
     if (c.type === 'file') return this.onOpen(c)
-    if (c.type === 'image') return void this.fly(this.fitting(rectOf(c), 4, 20), 450)
+    if (c.type === 'image') return this.onPicture(c)
     this.edit(c.id)
+  }
+
+  // Cropping
+
+  /** Shows the whole of the picture selected, to choose the part that stays. */
+  crop() {
+    const [c] = this.chosen
+    if (this.fixed || c?.type !== 'image') return
+    this.finish()
+    this.cropping = new Cropper(c, this.pictures.url(c.picture), () => this.cam.z)
+    this.world.append(this.cropping.el)
+    this.before = this.cam
+    void this.fitTo(this.cropping.rect, 6)
+    this.ask()
+    this.onChange()
+  }
+
+  endCrop(keep: boolean) {
+    const { cropping } = this
+    if (!cropping) return
+    this.cropping = null
+    cropping.el.remove()
+    if (keep) this.store.edit((d) => d.card(cropping.card.id, cropping.now))
+    if (this.before) void this.fly(this.before, 350)
+    this.stage.focus()
+    this.ask()
+    this.onChange()
+  }
+
+  /** Where a card is in the window, if it is in sight. */
+  onScreen(id: string): Rect | null {
+    const c = this.card(id)
+    if (!c) return null
+    const { cam, view } = this
+    const all = this.stage.getBoundingClientRect()
+    const r = { x: c.x * cam.z + cam.x, y: c.y * cam.z + cam.y, w: c.w * cam.z, h: c.h * cam.z }
+    return meets(r, { x: 0, y: 0, w: view.w, h: view.h }) ? { ...r, x: r.x + all.x, y: r.y + all.y } : null
   }
 
   private drop(drag: Drag) {
@@ -1682,7 +1751,12 @@ export class Board {
         const r = shown.get(drag.card.id)
         if (r)
           this.store.edit((d) =>
-            d.card(drag.card.id, { w: Math.round(r.w), ...(drag.card.h ? { h: Math.round(r.h) } : {}) }),
+            d.card(drag.card.id, {
+              w: Math.round(r.w),
+              ...(drag.card.h
+                ? { h: Math.round(hasPicture(drag.card) ? (drag.card.h * r.w) / drag.card.w : r.h) }
+                : {}),
+            }),
           )
         return
       }
@@ -1783,7 +1857,7 @@ function handle(name: string): HTMLElement {
 
 const same = (a: Rect, b: Rect) => a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h
 const within = (a: Rect, b: Rect) => a.x >= b.x && a.y >= b.y && a.x + a.w <= b.x + b.w && a.y + a.h <= b.y + b.h
-const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+export const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 const middle = (a: Point, b: Point): Point => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })
 const between = (a: Point, b: Point): Rect => ({
   x: Math.min(a.x, b.x),
@@ -1797,7 +1871,7 @@ const distanceTo = (r: Rect, p: Point) =>
 /** Pictures and drawings keep their shape; text finds its own height. */
 function resized(c: Card, r: Rect, dx: number, dy: number): Rect {
   const w = Math.max(c.type === 'ink' ? 16 : 90, r.w + dx)
-  if (c.type === 'image' || c.type === 'ink' || (c.type === 'file' && c.picture)) return { ...r, w, h: (r.h * w) / r.w }
+  if (c.type === 'ink' || hasPicture(c)) return { ...r, w, h: rectOf({ ...c, w: Math.round(w), h: (c.h * w) / c.w }).h }
   if (isColumn(c)) return { ...r, w: Math.max(180, w) }
   if (!c.h) return { ...r, w, h: rectOf({ ...c, w: Math.round(w) }).h }
   return { ...r, w, h: Math.max(c.type === 'wall' ? HEAD + 60 : 70, r.h + dy) }
@@ -1809,6 +1883,8 @@ const INSIDE = [
   'color',
   'picture',
   'colors',
+  'crop',
+  'caption',
   'url',
   'to',
   'path',

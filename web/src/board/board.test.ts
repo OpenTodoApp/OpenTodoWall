@@ -3,6 +3,7 @@ import type { Card } from '../data/model'
 import { hueOf, isNear, standOut } from './colour'
 import { lens, meets, rectOf, snap } from './geometry'
 import { breakLines, LOOKS, nextLine, toggleLine } from './text'
+import { cropOf, cropped, partStyle } from './crop'
 import { settled } from './columns'
 import { tidy } from './tidy'
 
@@ -20,6 +21,8 @@ const card = (id: string, more: Partial<Card> = {}): Card => ({
   color: '',
   picture: '',
   colors: [],
+  crop: '',
+  caption: '',
   url: '',
   to: '',
   path: '',
@@ -131,6 +134,21 @@ it('finds colours that look alike', () => {
     i % 4 === 3 ? 255 : i < 400 ? [200, 0, 0][i % 4]! : [0, 0, 200][i % 4]!,
   )
   expect(standOut(half).sort()).toEqual(['#0000c8', '#c80000'])
+})
+
+describe('a picture', () => {
+  const all = { x: 100, y: 50, w: 400, h: 200 }
+  it('is cropped to a part, and is whole again', () => {
+    const c = cropped(all, { x: 100, y: 50, w: 200, h: 100 })
+    expect(c).toEqual({ x: 200, y: 100, w: 200, h: 100, crop: '0.25 0.25 0.5 0.5' })
+    expect(cropOf(c)).toEqual({ x: 0.25, y: 0.25, w: 0.5, h: 0.5 })
+    expect(partStyle(c)).toMatchObject({ width: '200%', height: '200%', left: '-50%', top: '-50%' })
+    expect(cropped(all, { x: 0.3, y: 0, w: 399.5, h: 200 })).toEqual({ ...all, crop: '' })
+  })
+  it('is shown whole when what says the part is nonsense', () => {
+    for (const crop of ['', 'a', '0 0 2 1', '0 0 0 0', '-1 0 1 1', '0.5 0 0.9 1', '0 0 1'])
+      expect(cropOf({ crop })).toEqual({ x: 0, y: 0, w: 1, h: 1 })
+  })
 })
 
 it('lines a card up with its neighbours, within reach', () => {

@@ -119,9 +119,9 @@ func (s *Server) tool(ctx context.Context, name string, args json.RawMessage) (a
 type thing struct {
 	id, kind string
 
-	Wall, Type, Title, Text, URL, Color, Picture, To, A, B, Due, Size, Card, By string
-	X, Y, W, H, Z, When                                                         float64
-	Gone, Done                                                                  bool
+	Wall, Type, Title, Text, URL, Color, Picture, To, A, B, Due, Size, Card, By, Caption string
+	X, Y, W, H, Z, When                                                                  float64
+	Gone, Done                                                                           bool
 }
 
 type wallsNow struct {
@@ -277,6 +277,9 @@ func (n *wallsNow) view(c *thing) cardView {
 	v := cardView{ID: c.id, Type: c.Type, Text: c.Text, URL: c.URL, Color: c.Color, Due: c.Due}
 	if name := typeNames[c.Type]; name != "" {
 		v.Type = name
+	}
+	if c.Caption != "" {
+		v.Text = c.Caption
 	}
 	if c.Type == "task" {
 		v.Done = &c.Done

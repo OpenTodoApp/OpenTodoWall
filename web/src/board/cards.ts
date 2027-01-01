@@ -3,7 +3,8 @@ import type { Card } from '../data/model'
 import type { Pictures } from '../data/pictures'
 import { icon } from '../ui/icons'
 import { isDark } from './colour'
-import { headed, LINK_TOP, PAD, wordsOf } from './geometry'
+import { cropOf, partStyle } from './crop'
+import { CAPTION_PAD, captionHeight, captionLines, headed, LINK_TOP, PAD, wordsOf } from './geometry'
 import type { Source } from './paint'
 import { CELL, layOut } from './table'
 import type { Run } from './inline'
@@ -23,7 +24,7 @@ export function fill(el: HTMLElement, c: Card, pictures: Pictures, source: Sourc
       img.alt = c.text
       show(img, c, pictures, wide)
       el.style.backgroundColor = c.colors[0] ?? ''
-      el.replaceChildren(img)
+      shot(el, img, c)
       return
     }
     case 'palette':
@@ -63,7 +64,7 @@ export function fill(el: HTMLElement, c: Card, pictures: Pictures, source: Sourc
         img.decoding = 'async'
         img.alt = c.text
         show(img, c, pictures, wide)
-        el.replaceChildren(img, about(c).film ? make('span', 'play') : make('span', 'kind', aboutLine(c)))
+        shot(el, img, c, about(c).film ? make('span', 'play') : make('span', 'kind', aboutLine(c)))
       } else el.replaceChildren(make('span', 'site', headed(c)!), words(c, LINK_TOP))
       return
     default:
@@ -71,8 +72,28 @@ export function fill(el: HTMLElement, c: Card, pictures: Pictures, source: Sourc
   }
 }
 
+/** A picture, the part of it that shows, and the words under it. */
+function shot(el: HTMLElement, img: HTMLImageElement, c: Card, ...more: HTMLElement[]) {
+  Object.assign(img.style, partStyle(c))
+  const box = make('div', 'shot')
+  box.append(img, ...more)
+  el.replaceChildren(box)
+  if (!c.caption) return
+  const under = make('div', 'caption')
+  under.dir = 'auto'
+  under.style.height = `${captionHeight(c)}px`
+  for (const l of captionLines(c)) {
+    const line = make('div', 'line')
+    Object.assign(line.style, { top: `${CAPTION_PAD.y + l.y}px`, left: `${CAPTION_PAD.x}px` })
+    line.append(...l.runs.map(said))
+    under.append(line)
+  }
+  el.append(under)
+}
+
 /** The picture's file when it is shown large, the small one before. */
 export function show(img: HTMLImageElement, c: Card, pictures: Pictures, wide: number) {
+  wide /= cropOf(c).w
   const src = pictures.url(c.picture, wide <= 640)
   if (img.dataset.src === src || (img.dataset.src && wide <= 640)) return
   img.dataset.src = src
