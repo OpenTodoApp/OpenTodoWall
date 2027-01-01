@@ -13,12 +13,12 @@ struct LookSheet: View {
             ScrollView {
                 VStack(spacing: 20) {
                     BadgeMark(badge: now, size: 64)
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 44), spacing: 0)], spacing: 0) {
+                    HStack(spacing: 0) {
                         ForEach(Badge.colours, id: \.name) { c in
                             Button { choose("color", c.name) } label: {
                                 Circle().fill(Color(UIColor(hex: c.bottom))).frame(width: 28, height: 28)
                                     .overlay { if c.name == now.colour { Circle().stroke(Color.ink, lineWidth: 2.5).frame(width: 37, height: 37) } }
-                                    .frame(width: 44, height: 48).contentShape(.rect)
+                                    .frame(maxWidth: .infinity, minHeight: 48).contentShape(.rect)
                             }
                             .accessibilityLabel(Self.colours[c.name] ?? "")
                             .accessibilityAddTraits(c.name == now.colour ? .isSelected : [])

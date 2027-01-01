@@ -24,12 +24,18 @@ echo "simulator: $sim"
 xcrun simctl boot "$sim" 2>/dev/null || true
 xcrun simctl bootstatus "$sim" >/dev/null
 xcrun simctl spawn "$sim" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true
+xcrun simctl ui "$sim" appearance "${LOOK:-light}"
+# The tests ask for light or dark by writing it in this file.
+while sleep 0.2; do
+  [ -f "$work/turn" ] && xcrun simctl ui "$sim" appearance "$(cat "$work/turn")" && rm -f "$work/turn"
+done &
+pids+=($!)
 (cd mobile/ios && xcodegen generate --quiet)
 result=mobile/ios/build/result-${LOOK:-light}.xcresult
 rm -rf "$result"
 status=0
 TEST_RUNNER_WALL_DEMO=http://127.0.0.1:18498 TEST_RUNNER_WALL_FRESH=http://127.0.0.1:18499 TEST_RUNNER_WALL_CODE=$code \
-  TEST_RUNNER_WALL_LOOK=${LOOK:-light} xcodebuild test -project mobile/ios/Wall.xcodeproj -scheme Wall -configuration Debug \
+  TEST_RUNNER_WALL_LOOK=${LOOK:-light} TEST_RUNNER_WALL_TURN=$work/turn xcodebuild test -project mobile/ios/Wall.xcodeproj -scheme Wall -configuration Debug \
   -derivedDataPath mobile/ios/build -resultBundlePath "$result" -destination "platform=iOS Simulator,name=$sim" \
   ${ONLY:+-only-testing:$ONLY} >mobile/ios/build/test.log 2>&1 || status=$?
 grep -E 'error:|warning: var|Test Case.*(passed|failed)|cards in|\*\* ' mobile/ios/build/test.log | sort -u | head -150 || true

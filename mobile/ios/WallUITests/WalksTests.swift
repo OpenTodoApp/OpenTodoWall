@@ -10,7 +10,6 @@ final class Walks: XCTestCase {
         continueAfterFailure = false
         app = XCUIApplication()
         app.launchArguments = ["-afresh", "-AppleLanguages", "(en)", "-AppleLocale", "en_GB"]
-        XCUIDevice.shared.appearance = look == "dark" ? .dark : .light
     }
 
     private func shot(_ name: String) {
@@ -21,15 +20,23 @@ final class Walks: XCTestCase {
     }
     /// The same in light and dark.
     private func both(_ name: String) {
+        let other = look == "dark" ? "light" : "dark"
         shot(name)
-        XCUIDevice.shared.appearance = look == "dark" ? .light : .dark
-        wait(0.8)
+        turn(other)
         let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        a.name = "\(name)-\(look == "dark" ? "light" : "dark")"
+        a.name = "\(name)-\(other)"
         a.lifetime = .keepAlways
         add(a)
-        XCUIDevice.shared.appearance = look == "dark" ? .dark : .light
-        wait(0.4)
+        turn(look)
+    }
+    /// Light or dark is turned by the Mac (scripts/ios.sh), which takes the file away when it is done: `XCUIDevice.appearance`
+    /// changes nothing here.
+    private func turn(_ to: String) {
+        guard let path = ProcessInfo.processInfo.environment["WALL_TURN"] else { return }
+        do { try to.write(toFile: path, atomically: true, encoding: .utf8) } catch { return XCTFail("cannot ask for \(to): \(error)") }
+        for _ in 0..<60 where FileManager.default.fileExists(atPath: path) { wait(0.25) }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: path), "nobody turned it \(to)")
+        wait(1)
     }
     private func wait(_ s: Double) { Thread.sleep(forTimeInterval: s) }
     private func see(_ e: XCUIElement, _ seconds: Double = 15, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
@@ -178,8 +185,13 @@ final class Walks: XCTestCase {
         if app.buttons["Not Now"].waitForExistence(timeout: 8) { app.buttons["Not Now"].tap() }
         wait(1)
         shot("21-first-walls")
-        see(app.buttons["new wall"]).tap()
-        let name = see(app.alerts.textFields.firstMatch)
+        // The window of that question stays a while, empty, over the app: a tap by element finds nothing to touch.
+        let name = app.alerts.textFields.firstMatch
+        for _ in 0..<4 where !name.exists {
+            see(app.buttons["new wall"]).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            _ = name.waitForExistence(timeout: 4)
+        }
+        _ = see(name, 1)
         name.typeText("Kitchen")
         app.alerts.buttons["Create"].tap()
         _ = see(app.buttons["note"])
