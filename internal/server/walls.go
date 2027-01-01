@@ -146,11 +146,27 @@ func (s *Server) changes(w http.ResponseWriter, r *http.Request, _ *visitor) err
 	if err != nil {
 		return err
 	}
+	// A device that saw more than there is, or something else, asks a server that went back to a backup: it gets everything,
+	// and sends what it has.
+	again := false
+	if seq > 0 {
+		known, err := s.Store.Last(r.Context(), seq, r.URL.Query().Get("last"))
+		if err != nil {
+			return err
+		}
+		if !known {
+			seq, again = 0, true
+		}
+	}
 	list, more, err := s.Store.Since(r.Context(), seq, maxPage)
 	if err != nil {
 		return err
 	}
-	s.answer(w, http.StatusOK, map[string]any{"changes": list, "more": more})
+	page := map[string]any{"changes": list, "more": more}
+	if again {
+		page["again"] = true
+	}
+	s.answer(w, http.StatusOK, page)
 	return nil
 }
 

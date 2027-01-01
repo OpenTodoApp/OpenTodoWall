@@ -57,6 +57,18 @@ async function openSession(
 /** The link in the address, /g/<id>#<secret>. */
 const linkInAddress = () => /^\/g\/([\w-]+)/.exec(location.pathname)?.[1]
 
+/** How long the server may take before the app opens with what is on the device: a server at home, asked from elsewhere, is
+ * not refused but silent. */
+const SOON = 1500
+const soon = <T,>(asked: Promise<T>): Promise<T | undefined> =>
+  Promise.race([asked, new Promise<undefined>((ok) => setTimeout(ok, SOON))])
+/** An answer, or nothing without a network; a link that has ended is thrown. */
+const reached = <T,>(asked: Promise<T>): Promise<T | undefined> =>
+  asked.catch((e) => {
+    if (!(e instanceof Refusal) || e.code === 'no_link') throw e
+    return undefined
+  })
+
 type View =
   | { is: 'opening' }
   | { is: 'gate'; setup: boolean; demo: boolean; version: string }
@@ -76,12 +88,13 @@ export function App() {
     let guest = await db.about<Guest>('guest')
     try {
       const secret = location.hash.slice(1)
-      guest = await (secret ? its.open(secret) : its.status())
-      await db.setAbout('guest', guest)
+      const asked = reached(secret ? its.open(secret) : its.status())
+      const now = await (guest ? soon(asked) : asked)
+      if (now) await db.setAbout('guest', (guest = now))
+      if (!guest) return setView({ is: 'offline' })
     } catch (e) {
       if (!(e instanceof Refusal)) throw e
-      if (e.code === 'no_link') return over(db, its)
-      if (!guest) return setView({ is: 'offline' })
+      return over(db, its) // the link has ended
     }
     const enter = async (name: string) => {
       const me = { id: `guest-${id}`, email: '', name }
@@ -100,19 +113,24 @@ export function App() {
   async function begin() {
     const link = linkInAddress()
     if (link) return beginGuest(link)
-    let status: Status | undefined
-    try {
-      status = await api.status()
-    } catch (e) {
-      if (!(e instanceof Refusal)) throw e
-    }
-    if (status?.me) return setView({ is: 'wall', session: await openSession(status.me, status.version, status.demo) })
-    if (status) return setView({ is: 'gate', setup: status.setup, demo: status.demo, version: status.version })
-    // No server: whoever used this device last goes on with what is on it.
     const db = await DB.open()
-    const me = await db.about<Person>('me')
+    const [me, last] = [await db.about<Person>('me'), await db.about<Status>('status')]
+    const asked = reached(api.status())
+    const status = await (me ? soon(asked) : asked)
+    if (!status) {
+      // No server, or not yet: whoever used this device last goes on with what is on it.
+      if (!me) return setView({ is: 'offline' })
+      setView({ is: 'wall', session: await openSession(me, last?.version ?? '', last?.demo ?? false, { db }) })
+      // When it does answer, it may know somebody else. Signed out, the app asks by itself (Sync).
+      const late = await asked
+      if (late?.me && late.me.id !== me.id) location.reload()
+      return
+    }
+    await db.setAbout('status', { ...status, me: undefined })
+    if (status.me)
+      return setView({ is: 'wall', session: await openSession(status.me, status.version, status.demo, { db }) })
     db.close()
-    setView(me ? { is: 'wall', session: await openSession(me, '', false) } : { is: 'offline' })
+    setView({ is: 'gate', setup: status.setup, demo: status.demo, version: status.version })
   }
 
   useEffect(() => {

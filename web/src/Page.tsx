@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 import { table } from './board/cards'
 import { contentOf } from './board/paint'
@@ -11,6 +11,7 @@ import { pasted, pressed } from './board/writing'
 import { cropOf, partStyle } from './board/crop'
 import { Marks } from './ui/Marks'
 import type { Card } from './data/model'
+import { merge } from './data/merge'
 import { about, aboutLine } from './data/files'
 import type { Pictures } from './data/pictures'
 import type { Store } from './data/store'
@@ -192,25 +193,7 @@ export function Page({
             }}
           />
         ) : writing === c.id ? (
-          <div key={c.id} className="written-note">
-            <div className="float marks" role="toolbar" aria-label={t.edit}>
-              <Marks />
-            </div>
-            <textarea
-              className={`card card-note${c.color ? ` paper-${c.color}` : ''}`}
-              autoFocus
-              dir="auto"
-              onKeyDown={(e) => (e.key === 'Escape' ? e.currentTarget.blur() : pressed(e.nativeEvent, e.currentTarget))}
-              onPaste={(e) => pasted(e.nativeEvent, e.currentTarget)}
-              defaultValue={c.text}
-              rows={c.text.split('\n').length + 1}
-              onBlur={(e) => {
-                const text = e.target.value.trimEnd()
-                store.edit((d) => d.card(c.id, text.trim() ? { text } : { gone: true }))
-                setWriting(null)
-              }}
-            />
-          </div>
+          <NoteField key={c.id} id={c.id} color={c.color} store={store} onDone={() => setWriting(null)} />
         ) : (
           <Note
             key={c.id}
@@ -304,6 +287,49 @@ const Words = ({ text }: { text: string }) =>
       <Fragment key={i}>{el}</Fragment>
     )
   })
+
+/** The words of a note while they are written. Leaving the page keeps them, and what someone else writes meanwhile stays. */
+function NoteField({ id, color, store, onDone }: { id: string; color: string; store: Store; onDone: () => void }) {
+  const field = useRef<HTMLTextAreaElement>(null)
+  const [first] = useState(() => store.state.cards.get(id)!.text)
+  const before = useRef(first)
+  const keep = useCallback(
+    (last: boolean) => {
+      const text = field.current!.value.trimEnd()
+      const now = (store.state.cards.get(id)?.text ?? '').trimEnd()
+      if (text.trim()) store.edit((d) => d.card(id, { text: merge(before.current.trimEnd(), text, now) }))
+      else if (last) store.edit((d) => d.card(id, { gone: true }))
+      before.current = text
+    },
+    [id, store],
+  )
+  useEffect(() => {
+    const leave = () => keep(false)
+    store.leaving.add(leave)
+    return () => void store.leaving.delete(leave)
+  }, [store, keep])
+  return (
+    <div className="written-note">
+      <div className="float marks" role="toolbar" aria-label={t.edit}>
+        <Marks />
+      </div>
+      <textarea
+        ref={field}
+        className={`card card-note${color ? ` paper-${color}` : ''}`}
+        autoFocus
+        onKeyDown={(e) => (e.key === 'Escape' ? e.currentTarget.blur() : pressed(e.nativeEvent, e.currentTarget))}
+        onPaste={(e) => pasted(e.nativeEvent, e.currentTarget)}
+        dir="auto"
+        defaultValue={first}
+        rows={first.split('\n').length + 1}
+        onBlur={() => {
+          keep(true)
+          onDone()
+        }}
+      />
+    </div>
+  )
+}
 
 function Note({
   card,

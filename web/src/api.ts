@@ -41,7 +41,8 @@ const at =
     try {
       r = await fetch(`${base}${path}`, {
         method,
-        signal,
+        // A connection that died without a word would hold up everything after it.
+        signal: signal ?? AbortSignal.timeout(body instanceof Blob ? 60_000 + body.size / 10 : 30_000),
         keepalive, // goes on when the page is left
         body: body === undefined || body instanceof Blob ? body : JSON.stringify(body),
       })
@@ -61,6 +62,8 @@ const json = async <T>(r: Promise<Response>) => (await (await r).json()) as T
 export interface Page {
   changes: Change[]
   more: boolean
+  /** The server does not have what this device saw last, so these are all there are, from the first. */
+  again?: boolean
   /** For a guest: where to go on from, and everything there is to see when some of it went away. */
   seq?: number
   things?: string[]
@@ -140,7 +143,8 @@ export interface Token {
 /** What the owner and a guest both do. */
 const shared = (base: string, call: Call) => ({
   base,
-  changes: (after: number) => json<Page>(call('GET', `/changes?after=${after}`)),
+  changes: (after: number, last: string) =>
+    json<Page>(call('GET', `/changes?after=${after}${last ? `&last=${last}` : ''}`)),
   send: (changes: Change[]) => call('POST', '/changes', { changes }),
   here: (here: Here) => call('POST', '/here', here),
   sendPicture: (hash: string, file: Blob) => call('PUT', `/pictures/${hash}`, file),

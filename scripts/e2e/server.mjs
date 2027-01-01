@@ -36,6 +36,9 @@ export async function start(more = {}) {
     /** The server goes away, as a network does. */
     stop: () => new Promise((ok) => (server.once('exit', ok), server.kill())),
     again: () => ((server = run()), ready()),
+    /** The server takes connections and says nothing, as one at home does when asked from elsewhere. */
+    silent: (on) => server.kill(on ? 'SIGSTOP' : 'SIGCONT'),
+    data,
     async end() {
       await browser.close()
       server.kill()

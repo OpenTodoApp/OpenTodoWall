@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 )
 
 // Change sets one field of one thing. The state of a wall is the latest change of every field; its history is all of them.
@@ -60,6 +61,17 @@ const changeColumns = "c.seq, c.id, c.kind, c.entity, c.field, c.value, c.at, c.
 // Since is what holds now and changed after seq, oldest first, and whether there is more.
 func (s *Store) Since(ctx context.Context, seq int64, most int) ([]Change, bool, error) {
 	return s.changes(ctx, most, "SELECT "+changeColumns+" FROM fields f JOIN changes c ON c.seq = f.seq WHERE f.seq > ? ORDER BY f.seq LIMIT ?", seq, most+1)
+}
+
+// Last says whether the change at this place in the log is this one; an id of "" is any. It is not when the database went
+// back to a backup.
+func (s *Store) Last(ctx context.Context, seq int64, id string) (bool, error) {
+	var found string
+	err := s.rd.QueryRowContext(ctx, "SELECT id FROM changes WHERE seq = ?", seq).Scan(&found)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	return err == nil && (id == "" || id == found), err
 }
 
 // History is every change to a wall and to what was ever on it, but not what was said about it, after seq, in the order it arrived.
