@@ -44,6 +44,9 @@ func (s *Server) visitor(r *http.Request) (*visitor, error) {
 		return s.guest(r, id)
 	}
 	if token := bearer(r); token != "" { // with a token, a cookie does not count
+		if strings.HasPrefix(token, store.PhoneKey) {
+			return s.phone(r, token)
+		}
 		err := s.Store.UseToken(r.Context(), token, s.Now())
 		if errors.Is(err, store.ErrNotFound) {
 			return nil, nil

@@ -125,13 +125,17 @@ func (s *Store) SignIn(ctx context.Context, email, password string) (*Owner, err
 	return s.Owner(ctx)
 }
 
-// SetPassword changes the password and ends every sign-in but the one to keep; nil keeps none.
+// SetPassword changes the password and ends every sign-in but the one to keep, and the keys of the phone apps; nil keeps none.
 func (s *Store) SetPassword(ctx context.Context, password string, keep []byte) error {
 	return s.inTx(ctx, func(tx *sql.Tx) error {
 		if _, err := tx.ExecContext(ctx, "UPDATE owner SET password = ?", HashPassword(password)); err != nil {
 			return err
 		}
-		_, err := tx.ExecContext(ctx, "DELETE FROM sessions WHERE hash IS NOT ?", keep)
+		if _, err := tx.ExecContext(ctx, "DELETE FROM sessions WHERE hash IS NOT ?", keep); err != nil {
+			return err
+		}
+		// A phone that is still signed in makes itself another key.
+		_, err := tx.ExecContext(ctx, "DELETE FROM tokens WHERE phone = 1")
 		return err
 	})
 }

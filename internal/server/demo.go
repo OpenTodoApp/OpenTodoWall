@@ -14,6 +14,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -234,13 +235,18 @@ func (s *Server) visitorServes(w http.ResponseWriter, r *http.Request) bool {
 	if !s.Demo || r.URL.Path == "/api/v1/demo" {
 		return false
 	}
-	c, err := r.Cookie(s.cookieName(r))
-	if err != nil {
-		return false
+	// The key of a phone app is the cookie's secret there (phone.go).
+	secret, isPhone := strings.CutPrefix(bearer(r), store.PhoneKey)
+	if !isPhone {
+		c, err := r.Cookie(s.cookieName(r))
+		if err != nil {
+			return false
+		}
+		secret = c.Value
 	}
 	now := s.Now()
 	s.boxes.mu.Lock()
-	b := s.boxes.all[c.Value]
+	b := s.boxes.all[secret]
 	if b != nil && now.Before(b.until) {
 		b.used = now
 	} else {
