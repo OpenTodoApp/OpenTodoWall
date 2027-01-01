@@ -5,6 +5,8 @@ until 1.0, a new 0.x may need a step, and it is written here.
 
 ## Unreleased
 
+- **Apps for iPhone, iPad and Android,** native: walls by touch, without a network too, and a second to keep words, a photo, a
+  file or your voice, from the app, the share menu or a widget. They are in no store yet.
 - **Columns:** sections that keep their cards one under the other. Drag a card in and the others make room; a note that
   grows moves those under it. Columns from Milanote stay columns.
 - **Bold, italic, struck-through words and links** in notes, with <kbd>⌘B</kbd>, <kbd>⌘I</kbd>, <kbd>⌘⇧X</kbd> and

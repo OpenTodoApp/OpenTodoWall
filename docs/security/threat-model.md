@@ -78,6 +78,14 @@ What an attacker could try, what stops them, the test that shows it, and what is
 - Signing out deletes the walls and the pictures kept on the device (`scripts/e2e/app.mjs`), and what a page that was
   closed left in `localStorage` (`web/src/data/data.test.ts`).
 
+- The phone apps keep the sign-in and the key that only adds in the phone's own store (the keychain, for this phone only; the
+  Android keystore), and the walls, the previews of the widgets and what waits to be sent in folders other apps cannot read. None
+  of it is in a backup, and signing out deletes it all.
+- The app asks only the server the person entered, never follows it to another address, and takes http only on a local network
+  (`ServerAddress`, held to `mobile/contract/wall.json`). Words are taken from a recording only on the phone.
+- A photo loses where it was taken before it is sent. A widget on a locked phone can show a wall: it is there because the
+  person put it there.
+
 ## Not defended
 
 - **Whoever can read the data folder reads everything.** The walls are not encrypted; the password, sessions
