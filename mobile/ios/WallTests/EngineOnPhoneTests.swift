@@ -25,7 +25,7 @@ final class OnPhoneTests: XCTestCase {
         }
         // A circle of two arcs, and a path that is closed right before the next.
         let circle = SVGPath.read("M18 11a7 7 0 1 1-14 0 7 7 0 0 1 14 0z").boundingBoxOfPath
-        for (got, want) in [(circle.minX, 4), (circle.minY, 4), (circle.maxX, 18), (circle.maxY, 18)] { XCTAssertEqual(got, want, accuracy: 0.01) }
+        for (got, want) in zip([circle.minX, circle.minY, circle.maxX, circle.maxY], [4, 4, 18, 18] as [CGFloat]) { XCTAssertEqual(got, want, accuracy: 0.01) }
     }
 
     func testPicturesLoseTheirPlace() throws {
