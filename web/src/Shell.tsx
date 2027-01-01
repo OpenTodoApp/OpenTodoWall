@@ -313,10 +313,15 @@ export function Shell({
     stage.current?.focus()
   }, [])
 
-  const asBoard = useCallback(() => {
-    setPage(false)
-    setSide((s) => s && !phone)
-  }, [phone])
+  /** The wall itself, there at once: what is written on it next takes the keyboard, which nothing behind a page can. */
+  const asBoard = useCallback(
+    () =>
+      flushSync(() => {
+        setPage(false)
+        setSide((s) => s && !phone)
+      }),
+    [phone],
+  )
 
   /** Shows all the walls, or one of them, which grows out of its small picture. */
   const showHome = (on: boolean, id = wall, tile?: HTMLElement | null) => {
@@ -822,7 +827,7 @@ export function Shell({
                     type="button"
                     style={{ backgroundColor: p.color }}
                     aria-label={t.follow(p.name)}
-                    title={t.follow(p.name)}
+                    data-tip={t.follow(p.name)}
                     aria-pressed={p.id === followed}
                     onClick={() => {
                       asBoard()
@@ -936,7 +941,7 @@ export function Shell({
                       type="button"
                       className={`dot paper-${name || 'white'}`}
                       aria-label={label}
-                      title={label}
+                      data-tip={label}
                       aria-pressed={one.color === name}
                       onClick={() => board.paper(name)}
                     />
@@ -950,7 +955,7 @@ export function Shell({
                       type="button"
                       className={`dot ink ink-${ink}`}
                       aria-label={t.inks[ink]}
-                      title={t.inks[ink]}
+                      data-tip={t.inks[ink]}
                       aria-pressed={chosen.every((c) => c.color === ink)}
                       onClick={() => board.ink(ink)}
                     />
@@ -1079,7 +1084,7 @@ export function Shell({
                 type="button"
                 className={`dot ink ink-${ink}`}
                 aria-label={t.inks[ink]}
-                title={t.inks[ink]}
+                data-tip={t.inks[ink]}
                 aria-pressed={!board.tool.rub && board.tool.color === ink}
                 onClick={() => board.take({ color: ink })}
               />
@@ -1363,7 +1368,7 @@ function Zoom({ board }: { board: Board }) {
         type="button"
         className="button"
         aria-label={t.wholeWall}
-        title={t.wholeWall}
+        data-tip={t.wholeWall}
         onClick={() => void board.fit()}
       >
         {Math.round(zoom * 100)}%

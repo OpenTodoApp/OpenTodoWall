@@ -20,8 +20,11 @@ until 1.0, a new 0.x may need a step, and it is written here.
   duplicate or delete them from there. Opened again, Wall goes on where you left it.
 - **One field for everything** (<kbd>⌘K</kbd> or <kbd>/</kbd>): go to a wall by its name, do anything the app does, or find a
   card.
-- Cards come and go softly, a wall goes on for a moment after your finger, and the tools name their keys when you rest on
-  them. All of it is still if your device asks for less motion.
+- **Every button says its name** and its key as soon as the mouse rests on it. **Tidy up** has a broom: it looked like a wall.
+- A note, a table or a section begun while a wall is shown as a page can be written at once. In a narrow window it came
+  without its text field.
+- Cards come and go softly, and a wall goes on for a moment after your finger. All of it is still if your device asks for
+  less motion.
 - Drag a card to the edge of the window and the wall moves on. Cards glide to their places.
 - **Packages for Debian, Ubuntu and Fedora,** with a service, and a button that deploys to Render.
 - **Dokploy's template** works on the address Dokploy gives it, which has no https until you turn it on.
