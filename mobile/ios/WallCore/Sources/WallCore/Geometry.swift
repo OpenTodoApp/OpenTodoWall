@@ -62,7 +62,7 @@ extension Card {
 
     /// How tall it is: as it was made, or as its text needs.
     public var height: Double {
-        if type == .table { return Table.layOut(text, w).height }
+        if type == .table { return TableText.layOut(text, w).height }
         if !isWords { return h == 0 ? 120 : h }
         let lines = heightOf(linesOf(words(), w - 2 * Metrics.pad.x, size: size))
         return lines + 2 * Metrics.pad.y + (headline == nil ? 0 : Metrics.linkTop - Metrics.pad.y)

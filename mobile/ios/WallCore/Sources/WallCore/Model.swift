@@ -256,7 +256,7 @@ func isColor(_ v: String) -> Bool {
 }
 
 /// The things of the walls, as some changes left them.
-public final class State {
+public final class Merged {
     public private(set) var walls: [String: Wall] = [:]
     public private(set) var cards: [String: Card] = [:]
     public private(set) var lines: [String: Line] = [:]
@@ -305,7 +305,7 @@ public struct OnWalls {
     public var comments: [String: [Comment]] = [:]
 
     public init() {}
-    public init(_ state: State) {
+    public init(_ state: Merged) {
         for c in state.cards.values where !c.gone { cards[c.wall, default: []].append(c) }
         for wall in cards.keys {
             cards[wall]!.sort { a, b in

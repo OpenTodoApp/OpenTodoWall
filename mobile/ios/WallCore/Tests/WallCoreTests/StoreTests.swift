@@ -76,6 +76,44 @@ final class StoreTests: XCTestCase {
         for a in notes { for b in notes where a.id != b.id { XCTAssertFalse(a.box.meets(b.box)) } }
     }
 
+    func testWhatAPersonDoes() async throws {
+        let s = try await Store.open(try Kept(":memory:"))
+        var (wall, other) = ("", "")
+        s.edit { d in (wall, other) = (d.add(.wall, ["title": .string("K")]), d.add(.wall, ["title": .string("O")])) }
+        let ids = s.place((0..<5).map { ["text": .string("n \($0)")] }, on: wall, near: Point(x: 0, y: 0))
+        func all() -> [Card] { s.cardsOf(wall) }
+        for a in all() { for b in all() where a.id != b.id { XCTAssertFalse(a.box.meets(b.box)) } }
+        let zone = s.placeZone("Z", around: Array(all().prefix(2)), on: wall, near: Point(x: 0, y: 0))
+        XCTAssertEqual(s.carried([s.card(zone)!], on: wall).count, 3)
+        s.connect(ids[0], ids[1], on: wall)
+        s.connect(ids[0], ids[1], on: wall)
+        XCTAssertEqual(s.linesOf(wall).count, 1)
+        s.take([s.card(zone)!], from: wall, to: other)
+        XCTAssertEqual([all().count, s.cardsOf(other).count, s.linesOf(other).count], [3, 3, 1])
+        s.undo()
+        XCTAssertEqual([all().count, s.linesOf(wall).count], [6, 1])
+        // Let go on another card, it lies on top of it.
+        let below = s.card(ids[4])!
+        s.drop([ids[0]: below.box], on: wall)
+        XCTAssertGreaterThan(s.card(ids[0])!.z, below.z)
+        s.wrote(s.card(ids[2])!, "To buy\n[ ] milk\n[x] eggs\n", fresh: false)
+        let tasks = s.makeTasks(s.card(ids[2])!)
+        XCTAssertEqual(tasks.compactMap { s.card($0)?.text }, ["milk", "eggs"])
+        XCTAssertEqual(s.card(ids[2])?.text, "To buy")
+        s.tick(s.card(tasks[0])!, 0)
+        XCTAssertEqual(s.card(tasks[0])?.done, true)
+        s.wrote(s.card(ids[3])!, "- ", fresh: false)
+        XCTAssertNil(s.card(ids[3]))
+        let ink = s.draw([Point(x: 5, y: 5), Point(x: 30, y: 9), Point(x: 60, y: 45)], on: wall)!
+        XCTAssertEqual(s.card(ink)?.size, "55 40")
+        XCTAssertEqual(Store.resized(s.card(ink)!, 55, 0).h, 80)
+        let n = all().count
+        s.duplicate(s.carried([s.card(zone)!], on: wall), on: wall)
+        XCTAssertEqual(all().count, n + 2) // the section, and the one still in it
+        s.remove([s.card(ink)!])
+        XCTAssertEqual(all().count, n + 1)
+    }
+
     func testFinds() async throws {
         let s = try await Store.open(try Kept(":memory:"))
         s.edit { d in

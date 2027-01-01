@@ -37,7 +37,7 @@ public struct Draft {
 /// sent when there is a network, and undone as one.
 @MainActor @Observable
 public final class Store {
-    @ObservationIgnored public let state = State()
+    @ObservationIgnored public let state = Merged()
     /// Goes up with every change; what shows the walls watches it.
     public private(set) var version = 0
     /// Set when the device could not keep a change: its storage is full.

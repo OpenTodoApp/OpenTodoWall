@@ -1,7 +1,7 @@
 import Foundation
 
 /// A table is text: a row on each line, its cells set apart by tabs, the first row their names (web/src/board/table.ts).
-public enum Table {
+public enum TableText {
     public typealias Rows = [[String]]
     public static let rows = 200
     public static let columns = 30
@@ -128,7 +128,7 @@ public enum Table {
         return rows
     }
 
-    private static func fits(_ rows: Rows) -> Bool { rows.count <= Table.rows + 1 && (rows.first?.count ?? 0) <= columns }
+    private static func fits(_ rows: Rows) -> Bool { rows.count <= TableText.rows + 1 && (rows.first?.count ?? 0) <= columns }
 
     private static let rule = try! NSRegularExpression(pattern: "^\\s*\\|?\\s*:?-{2,}:?\\s*(\\|\\s*:?-{2,}:?\\s*)*\\|?\\s*$")
 

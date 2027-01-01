@@ -63,18 +63,18 @@ final class ContractTests: XCTestCase {
         let t = all["tables"] as! [String: Any]
         for c in list(t["laid"]) {
             let text = c["text"] as! String
-            let got = Table.layOut(text, number(c["width"]))
+            let got = TableText.layOut(text, number(c["width"]))
             XCTAssertEqual(got.height, number(c["height"]))
             for (g, w) in zip(got.columns, c["columns"] as! [[Any]]) {
                 same([g.x, g.w], [number(w[0]), number(w[1])])
                 XCTAssertEqual(g.number, w[2] as? Bool)
             }
-            XCTAssertEqual(got.rows, list(c["rows"]).map { Table.Row(y: number($0["y"]), h: number($0["h"]), cells: $0["cells"] as! [[String]]) })
-            XCTAssertEqual(Table.naturalWidth(text), number(t["natural"]))
-            XCTAssertEqual(Table.markdown(text), t["markdown"] as? String)
+            XCTAssertEqual(got.rows, list(c["rows"]).map { TableText.Row(y: number($0["y"]), h: number($0["h"]), cells: $0["cells"] as! [[String]]) })
+            XCTAssertEqual(TableText.naturalWidth(text), number(t["natural"]))
+            XCTAssertEqual(TableText.markdown(text), t["markdown"] as? String)
         }
-        for c in list(t["kept"]) { XCTAssertEqual(Table.textOf(Table.rowsOf(c["text"] as! String)), c["kept"] as? String) }
-        for c in list(t["pasted"]) { XCTAssertEqual(Table.pasted(c["text"] as! String), c["table"] as? String, c["text"] as! String) }
+        for c in list(t["kept"]) { XCTAssertEqual(TableText.textOf(TableText.rowsOf(c["text"] as! String)), c["kept"] as? String) }
+        for c in list(t["pasted"]) { XCTAssertEqual(TableText.pasted(c["text"] as! String), c["table"] as? String, c["text"] as! String) }
     }
 
     func testCards() {
@@ -136,7 +136,7 @@ final class ContractTests: XCTestCase {
 
     func testMerging() throws {
         let m = all["merging"] as! [String: Any]
-        let s = State()
+        let s = Merged()
         let data = try JSONSerialization.data(withJSONObject: m["changes"]!)
         for c in try JSONDecoder().decode([Change].self, from: data) { s.apply(c) }
         let on = OnWalls(s)
