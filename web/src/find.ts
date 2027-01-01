@@ -54,6 +54,18 @@ export const colourNamed = (word: string): string | undefined => NAMES[word.trim
 /** Letters without case and accents: "caffe" finds "Caffè". */
 const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 
+/** Those with a word that begins with each word written, the ones that begin with what is written first. */
+export function matching<T>(all: T[], query: string, name: (one: T) => string): T[] {
+  const whole = plain(query).trim()
+  if (!whole) return all
+  const words = whole.split(/\s+/)
+  return all
+    .map((one) => ({ one, name: plain(name(one)) }))
+    .filter((o) => words.every((w) => ` ${o.name}`.includes(` ${w}`)))
+    .sort((a, b) => Number(b.name.startsWith(whole)) - Number(a.name.startsWith(whole)))
+    .map((o) => o.one)
+}
+
 export interface Found {
   card: Card
   wall: string

@@ -1443,22 +1443,42 @@ dialog.panel small {
 }
 .find ul {
   width: 100%;
-  max-height: min(290px, 40vh);
+  max-height: min(430px, 50dvh);
   overflow: auto;
+  overscroll-behavior: contain;
   border-top: 1px solid var(--color-line);
   padding-top: 5px;
 }
-.find li button {
+.find li {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 11px;
-  width: 100%;
-  min-height: 44px;
-  padding: 4px 9px;
+  min-height: 42px;
+  padding: 3px 9px 3px 5px;
   border-radius: 9px;
+  cursor: pointer;
 }
-.find li button:hover {
+.find li[aria-selected='true'] {
   background: var(--color-hover);
+}
+.find li.first {
+  margin-top: 11px;
+}
+.find li.first::before {
+  content: '';
+  position: absolute;
+  inset: -6px 0 auto;
+  border-top: 1px solid var(--color-line);
+}
+.find li kbd {
+  min-width: 22px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  font: 12px var(--font);
+  text-align: center;
+  color: var(--color-muted);
+  background: var(--color-selected);
 }
 .find li :is(img, .icon) {
   width: 34px;
@@ -1482,6 +1502,135 @@ dialog.panel small {
 }
 .nothing {
   padding: 9px;
+}
+
+/* All the walls */
+.home {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0 max(28px, 50% - 620px) 60px;
+  background: var(--color-wall);
+}
+.home > header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-inline: -8px;
+  padding: 16px 0 14px;
+  background: linear-gradient(var(--color-wall) 75%, transparent);
+}
+.home h1 {
+  flex: 1;
+  margin: 0;
+  padding-inline-start: 6px;
+  font-size: 24px;
+  font-weight: 680;
+  letter-spacing: -0.02em;
+}
+.home > ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(250px, 42%), 1fr));
+  gap: 26px 22px;
+}
+.tile {
+  position: relative;
+}
+.tile .open {
+  display: grid;
+  width: 100%;
+  text-align: start;
+}
+.tile canvas {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  margin-bottom: 9px;
+  border-radius: 12px;
+  background: var(--color-side);
+  outline: 1px solid var(--color-line);
+  outline-offset: -1px;
+  box-shadow: var(--shadow);
+  transition:
+    box-shadow 0.18s,
+    translate 0.18s;
+}
+@media (hover: none) {
+  .find li kbd {
+    display: none;
+  }
+}
+.tile > .more .icon {
+  stroke-width: 3;
+}
+.tile .open:hover canvas {
+  box-shadow: var(--lift);
+  translate: 0 -2px;
+}
+.tile :is(b, small) {
+  overflow: hidden;
+  padding-inline: 2px 34px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tile b {
+  font-weight: 600;
+}
+.tile small {
+  color: var(--color-muted);
+}
+.tile > .icon {
+  position: absolute;
+  top: 9px;
+  left: 9px;
+  width: 26px;
+  height: 26px;
+  padding: 5px;
+  border-radius: 8px;
+  fill: currentcolor;
+  color: var(--color-accent-text);
+  background: var(--color-surface);
+  box-shadow: var(--shadow);
+}
+.tile > .more {
+  position: absolute;
+  right: -4px;
+  bottom: 3px;
+  color: var(--color-muted);
+}
+@media (hover: hover) {
+  .tile:not(:hover, :focus-within) > .more {
+    opacity: 0;
+  }
+}
+.tile .menu {
+  top: auto;
+  right: -4px;
+  bottom: 44px;
+  z-index: 3;
+}
+.stage {
+  view-transition-name: wall;
+}
+.shell:is(.as-page, :has(.home)) .stage {
+  view-transition-name: none;
+}
+::view-transition-group(wall) {
+  animation-duration: 0.34s;
+  animation-timing-function: cubic-bezier(0.3, 0.7, 0.1, 1);
+}
+::view-transition-image-pair(wall) {
+  overflow: hidden;
+}
+::view-transition-old(wall),
+::view-transition-new(wall) {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 .shelf {
   width: 286px;

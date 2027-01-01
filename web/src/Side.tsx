@@ -29,6 +29,10 @@ export function Side({
   others,
   onWall,
   onFind,
+  home,
+  onHome,
+  onNew,
+  onCopy,
   onAccount,
   onAbout,
   onClose,
@@ -40,6 +44,11 @@ export function Side({
   others: OtherApp[]
   onWall: (id: string) => void
   onFind: () => void
+  /** All the walls are shown, and what shows them. */
+  home: boolean
+  onHome: () => void
+  onNew: () => void
+  onCopy: (id: string) => void
   onAccount: () => void
   onAbout: () => void
   onClose: () => void
@@ -57,7 +66,7 @@ export function Side({
           type="button"
           className="row"
           style={{ paddingInlineStart: 8 + depth * 20 }}
-          aria-current={w.id === wall ? 'page' : undefined}
+          aria-current={w.id === wall && !home ? 'page' : undefined}
           onClick={() => onWall(w.id)}
         >
           <Icon name="wall" />
@@ -74,18 +83,6 @@ export function Side({
       </li>
     )
   }
-  const add = () => {
-    let id = ''
-    store.edit((d) => (id = d.add('wall', { title: t.newWall })))
-    onWall(id)
-  }
-
-  const copy = () => {
-    let id = ''
-    store.edit((d) => (id = store.copyWall(d, wall, t.copyOf(store.state.walls.get(wall)?.title || t.untitled))))
-    onWall(id)
-  }
-
   return (
     <>
       {phone && <div className="veil" onClick={onClose} />}
@@ -99,9 +96,15 @@ export function Side({
           <span>{t.search}</span>
           <kbd>/</kbd>
         </button>
+        {!guest && (
+          <button type="button" className="row" aria-current={home ? 'page' : undefined} onClick={onHome}>
+            <Icon name="walls" />
+            <span>{t.allWalls}</span>
+          </button>
+        )}
         <header>
           <h2>{t.walls}</h2>
-          {!guest && <Button icon="plus" label={t.newWall} onClick={add} />}
+          {!guest && <Button icon="plus" label={t.newWall} onClick={onNew} />}
         </header>
         <ul className="walls">{store.tops().map((w) => row(w, 0))}</ul>
         {!guest && (
@@ -125,13 +128,13 @@ export function Side({
                 <small>{deleted.length}</small>
               </button>
             )}
-            {wall && !store.door(wall) && store.cardsOf(wall).length > 0 && (
-              <button type="button" className="row" onClick={copy}>
+            {wall && !home && !store.door(wall) && store.cardsOf(wall).length > 0 && (
+              <button type="button" className="row" onClick={() => onCopy(wall)}>
                 <Icon name="copy" />
                 <span>{t.copyWall}</span>
               </button>
             )}
-            {!store.door(wall) && store.tops().length > 1 && (
+            {!home && !store.door(wall) && store.tops().length > 1 && (
               <button type="button" className="row" onClick={() => store.edit((d) => d.wall(wall, { gone: true }))}>
                 <Icon name="close" />
                 <span>{t.deleteWall}</span>

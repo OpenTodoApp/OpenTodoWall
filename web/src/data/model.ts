@@ -6,6 +6,8 @@ export type Value = string | number | boolean | string[] | null
 export interface Wall {
   id: string
   title: string
+  /** Kept before the others. */
+  pinned: boolean
   gone: boolean
 }
 
@@ -91,7 +93,7 @@ export interface Change {
   step: string
 }
 
-const newWall = (id: string): Wall => ({ id, title: '', gone: false })
+const newWall = (id: string): Wall => ({ id, title: '', pinned: false, gone: false })
 const newLine = (id: string): Line => ({ id, wall: '', a: '', b: '', text: '', gone: false })
 const newComment = (id: string): Comment => ({
   id,
@@ -185,6 +187,17 @@ export class State {
   /** Gives changes that already hold a new stamp (Sync.restamp). */
   restamp(changes: Change[]) {
     for (const c of changes) this.stamps.set(`${c.entity} ${c.field}`, c.at)
+  }
+
+  /** When each thing was last changed: the stamp. To pin a wall is no work on it. */
+  latest(): Map<string, string> {
+    const latest = new Map<string, string>()
+    for (const [key, at] of this.stamps) {
+      const space = key.indexOf(' ')
+      const id = key.slice(0, space)
+      if (at > (latest.get(id) ?? '') && key.slice(space) !== ' pinned') latest.set(id, at)
+    }
+    return latest
   }
 
   at(entity: string, field: string): string | undefined {

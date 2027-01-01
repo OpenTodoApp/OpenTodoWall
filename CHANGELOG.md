@@ -16,6 +16,10 @@ until 1.0, a new 0.x may need a step, and it is written here.
   one so that it stays: a background, a floor plan.
 - **A better pen:** six colours, three widths, a highlighter and an eraser (<kbd>E</kbd>); with <kbd>Shift</kbd> the line is
   straight. What you drew stays selected when you are done, and you can press the cards a drawing goes around.
+- **All walls** (<kbd>W</kbd>): every wall as it is now, the last one worked on first. Pin the ones you want at the top,
+  duplicate or delete them from there. Opened again, Wall goes on where you left it.
+- **One field for everything** (<kbd>⌘K</kbd> or <kbd>/</kbd>): go to a wall by its name, do anything the app does, or find a
+  card.
 - Drag a card to the edge of the window and the wall moves on. Cards glide to their places.
 
 ## 0.1.0 - 2026-12-31

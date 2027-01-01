@@ -70,9 +70,18 @@ A deleted wall waits in **Deleted walls** at the side, where it can be restored.
 <kbd>T</kbd> puts the wall in columns, <kbd>C</kbd> sorts it by colour. With cards selected, only those move. One undo puts
 everything back where it was.
 
-## Search
+## All your walls
 
-<kbd>/</kbd> searches every wall, by word or by colour: write “blue”, or press a dot. With a picture selected, **Similar** finds
+**All walls** at the side, or <kbd>W</kbd>, shows each as it is now, the last one worked on first. The dots beside a name pin a
+wall at the top, duplicate it or delete it.
+
+## Search, and do anything
+
+<kbd>/</kbd>, or <kbd>Ctrl</kbd> or <kbd>⌘</kbd> with <kbd>K</kbd>, opens one field for everything. Write the first letters of a
+wall to go there, or of what you want to do, such as “tidy” or “align”: the arrows choose and <kbd>Enter</kbd> does it, and the
+key beside it is quicker next time.
+
+It searches the cards of every wall too, by word or by colour: write “blue”, or press a dot. With a picture selected, **Similar** finds
 those with the same colours, and **Take its colours** puts its palette on the wall.
 
 ## History
@@ -109,11 +118,12 @@ That file comes back in the same way: drop it on a wall. [Bring what you have](i
 | --- | --- | --- | --- |
 | <kbd>N</kbd> | Note | <kbd>T</kbd> | Tidy up |
 | <kbd>L</kbd> | List | <kbd>C</kbd> | Tidy up by colour |
-| <kbd>H</kbd> | Headline | <kbd>/</kbd> | Search |
+| <kbd>H</kbd> | Headline | <kbd>/</kbd> | Search, and do anything |
 | <kbd>B</kbd> | Table | <kbd>]</kbd> <kbd>[</kbd> | To the front, to the back |
 | <kbd>D</kbd> <kbd>E</kbd> | Draw, erase | <kbd>0</kbd> | The whole wall |
 | <kbd>K</kbd> | Task, with OpenTodo connected | <kbd>+</kbd> <kbd>-</kbd> | Zoom |
 | <kbd>M</kbd> | Comments | <kbd>P</kbd> | Present |
+| <kbd>W</kbd> | All walls | | |
 | <kbd>Enter</kbd> | Write in a card, or open a wall | <kbd>Tab</kbd> | The next card |
 | <kbd>Delete</kbd> | Delete | Arrows | Move what is selected; further with <kbd>Shift</kbd> |
 | <kbd>Space</kbd> | See a picture large; held, drag to move around | <kbd>Esc</kbd> | Let go, then out to the wall around |

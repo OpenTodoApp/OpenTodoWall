@@ -47,6 +47,11 @@ const en = {
   } as Record<string, string>,
   walls: 'Walls',
   newWall: 'New wall',
+  allWalls: 'All walls',
+  pin: 'Pin',
+  unpin: 'Unpin',
+  moreOf: (title: string) => `More for ${title}`,
+  selectAll: 'Select all',
   templates: {
     mood: {
       name: 'Moodboard',
@@ -123,8 +128,8 @@ const en = {
   restore: 'Restore',
   menu: 'Walls',
   search: 'Search',
-  searchHint: 'A word, or a colour',
-  nothing: 'Nothing on any wall.',
+  searchHint: 'A wall, a word, a colour, or what to do',
+  nothing: 'Nothing found.',
   color: (hex: string) => `Colour ${hex}`,
   palette: 'Palette',
   drawing: 'Drawing',
@@ -356,6 +361,11 @@ const it: Words = {
   },
   walls: 'Muri',
   newWall: 'Nuovo muro',
+  allWalls: 'Tutti i muri',
+  pin: 'Fissa',
+  unpin: 'Non fissare più',
+  moreOf: (title) => `Altro per ${title}`,
+  selectAll: 'Seleziona tutto',
   templates: {
     mood: {
       name: 'Moodboard',
@@ -432,8 +442,8 @@ const it: Words = {
   restore: 'Ripristina',
   menu: 'Muri',
   search: 'Cerca',
-  searchHint: 'Una parola, o un colore',
-  nothing: 'Niente su nessun muro.',
+  searchHint: 'Un muro, una parola, un colore, o cosa fare',
+  nothing: 'Non si trova niente.',
   color: (hex) => `Colore ${hex}`,
   palette: 'Palette',
   drawing: 'Disegno',
@@ -633,3 +643,19 @@ const spoken = (typeof navigator === 'undefined' ? [] : (navigator.languages ?? 
   .map((l) => l.slice(0, 2))
   .find((l) => l in languages)
 export const t: Words = languages[(spoken ?? 'en') as keyof typeof languages]
+
+/** How long ago something was: "2 hours ago", "yesterday". */
+export function ago(at: number, now = Date.now()): string {
+  const seconds = Math.min(0, at - now) / 1000
+  const words = new Intl.RelativeTimeFormat(t.language, { numeric: 'auto' })
+  for (const [unit, long] of [
+    ['year', 31_557_600],
+    ['month', 2_629_800],
+    ['week', 604_800],
+    ['day', 86_400],
+    ['hour', 3600],
+    ['minute', 60],
+  ] as const)
+    if (-seconds >= long) return words.format(Math.trunc(seconds / long), unit)
+  return words.format(0, 'second')
+}

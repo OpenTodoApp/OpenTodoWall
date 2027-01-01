@@ -1,4 +1,4 @@
-import { Clock, newID } from './clock'
+import { Clock, newID, timeOf } from './clock'
 import type { DB } from './db'
 import {
   newCard,
@@ -234,9 +234,34 @@ export class Store {
     return this.trail(wall).every((id) => this.state.walls.get(id)?.gone === false)
   }
 
-  /** The walls in no other wall, oldest first. */
+  /** The walls in no other wall: the pinned ones, then the oldest first. */
   tops(): Wall[] {
-    return [...this.state.walls.values()].filter((w) => !w.gone && !this.door(w.id)).sort(byAge(this.state))
+    const older = byAge(this.state)
+    return [...this.state.walls.values()]
+      .filter((w) => !w.gone && !this.door(w.id))
+      .sort((a, b) => Number(b.pinned) - Number(a.pinned) || older(a, b))
+  }
+
+  private recentAt = -1
+  private worked = new Map<string, number>()
+  /** The walls in no other wall, or with `inner` all that can be opened: the pinned ones, then the last ones worked on,
+   * each with when that was. Work on a wall is work on the walls around it. */
+  recent(inner = false): { wall: Wall; at: number }[] {
+    if (this.recentAt !== this.version) {
+      this.recentAt = this.version
+      this.worked = new Map()
+      const { cards, lines, walls } = this.state
+      for (const [id, stamp] of this.state.latest()) {
+        const on = walls.has(id) ? id : (cards.get(id) ?? lines.get(id))?.wall
+        if (on) this.worked.set(on, Math.max(this.worked.get(on) ?? 0, timeOf(stamp)))
+      }
+      for (const [id, at] of [...this.worked])
+        for (const up of this.trail(id)) this.worked.set(up, Math.max(this.worked.get(up) ?? 0, at))
+    }
+    const all = inner ? [...this.state.walls.values()].filter((w) => this.isOpen(w.id)) : this.tops()
+    return all
+      .map((wall) => ({ wall, at: this.worked.get(wall.id) ?? 0 }))
+      .sort((a, b) => Number(b.wall.pinned) - Number(a.wall.pinned) || b.at - a.at)
   }
 
   /** The walls that were deleted, the last one first. */

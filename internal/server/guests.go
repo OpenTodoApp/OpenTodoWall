@@ -466,7 +466,7 @@ func (x *index) allow(h *store.Share, list []store.Change) ([]store.Change, erro
 			ok = ok && (c.Field != "card" && c.Field != "wall" || reaches(text))
 			ok = ok && (c.Field != "by" || utf8.RuneCountInString(text) <= 60)
 		case "wall":
-			ok = ok && (c.Entity != h.Wall || c.Field != "gone") // the wall shared is the owner's to delete
+			ok = ok && (c.Entity != h.Wall || c.Field != "gone") && c.Field != "pinned" // the wall shared is the owner's to delete, and to pin
 		case "card", "line":
 			switch c.Field {
 			case "wall":

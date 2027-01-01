@@ -192,6 +192,7 @@ func TestGuestEdits(t *testing.T) {
 	no("card", "door1", map[string]any{"to": "secret"})
 	no("card", "guest2", map[string]any{"wall": "secret"})
 	no("wall", "shared", map[string]any{"gone": true})
+	no("wall", "shared", map[string]any{"pinned": true})
 	no("card", "guest3", map[string]any{"type": "task"})
 	no("card", "note1", map[string]any{"task": "t1"})
 	if _, text := g.sees(0); strings.Contains(text, "only mine") || !strings.Contains(text, "theirs") {

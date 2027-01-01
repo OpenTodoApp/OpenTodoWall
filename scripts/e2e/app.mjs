@@ -254,6 +254,7 @@ try {
     await page.evaluate((id) => window.board.select([id]), ids[0])
     await page.keyboard.press('Delete')
     check('a locked card is not moved, nor deleted', was.endsWith('true,false') && (await where()) === was, [was, await where()])
+    await page.waitForTimeout(150) // the bar goes with the selection, a frame later
     await page.mouse.click(r.x + 20, r.y + 12)
     await bar.getByRole('button', { name: 'Unlock' }).click()
     check('until a press and Unlock', (await where()).endsWith('false,false'))
@@ -407,6 +408,48 @@ try {
   check('and a colour by its name', (await page.locator('.find li').count()) >= 2)
   await shot(page, 'find')
   await page.keyboard.press('Escape')
+
+  // Doing anything, and all the walls
+  {
+    const field = page.locator('.find input')
+    await page.keyboard.press('Control+k')
+    await page.keyboard.type('kitch')
+    await page.keyboard.press('Enter')
+    await page.waitForFunction(() => document.querySelector('.name')?.textContent === 'Kitchen')
+    check('a wall is opened by the first letters of its name', !(await field.isVisible()))
+    await page.goBack()
+    await page.waitForFunction(() => document.querySelector('.name')?.textContent === 'My wall')
+    await page.keyboard.press('Control+k')
+    await page.keyboard.type('all w')
+    await page.keyboard.press('Enter')
+    await page.locator('.home').waitFor()
+    const names = () => page.locator('.tile b').allTextContents()
+    const painted = () => page.evaluate(() => {
+      const c = document.querySelector('.tile canvas')
+      return new Set(c.getContext('2d').getImageData(0, 0, c.width, c.height).data).size > 20
+    })
+    await page.waitForTimeout(700)
+    check('the walls are all there, as they are', page.url().endsWith('/walls') && (await names())[0] === 'My wall' && (await painted()), await names())
+    await shot(page, 'walls')
+    const many = (await names()).length
+    await page.locator('.tile').first().hover()
+    await page.getByRole('button', { name: 'More for My wall' }).click()
+    await page.getByRole('button', { name: 'Duplicate', exact: true }).click()
+    await page.waitForFunction(() => document.querySelector('.name')?.textContent === 'My wall, copy')
+    await page.keyboard.press('w')
+    await page.getByRole('button', { name: 'More for My wall', exact: true }).click()
+    await page.getByRole('button', { name: 'Pin', exact: true }).click()
+    await page.waitForTimeout(100)
+    check('a pinned wall comes before the one just made', (await names()).slice(0, 2).join() === 'My wall,My wall, copy', await names())
+    await page.getByRole('button', { name: 'More for My wall, copy' }).click()
+    await page.getByRole('button', { name: 'Delete', exact: true }).click()
+    await page.waitForTimeout(100)
+    check('and a wall goes away from there', (await names()).length === many, await names())
+    await page.locator('.tile .open').first().click()
+    await page.waitForFunction(() => document.querySelector('.name')?.textContent === 'My wall' && !document.querySelector('.home'))
+    await page.waitForTimeout(600)
+    await sent()
+  }
 
   // Without a network
   await page.evaluate(() => navigator.serviceWorker.ready)

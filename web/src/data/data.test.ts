@@ -2,6 +2,7 @@ import 'fake-indexeddb/auto'
 import { createHash } from 'node:crypto'
 import { describe, expect, it, vi } from 'vitest'
 import { Refusal, type API, type Page } from '../api'
+import { matching } from '../find'
 import { moments, stateAt } from '../history'
 import { Clock, timeOf } from './clock'
 import { DB } from './db'
@@ -43,6 +44,45 @@ function server() {
 }
 const connect = (store: Store, to: ReturnType<typeof server>) => new Sync(store, to as unknown as API)
 const texts = (s: Store) => s.cardsOf('w').map((c) => c.text)
+
+describe('the walls', () => {
+  it('come pinned first, then the last worked on, with what was done on the walls in them', () => {
+    const state = (at: number) => (entity: string, kind: Change['kind'], fields: object) =>
+      Object.entries(fields).map(
+        ([field, value]) =>
+          ({
+            id: `${entity}${field}${at}`,
+            kind,
+            entity,
+            field,
+            value,
+            at: `${1e12 + at}-0000-x`,
+            step: 's',
+          }) as Change,
+      )
+    const store = new Store({} as DB, new Clock('x'))
+    store.take([
+      ...state(1)('old', 'wall', { title: 'Old' }),
+      ...state(1)('inner', 'wall', { title: 'Inner' }),
+      ...state(1)('door', 'card', { type: 'wall', wall: 'old', to: 'inner' }),
+      ...state(5)('new', 'wall', { title: 'New' }),
+      ...state(2)('last', 'wall', { title: 'Last' }),
+    ])
+    const order = (inner = false) =>
+      store
+        .recent(inner)
+        .map((r) => r.wall.id)
+        .join()
+    expect(order()).toBe('new,last,old')
+    store.take(state(9)('note', 'card', { wall: 'inner', text: 'x' }))
+    expect(order()).toBe('old,new,last')
+    expect(order(true)).toBe('old,inner,new,last')
+    store.take(state(10)('last', 'wall', { pinned: true }))
+    expect(order()).toBe('last,old,new')
+    expect(store.recent()[0]!.at).toBe(1e12 + 2)
+    expect(matching(['Kitchen table', 'Table', 'Stable'], 'tab', (n) => n)).toEqual(['Table', 'Kitchen table'])
+  })
+})
 
 describe('the clock', () => {
   it('never gives a stamp twice, nor one before the last, even when the time goes back', () => {

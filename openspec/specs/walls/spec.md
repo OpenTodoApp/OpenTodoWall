@@ -32,6 +32,20 @@ A person SHALL give each wall a name, and see all of them at the side, those ins
 - **WHEN** a wall is deleted
 - **THEN** it goes from the side and can be restored from the deleted walls
 
+### Requirement: All the walls
+
+The owner SHALL see all the walls that are in no other wall on one page, each drawn as it is now with its name and when it was last worked on. Pinned walls SHALL come first, then the last ones worked on; work on a wall inside another counts for both. From there a wall SHALL be opened, pinned, duplicated and deleted. Pinning SHALL be the owner's only.
+
+#### Scenario: Pinned
+
+- **WHEN** the person pins a wall on one device
+- **THEN** it comes first on every device, whatever is worked on next
+
+#### Scenario: Where it was left
+
+- **WHEN** the app is opened without the address of a wall
+- **THEN** it shows the wall that was open last on that device
+
 ### Requirement: On a phone, a page
 
 On a small screen a wall SHALL open as a page, its cards in reading order under the names of their sections, and SHALL be shown as the wall on request.
