@@ -51,7 +51,8 @@ struct TraySheet: View {
         HStack(spacing: 12) {
             CardPicture(session: session, card: c).frame(width: 56, height: 56).clipShape(.rect(cornerRadius: 10))
             VStack(alignment: .leading, spacing: 2) {
-                let words = bare([c.text, c.caption].filter { !$0.isEmpty }.joined(separator: "\n")).replacingOccurrences(of: "\t", with: "  ")
+                let lines = [c.text, c.caption].flatMap { $0.components(separatedBy: "\n") }.map { styleOf($0).words }
+                let words = bare(lines.filter { !$0.isEmpty }.joined(separator: "\n")).replacingOccurrences(of: "\t", with: "  ")
                 Text(words.isEmpty ? c.url.isEmpty ? Words.name(c.type) : c.url : words).lineLimit(2).multilineTextAlignment(.leading)
                 if let head = c.headline { Text(head).font(.caption).foregroundStyle(Color.muted).lineLimit(1) }
             }
