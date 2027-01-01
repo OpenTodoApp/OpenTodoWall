@@ -1,0 +1,38 @@
+# Written by scripts/deploy.mjs.
+# A Podman Quadlet (Podman 4.6 or later). https://github.com/OpenTodoApp/OpenTodoWall/blob/main/docs/platforms.md#podman
+
+[Unit]
+Description=OpenTodo Wall
+Wants=network-online.target
+After=network-online.target
+
+[Container]
+ContainerName=opentodowall
+Image=ghcr.io/opentodoapp/opentodowall:latest
+AutoUpdate=registry
+PublishPort=8421:8080
+Volume=opentodowall.volume:/data
+# The image has no shell: as an array it is run directly.
+HealthCmd=["/opentodowall", "healthcheck"]
+HealthInterval=30s
+HealthTimeout=5s
+HealthStartPeriod=10s
+HealthRetries=3
+ReadOnly=true
+NoNewPrivileges=true
+DropCapability=all
+# A code of your own, of 12 characters or more, that the app asks for when you make your account. Left empty, a new one is in the log at each start.
+Environment=OTW_SETUP_CODE=
+# The address people open, such as https://wall.example.com. Left empty, any address of this server works. Set it on a server the internet reaches.
+Environment=OTW_PUBLIC_URL=
+# true lets Wall connect to an OpenTodo or Read on a private address, such as http://192.168.1.10:8080.
+Environment=OTW_ALLOW_PRIVATE=false
+# The time zone of the server, such as Europe/Rome.
+Environment=TZ=UTC
+
+[Service]
+Restart=always
+TimeoutStartSec=900
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,28 @@
+# Written by scripts/deploy.mjs.
+version: "3.7"
+
+services:
+  app_proxy:
+    environment:
+      APP_HOST: opentodowall_web_1
+      APP_PORT: 8080
+      # Guests open a wall with a link, and the app has an account of its own.
+      PROXY_AUTH_ADD: "false"
+
+  web:
+    image: ghcr.io/opentodoapp/opentodowall:0.1.0
+    # Umbrel's folders belong to this user.
+    user: "1000:1000"
+    restart: on-failure
+    stop_grace_period: 1m
+    environment:
+      # Umbrel shows it as the app's password.
+      OTW_SETUP_CODE: ${APP_PASSWORD}
+      # Your OpenTodo and Read are most likely on this Umbrel.
+      OTW_ALLOW_PRIVATE: "true"
+      TZ: ${TZ:-UTC}
+    volumes:
+      - ${APP_DATA_DIR}/data:/data
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]

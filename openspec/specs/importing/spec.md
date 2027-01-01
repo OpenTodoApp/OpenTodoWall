@@ -21,7 +21,7 @@ JSON Canvas files, Markdown and text pages, and zips of them with their pictures
 
 ### Requirement: A Milanote board
 
-On a Milanote board, the browser extension SHALL take the whole board, with the boards in it, to the person's Wall: places, columns, colours, words, tasks, links, lines and pictures. It SHALL read the board in Milanote's page, as the person signed in there, only when they press it, and SHALL change nothing there.
+On a Milanote board, the browser extension SHALL take the whole board, with the boards in it, to the person's Wall: places, columns, colours, words, tasks, links, lines, pictures and files. It SHALL read the board in Milanote's page, as the person signed in there, only when they press it, and SHALL change nothing there.
 
 #### Scenario: Take a board
 
@@ -40,7 +40,7 @@ On a Milanote board, the browser extension SHALL take the whole board, with the 
 
 ### Requirement: Nothing lost in silence
 
-What is brought SHALL be one step to undo. Its pictures SHALL be kept on this server. A picture that cannot be fetched SHALL leave a link to where it is, and the app SHALL say how many there are, and how many things had no place.
+What is brought SHALL be one step to undo. Its pictures and files SHALL be kept on this server. One that cannot be fetched SHALL leave a link to where it is, and the app SHALL say how many there are, and how many things had no place.
 
 #### Scenario: A picture is gone
 

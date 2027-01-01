@@ -1,12 +1,12 @@
-import { heightOfCard, inside, rectOf } from '../board/geometry'
+import { heightOfCard, inside, isWords, rectOf } from '../board/geometry'
 import type { Added } from '../data/pictures'
 import type { Card } from '../data/model'
-import type { Store } from '../data/store'
+import type { Draft, Store } from '../data/store'
 
 /** A card to be made. */
 export interface Piece extends Partial<Omit<Card, 'id' | 'wall'>> {
   key: string
-  /** `picture` is a file of the plan or an address, `to` the key of a wall of the plan. */
+  /** `picture` and `file` are a file of the plan or an address, `to` the key of a wall of the plan. */
   picture?: string
   /** The column it stands in, under the ones before it. */
   column?: string
@@ -22,7 +22,7 @@ export interface PlannedWall {
 export interface Plan {
   first: string
   walls: Map<string, PlannedWall>
-  /** Pictures that came along, by the name the pieces use; the others are at an address. */
+  /** Pictures and files that came along, by the name the pieces use; the others are at an address. */
   files: Map<string, Blob>
   /** How many things Wall has no place for. */
   left: number
@@ -36,7 +36,7 @@ export const isWeb = (address: unknown): address is string =>
 
 export function countOf(plan: Plan) {
   const pieces = [...plan.walls.values()].flatMap((w) => w.pieces)
-  return { walls: plan.walls.size, cards: pieces.length, pictures: picturesIn(plan).length }
+  return { walls: plan.walls.size, cards: pieces.length, pictures: picturesIn(plan).length, files: filesIn(plan).size }
 }
 
 /** The pictures the plan needs, each once. */
@@ -44,34 +44,63 @@ export const picturesIn = (plan: Plan) => [
   ...new Set([...plan.walls.values()].flatMap((w) => w.pieces.flatMap((p) => (p.picture ? [p.picture] : [])))),
 ]
 
+/** The files that are not pictures, each once, with their names. */
+export const filesIn = (plan: Plan) =>
+  new Map(
+    [...plan.walls.values()].flatMap((w) => w.pieces.flatMap((p) => (p.file ? [[p.file, p.text ?? '']] : []))) as [
+      string,
+      string,
+    ][],
+  )
+
+/** What a plan needed and could be had: pictures, and the cards of files. */
+export interface Had {
+  pictures: Map<string, Added>
+  files: Map<string, Partial<Card>>
+}
+
 const HEAD = 60
 const EDGE = 16
 const GAP = 12
 
 /** A plan on a store, as one step. With a place, the first wall gets a card there; without one it stands alone. A
  * picture that could not be had leaves its address, so that nothing goes missing in silence. */
-export function put(store: Store, plan: Plan, had: Map<string, Added>, place?: { wall: string } & Partial<Card>) {
+export function put(store: Store, plan: Plan, had: Had, place?: { wall: string } & Partial<Card>) {
   const ids = new Map<string, string>()
   let door = ''
   store.edit((d) => {
     for (const [key, w] of plan.walls) ids.set(key, d.add('wall', { title: w.title }))
     if (place) door = d.add('card', { w: 380, h: 270, ...place, type: 'wall', to: ids.get(plan.first)! })
     const doors = new Set([plan.first])
-    for (const [key, w] of plan.walls) {
-      const wall = ids.get(key)!
-      const cards = laidOut(w.pieces.map((p) => cardOf(p, had, ids, doors, plan)))
-      const made = new Map<string, string>()
-      cards.forEach(({ card: { id: _, ...c }, key }, i) => made.set(key, d.add('card', { ...c, wall, z: i })))
-      for (const l of w.lines) {
-        const [a, b] = [made.get(l.a), made.get(l.b)]
-        if (a && b && a !== b) d.add('line', { wall, a, b, text: l.text })
-      }
-    }
+    for (const [key, w] of plan.walls)
+      write(
+        d,
+        ids.get(key)!,
+        w.pieces.map((p) => cardOf(p, had, ids, doors, plan)),
+        w.lines,
+      )
   })
   return { wall: ids.get(plan.first)!, door }
 }
 
-interface Made {
+function write(d: Draft, wall: string, all: Made[], lines: PlannedWall['lines']) {
+  const made = new Map<string, string>()
+  laidOut(all).forEach(({ card: { id: _, ...c }, key }, i) => made.set(key, d.add('card', { ...c, wall, z: i })))
+  for (const l of lines) {
+    const [a, b] = [made.get(l.a), made.get(l.b)]
+    if (a && b && a !== b) d.add('line', { wall, a, b, text: l.text })
+  }
+}
+
+/** Puts what is planned on a wall that is there and empty, with its name unless the person gave it one. */
+export function fill(store: Store, wall: string, { title, pieces, lines }: PlannedWall, rename: boolean) {
+  store.edit((d) => {
+    if (rename) d.wall(wall, { title })
+    write(d, wall, pieces.map(planned), lines)
+  })
+}
+
+export interface Made {
   key: string
   column?: string
   /** How tall it was where it came from; 0 when that is not known. */
@@ -81,12 +110,20 @@ interface Made {
 
 const BLANK = { id: '', wall: '', x: 0, y: 0, w: 280, h: 0, z: 0, text: '', colors: [], size: '', url: '' }
 
-function cardOf(p: Piece, had: Map<string, Added>, ids: Map<string, string>, doors: Set<string>, plan: Plan): Made {
-  const { key, column, picture, to, ...said } = p
-  const made = { key, column, was: p.h ?? 0 }
-  const c = { ...BLANK, type: 'note', ...said } as Card
+/** A piece that needs nothing from elsewhere: no picture, no other wall. */
+export const planned = ({ key, column, to: _, ...said }: Piece): Made => ({
+  key,
+  column,
+  was: said.h ?? 0,
+  card: { ...BLANK, type: 'note', ...said } as Card,
+})
+
+function cardOf(p: Piece, had: Had, ids: Map<string, string>, doors: Set<string>, plan: Plan): Made {
+  const { picture, file: name, to, ...said } = p
+  const made = planned(said)
+  const c = made.card
   if (p.type === 'image') {
-    const file = had.get(picture ?? '')
+    const file = had.pictures.get(picture ?? '')
     if (file) {
       Object.assign(c, { picture: file.picture, colors: file.colors })
       c.h ||= Math.max(20, Math.round((c.w * file.h) / file.w))
@@ -94,6 +131,20 @@ function cardOf(p: Piece, had: Map<string, Added>, ids: Map<string, string>, doo
       const address = isWeb(picture) ? picture : c.url
       Object.assign(c, address ? { type: 'link', url: address } : { type: 'note', url: '' }, { h: 0 })
       c.text ||= isWeb(address) ? new URL(address).hostname : (picture?.split('/').at(-1) ?? '')
+    }
+  }
+  if (p.type === 'file') {
+    const file = had.files.get(name ?? '')
+    const seen = had.pictures.get(picture ?? '')
+    if (file) {
+      const own = file.picture ? { h: Math.round((c.w * file.h!) / file.w!) } : { h: 0 }
+      Object.assign(c, file, own, { w: c.w, text: c.text || file.text })
+      if (seen && !file.picture)
+        Object.assign(c, { picture: seen.picture, colors: seen.colors, h: Math.round((c.w * seen.h) / seen.w) })
+    } else {
+      const address = isWeb(name) ? name : c.url
+      Object.assign(c, address ? { type: 'link', url: address } : { type: 'note', url: '' }, { h: 0 })
+      c.text ||= name?.split('/').at(-1) ?? ''
     }
   }
   if (p.type === 'wall') {
@@ -105,8 +156,8 @@ function cardOf(p: Piece, had: Map<string, Added>, ids: Map<string, string>, doo
     } else Object.assign(c, { type: 'note', h: 0, text: `→ ${c.text || plan.walls.get(to ?? '')?.title || ''}` })
     if (c.to) c.text = ''
   }
-  if (c.type === 'note' || c.type === 'link' || c.type === 'task') c.h = 0
-  return { ...made, card: c }
+  if (isWords(c)) c.h = 0
+  return made
 }
 
 /** Gives every card its place: columns one card under the other, and what a card that is taller here would now cover

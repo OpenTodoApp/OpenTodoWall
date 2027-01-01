@@ -32,6 +32,7 @@
   --color-paper-pink: light-dark(oklch(0.925 0.035 12), oklch(0.37 0.055 8));
   --color-coffee: oklch(0.9 0.19 100);
   --color-on-coffee: oklch(0.17 0.0447 282.6);
+  --color-shade: oklch(0 0 0 / 0.55);
   --color-scrim: oklch(0.1288 0.0406 264.7 / 0.35);
   --shadow:
     0 1px 2px light-dark(oklch(0.21 0.03 265 / 0.08), oklch(0 0 0 / 0.3)),
@@ -364,6 +365,23 @@ dialog.panel small {
 .about .row:hover {
   background: var(--color-hover);
 }
+.welcome {
+  width: min(400px, calc(100vw - 32px));
+  text-align: center;
+}
+.welcome > .mark {
+  width: 56px;
+  height: 56px;
+  margin-inline: auto;
+}
+.welcome h1 {
+  font-size: 22px;
+}
+.welcome > .button {
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+}
 .about .support {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
@@ -463,13 +481,73 @@ dialog.panel small {
   position: absolute;
   inset: 0;
   display: grid;
-  place-items: center;
-  padding: 40px;
+  place-content: safe center;
+  justify-items: center;
+  gap: 26px;
+  overflow: auto;
+  padding: 80px 24px 100px;
   text-align: center;
   text-wrap: balance;
   font-size: 17px;
   color: var(--color-muted);
   pointer-events: none;
+}
+.page ~ .hint {
+  z-index: 2;
+  pointer-events: auto;
+}
+.hint p {
+  max-width: 460px;
+}
+.templates {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 172px));
+  gap: 14px;
+}
+.templates button {
+  display: grid;
+  gap: 8px;
+  padding: 8px 8px 10px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 550;
+  color: var(--color-default);
+  background: var(--color-surface);
+  box-shadow: var(--shadow);
+  pointer-events: auto;
+}
+.templates button:hover {
+  box-shadow: var(--lift);
+}
+.templates svg {
+  width: 100%;
+  height: 92px;
+  border-radius: 6px;
+  background: var(--color-wall);
+}
+.templates .big {
+  fill: var(--color-muted);
+  opacity: 0.55;
+}
+.templates .zone {
+  fill: var(--color-surface);
+  stroke: var(--color-line);
+  stroke-width: 5;
+}
+.templates .note {
+  fill: color-mix(in oklab, var(--color-muted) 34%, var(--color-surface));
+}
+.templates .yellow {
+  fill: var(--color-paper-yellow);
+}
+.templates .blue {
+  fill: var(--color-paper-blue);
+}
+.templates .green {
+  fill: var(--color-paper-green);
+}
+.templates .pink {
+  fill: var(--color-paper-pink);
 }
 .handle {
   position: absolute;
@@ -607,6 +685,56 @@ dialog.panel small {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* On the picture of a file: a sign to play it, or what it is. */
+.play {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+.play::before {
+  content: '';
+  grid-area: 1 / 1;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--color-shade);
+}
+.play::after {
+  content: '';
+  grid-area: 1 / 1;
+  margin-left: 5px;
+  border: 11px solid transparent;
+  border-right: 0;
+  border-left: 19px solid var(--color-on-accent);
+}
+.kind {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  padding: 3px 8px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  color: var(--color-on-accent);
+  background: var(--color-shade);
+}
+.panel.player {
+  width: min(960px, 100vw - 24px);
+}
+.player :is(video, audio) {
+  display: block;
+  width: 100%;
+  max-height: 72vh;
+  border-radius: 10px;
+}
+.player h1 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-inline-end: auto;
+}
 .site {
   color: var(--color-muted);
   font-size: 13px;
@@ -740,6 +868,88 @@ dialog.panel small {
   padding: 0 14px;
   font-weight: 620;
   background: var(--color-surface);
+}
+
+/* Tables: the same places on the wall, in the fields and on the canvas (board/table.ts) */
+.table {
+  position: relative;
+}
+.row-of {
+  position: absolute;
+  inset: 0 0 auto;
+}
+.row-of + .row-of {
+  border-top: 1px solid var(--color-line);
+}
+.cell {
+  position: absolute;
+  height: 100%;
+  overflow: hidden;
+  font: 400 15px/22px var(--font);
+  white-space: pre;
+}
+.row-of .cell + .cell {
+  border-inline-start: 1px solid var(--color-line);
+}
+.cell.names {
+  font-weight: 650;
+}
+.cell.number {
+  text-align: end;
+  font-variant-numeric: normal;
+}
+.card.writing > .table {
+  visibility: hidden;
+}
+.grid {
+  position: absolute;
+  inset: 0;
+}
+.grid .cell {
+  inset: 0 auto auto 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  outline: 0;
+  resize: none;
+  color: inherit;
+  background: none;
+  box-shadow: 0 0 0 0.5px var(--color-line);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.grid .cell:focus {
+  z-index: 1;
+  box-shadow: 0 0 0 2px var(--color-accent-text);
+}
+.more {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  color: var(--color-muted);
+  background: var(--color-selected);
+}
+.more:hover {
+  color: var(--color-default);
+}
+.more .icon {
+  width: 16px;
+  height: 16px;
+}
+.more-row {
+  inset: calc(100% + 6px) 0 auto;
+  height: 24px;
+}
+.more-column {
+  inset: 0 auto 0 calc(100% + 6px);
+  width: 24px;
+}
+.card-table .site,
+.card-table .inline {
+  color: inherit;
 }
 
 /* What floats over the wall */
@@ -1379,13 +1589,6 @@ dialog.panel small {
   padding: 68px max(14px, 50% - 330px) 96px;
   background: var(--color-wall);
 }
-.page.empty {
-  display: grid;
-  place-items: center;
-  text-align: center;
-  color: var(--color-muted);
-  font-size: 17px;
-}
 .page h2 {
   margin: 26px 2px 10px;
   font-size: 24px;
@@ -1476,7 +1679,15 @@ dialog.panel small {
   display: flex;
   height: 104px;
 }
+.page .card-table.written {
+  padding-bottom: 36px;
+}
+.page .card-table {
+  overflow-x: auto;
+  padding: 0;
+}
 .page .card-link {
+  text-align: start;
   padding: 13px 15px;
   text-decoration: none;
   font-size: 16px;
@@ -1586,6 +1797,9 @@ dialog.panel small {
   }
   .time .main {
     flex: 1;
+  }
+  .templates {
+    grid-template-columns: repeat(2, minmax(0, 168px));
   }
   .toast {
     white-space: normal;

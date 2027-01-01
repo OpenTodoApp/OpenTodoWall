@@ -80,6 +80,12 @@ export function Side({
     onWall(id)
   }
 
+  const copy = () => {
+    let id = ''
+    store.edit((d) => (id = store.copyWall(d, wall, t.copyOf(store.state.walls.get(wall)?.title || t.untitled))))
+    onWall(id)
+  }
+
   return (
     <>
       {phone && <div className="veil" onClick={onClose} />}
@@ -117,6 +123,12 @@ export function Side({
                 <Icon name="trash" />
                 <span>{t.deleted}</span>
                 <small>{deleted.length}</small>
+              </button>
+            )}
+            {wall && !store.door(wall) && store.cardsOf(wall).length > 0 && (
+              <button type="button" className="row" onClick={copy}>
+                <Icon name="copy" />
+                <span>{t.copyWall}</span>
               </button>
             )}
             {!store.door(wall) && store.tops().length > 1 && (

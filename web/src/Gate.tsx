@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { api, Refusal, type Person } from './api'
 import { t } from './i18n'
 import { Button, Field, Mark } from './ui/ui'
@@ -6,10 +6,18 @@ import { Button, Field, Mark } from './ui/ui'
 export const sayRefusal = (e: unknown) =>
   e instanceof Refusal ? (t.refusals[e.code] ?? (e.code === 'offline' ? t.offline : e.message)) : t.offline
 
+/** The code in a link from the installer or the log, /#code=…: after the #, so that no server or proxy sees it. */
+const codeInAddress = () => new URLSearchParams(location.hash.slice(1)).get('code') ?? ''
+
 /** Who is not signed in sees this: the first account, or signing in. */
 export function Gate({ setup, demo, onIn }: { setup: boolean; demo: boolean; onIn: (me: Person) => void }) {
   const [problem, setProblem] = useState('')
   const [busy, setBusy] = useState(false)
+  const [code] = useState(codeInAddress)
+  // Not in the browser's history either.
+  useEffect(() => {
+    if (code) history.replaceState(history.state, '', location.pathname + location.search)
+  }, [code])
 
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -64,7 +72,7 @@ export function Gate({ setup, demo, onIn }: { setup: boolean; demo: boolean; onI
         {setup && (
           <>
             <p>{t.setupBody}</p>
-            <Field label={t.code} name="code" autoComplete="off" required />
+            <Field label={t.code} name="code" defaultValue={code} autoComplete="off" required />
             <Field label={t.yourName} name="name" autoComplete="name" required maxLength={60} />
           </>
         )}

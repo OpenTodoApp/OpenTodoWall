@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"net/http"
 	"regexp"
@@ -41,13 +40,14 @@ func (s *Server) wallRoutes() {
 	s.handle("POST /api/v1/fetch-picture", signedIn, s.fetchPicture)
 	s.handle("PUT /api/v1/pictures/{hash}", signedIn.upTo(picture), s.addPicture)
 	s.handle("PUT /api/v1/pictures/{hash}/small", signedIn.upTo(maxSmall), s.addSmall)
+	s.fileRoutes()
 }
 
 // schema is what can be written: the fields of each kind of thing. Only ever added to; the app's half is
 // web/src/data/model.ts.
 var schema = map[string]map[string]bool{
 	"wall": fields("title", "gone"),
-	"card": fields("wall", "type", "x", "y", "w", "h", "z", "gone", "text", "color", "picture", "colors", "url", "to", "path", "size", "task", "done", "due"),
+	"card": fields("wall", "type", "x", "y", "w", "h", "z", "gone", "text", "color", "picture", "colors", "url", "to", "path", "size", "task", "done", "due", "file"),
 	"line": fields("wall", "a", "b", "text", "gone"),
 	// guest is the server's to say; when is the time it was written, in milliseconds.
 	"comment": fields("wall", "card", "text", "by", "when", "done", "gone", "guest"),
@@ -261,7 +261,7 @@ func (s *Server) newsStream(w http.ResponseWriter, r *http.Request, v *visitor) 
 
 var (
 	errPicture = &failure{http.StatusUnsupportedMediaType, "picture", "Only PNG, JPEG, WebP, GIF and AVIF pictures."}
-	errHash    = &failure{http.StatusBadRequest, "hash", "The picture did not arrive whole. Send it again."}
+	errHash    = &failure{http.StatusBadRequest, "hash", "The file did not arrive whole. Send it again."}
 )
 
 // pictureKind is the media type of a picture by its first bytes; what the sender says does not count.
@@ -276,21 +276,17 @@ func pictureKind(head []byte) (string, bool) {
 	return "", false
 }
 
-// arriving gives a large body on a slow connection the time it needs, and returns it with its kind.
+// arriving is the body of a picture, with its kind.
 func arriving(w http.ResponseWriter, r *http.Request) (io.Reader, string, error) {
-	if err := http.NewResponseController(w).SetReadDeadline(time.Now().Add(10 * time.Minute)); err != nil && !errors.Is(err, http.ErrNotSupported) {
+	head, body, err := begun(w, r)
+	if err != nil {
 		return nil, "", err
 	}
-	head := make([]byte, 512)
-	n, err := io.ReadFull(r.Body, head)
-	if err != nil && !errors.Is(err, io.ErrUnexpectedEOF) && !errors.Is(err, io.EOF) {
-		return nil, "", err
-	}
-	kind, ok := pictureKind(head[:n])
+	kind, ok := pictureKind(head)
 	if !ok {
 		return nil, "", errPicture
 	}
-	return io.MultiReader(bytes.NewReader(head[:n]), r.Body), kind, nil
+	return body, kind, nil
 }
 
 func (s *Server) addPicture(w http.ResponseWriter, r *http.Request, _ *visitor) error {
@@ -298,14 +294,7 @@ func (s *Server) addPicture(w http.ResponseWriter, r *http.Request, _ *visitor) 
 	if err != nil {
 		return err
 	}
-	switch err := s.Store.KeepPicture(r.Context(), r.PathValue("hash"), kind, body, s.Now()); {
-	case errors.Is(err, store.ErrNotFound), errors.Is(err, store.ErrWrongHash):
-		return errHash
-	case err != nil:
-		return err
-	}
-	w.WriteHeader(http.StatusNoContent)
-	return nil
+	return s.keepFile(w, r, kind, body)
 }
 
 var errFetch = &failure{http.StatusBadGateway, "fetch", "The picture could not be fetched from its page."}
@@ -366,7 +355,7 @@ func (s *Server) picture(w http.ResponseWriter, r *http.Request, _ *visitor) err
 	}
 	kind, ok := pictureKind(head[:n])
 	if !ok {
-		return fmt.Errorf("picture %s is not one any more", hash)
+		return errNotFound // a file, which has its own way out (files.go)
 	}
 	h := w.Header()
 	h.Set("Content-Type", kind)

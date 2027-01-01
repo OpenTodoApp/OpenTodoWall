@@ -13,6 +13,7 @@ the Compose file: add them under `environment` there.
 | `OTW_PUBLIC_URL` | any address it is reached at | The address people open, such as `https://wall.example.com`. Once set, changes from any other are refused |
 | `OTW_ALLOW_PRIVATE` | `false` | `true` when your OpenTodo or Read is at a private address, such as `http://192.168.1.10` |
 | `WALL_PORT` | `8083` | The port on your computer |
+| `WALL_VERSION` | `latest` | A version to stay on, such as `0.1` or `0.1.0` |
 | `TZ` | `UTC` | The time zone of the container |
 | `OTW_SETUP_CODE` * | a new one in the log | Your own code for making the account, 12 characters or more |
 | `OTW_BACKUPS` * | `7` | How many daily copies of the database to keep, 0 to 365 |
@@ -34,7 +35,8 @@ wall.example.com { reverse_proxy 192.168.1.10:8083 }
 Then set `OTW_PUBLIC_URL=https://wall.example.com`. With another proxy:
 
 - Pass on the `Host`, `X-Forwarded-For` and `X-Forwarded-Proto` headers.
-- Allow bodies of 40 MB, for pictures. In nginx: `client_max_body_size 40m;`
+- Allow bodies of 200 MB, for files. In nginx: `client_max_body_size 200m;`. Cloudflare takes 100 MB on its free plan: and
+  the app says so when a file did not arrive.
 - Do not hold back `/api/v1/news` and `/api/v1/g/…/news`. They stay open, and bring changes from other devices.
 
 ## Backups
@@ -61,7 +63,7 @@ docker run --rm -v opentodowall_wall:/data alpine sh -c \
 docker compose start wall
 ```
 
-`opentodowall_wall` is the volume when the folder is called `OpenTodoWall`; `docker volume ls` shows yours. Devices that were
+`docker volume ls` shows the name of the volume, if you changed the one of the Compose file. Devices that were
 signed in may have to sign in again.
 
 On a new server put `pictures` back too, owned by user 65532. The tokens of OpenTodo and Read are not in the copies: connect them
@@ -69,9 +71,13 @@ again.
 
 ## Update
 
+Run [the installer](install.md#1-start-it) again, or in the folder of the Compose file:
+
 ```sh
-git pull && docker compose up -d --build
+docker compose pull && docker compose up -d
 ```
+
+`WALL_VERSION=0.1` in `.env` stays on version 0.1 with its corrections. Without it you get the latest.
 
 [What changed](../CHANGELOG.md) is written for each version. The database is brought up to date at the start. An older version
 does not open a newer database, so make a [backup](#backups) first if you may want to go back.

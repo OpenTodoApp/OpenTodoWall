@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { About } from './About'
+import { About, Welcome } from './About'
 import { Account } from './Account'
 import { AddTo } from './AddTo'
 import { api, type Links, type OtherApp } from './api'
@@ -9,10 +9,11 @@ import { rectOf } from './board/geometry'
 import { tasksIn } from './board/text'
 import { coloursOf } from './board/paint'
 import type { Card } from './data/model'
-import { isBoard, OPENS, planOf } from './bring/files'
+import { isBoard, planOf } from './bring/files'
+import { asCsv, naturalWidth, pastedTable } from './board/table'
 import { had } from './bring/pictures'
-import { countOf, put, type Plan } from './bring/plan'
-import { ACCEPT } from './data/pictures'
+import { countOf, fill, put, type Plan, type PlannedWall } from './bring/plan'
+import { about, MOST } from './data/files'
 import { asCanvas, asPicture, fileName, save } from './export'
 import { colourNamed, DOTS, find, type Found } from './find'
 import { t } from './i18n'
@@ -20,6 +21,8 @@ import { fetched, takeIncoming, type Incoming } from './incoming'
 import { Comments } from './Comments'
 import { crowdOf, initials, Presence, type Crowd } from './people'
 import { Present } from './Present'
+import { openFile, Player } from './Player'
+import { Templates } from './Templates'
 import { Share } from './Share'
 import { Page } from './Page'
 import { Shelf, SHELF } from './Shelf'
@@ -29,6 +32,8 @@ import { Button, Icon } from './ui/ui'
 
 /** The largest picture the demo takes (internal/server/demo.go). */
 const DEMO_PICTURE = 10 << 20
+/** The largest picture the server takes. */
+const PICTURE = 40 << 20
 const PHONE = '(max-width: 760px)'
 const usePhone = () =>
   useSyncExternalStore(
@@ -67,6 +72,7 @@ export function Shell({
   const [side, setSide] = useState(!phone && !guest)
   const [open, setOpen] = useState<'find' | 'time' | 'export' | 'account' | 'about' | 'present' | null>(null)
   const [state, setState] = useState(sync.state)
+  const [welcome, setWelcome] = useState(!guest && !session.demo && !!session.me.welcome)
   const [dropping, setDropping] = useState(false)
   const [incoming, setIncoming] = useState<{ what: Incoming; first: string } | null>(null)
   const [links, setLinks] = useState<Links>({})
@@ -74,6 +80,7 @@ export function Shell({
   const [beside, setBeside] = useState<'shelf' | 'comments' | null>(null)
   const [crowd, setCrowd] = useState<Crowd>([])
   const [followed, setFollowed] = useState('')
+  const [playing, setPlaying] = useState<Card | null>(null)
   const presence = useRef<Presence>(null)
   const [toast, setToast] = useState<{ text: string; undo?: boolean; stays?: boolean } | null>(null)
 
@@ -93,6 +100,10 @@ export function Shell({
     )
   }, [db, guest])
 
+  const openIt = (c: Card) => (about(c).film ? setPlaying(c) : openFile(c, pictures))
+  const opens = useRef(openIt)
+  useEffect(() => void (opens.current = openIt))
+
   // The board, for as long as the shell is there
   useEffect(() => {
     const b = new Board(stage.current!, store, pictures)
@@ -103,6 +114,7 @@ export function Shell({
       if (wallInAddress() !== id)
         history.pushState(null, '', guest ? `/g/${guest.id}/${id}${location.hash}` : `/w/${id}`)
     }
+    b.onOpen = (c) => opens.current(c)
     setBoard(b)
     // For scripts/e2e, which looks at what is on the wall.
     if ('wallTest' in window) Object.assign(window, { board: b, store })
@@ -124,9 +136,13 @@ export function Shell({
       setCrowd(crowdOf(people))
       p.tell()
     }
+    sync.onLost = (hash) => {
+      const c = [...store.state.cards.values()].find((o) => o.file === hash || o.picture === hash)
+      if (c) setToast({ text: t.notSent(c.text || t.picture) })
+    }
     sync.onHeard = () => p.again()
     return () => p.stop()
-  }, [board, sync])
+  }, [board, sync, store])
   useEffect(() => presence.current?.tell(), [wall])
   useEffect(() => board?.setPeople(crowd.filter((p) => p.wall === wall)), [board, crowd, wall])
   const leader = crowd.find((p) => p.id === followed)
@@ -287,6 +303,11 @@ export function Shell({
   const bring = useCallback(
     async (plan: Plan, onto: string, at?: { x: number; y: number }) => {
       if (!board) return
+      const [only, more] = plan.walls.get(plan.first)!.pieces
+      if (onto && only && !more && ['note', 'table'].includes(only.type!)) {
+        if (board.wall !== onto) board.open(onto)
+        return void board.add([{ ...only, key: undefined } as Partial<Card>], at)
+      }
       const most = session.demo ? DEMO_PICTURE : Infinity
       const { found, missing } = await had(plan, pictures, most, (n, of) =>
         setToast({ text: t.bringing(n, of), stays: true }),
@@ -314,17 +335,21 @@ export function Shell({
           return setToast({ text: t.notOpened(list.find(isBoard)!.name) })
         }
       }
-      const images = list.filter((f) => f.type.startsWith('image/'))
-      if (!images.length || !board || !mayEdit) return
-      setToast({ text: t.adding(images.length) })
+      if (!list.length || !board || !mayEdit) return
+      setToast({ text: t.adding(list.length), stays: true })
       const cards: Partial<Card>[] = []
       let failed = ''
-      for (const f of images) {
-        if (session.demo && f.size > DEMO_PICTURE) {
-          failed = t.tooHeavy(f.name)
+      for (const f of list) {
+        const most = session.demo ? DEMO_PICTURE : f.type.startsWith('image/') ? PICTURE : MOST
+        if (f.size > most) {
+          failed = t.tooHeavy(f.name, most >> 20, session.demo)
           continue
         }
         try {
+          if (!f.type.startsWith('image/')) {
+            cards.push({ ...(await pictures.addFile(f)), url: from })
+            continue
+          }
           const { picture, w, h, colors } = await pictures.add(f)
           const wide = Math.round(Math.min(320, w))
           cards.push({
@@ -347,8 +372,13 @@ export function Shell({
   )
   const addText = useCallback(
     (text: string, at?: { x: number; y: number }) => {
-      text = text.replaceAll('\r\n', '\n').trim().slice(0, 100_000)
+      text = text
+        .replaceAll('\r\n', '\n')
+        .replace(/^\s*\n|\s+$/g, '')
+        .slice(0, 100_000)
       if (!text || !board || !mayEdit) return
+      const rows = pastedTable(text)
+      if (rows) return void board.add([{ type: 'table', text: rows, w: naturalWidth(rows) }], at)
       const alone = /^https?:\/\/\S+$/.test(text)
       if (alone) {
         const u = new URL(text)
@@ -429,6 +459,10 @@ export function Shell({
       return setToast({ text: t.notFetched })
     }
     await addFiles(files, end(to), from)
+  }
+  const begin = (w: PlannedWall) => {
+    fill(store, wall, w, !guest && [t.newWall, t.untitled].includes(title))
+    if (!page) void board?.visit(wall)
   }
   const takeOut = async (what: 'picture' | 'canvas') => {
     setOpen(null)
@@ -511,6 +545,7 @@ export function Shell({
         l: () => write('todo'),
         ...(links.opentodo && { k: () => write('task') }),
         h: () => write('big'),
+        b: () => (page && asBoard(), board.addTable()),
         d: () => board.setPen(!board.pen),
         t: () => tidy('reading'),
         c: () => tidy('colour'),
@@ -567,7 +602,6 @@ export function Shell({
             if (tick && card) board?.tick(card.dataset.id!, Number(tick.dataset.tick))
           }}
         />
-        {!page && here && !store.cardsOf(wall).length && !board?.past && mayEdit && <p className="hint">{t.empty}</p>}
         {page && here && (
           <Page
             store={store}
@@ -576,10 +610,18 @@ export function Shell({
             found={foundHere}
             onWall={(id) => void goTo(id)}
             onPicture={(id) => void goTo(wall, id)}
+            onFile={openIt}
             readonly={!mayEdit}
             invite={mayTalk && !mayEdit}
             onComment={mayTalk ? (id) => (board?.select([id]), setBeside('comments')) : undefined}
           />
+        )}
+
+        {here && !dropping && !store.cardsOf(wall).length && !board?.past && mayEdit && (
+          <div className="hint">
+            <p>{page ? t.emptyPhone : t.empty}</p>
+            <Templates onPick={begin} />
+          </div>
         )}
 
         <header className="top">
@@ -750,6 +792,23 @@ export function Shell({
                 onClick={() => window.open(one.url, '_blank', 'noopener,noreferrer')}
               />
             )}
+            {one?.type === 'file' && (
+              <>
+                <Button icon="open" onClick={() => openIt(one)}>
+                  {about(one).film ? t.playFile : t.openFile}
+                </Button>
+                {about(one).plays && (
+                  <Button icon="save" label={t.download} onClick={() => openFile(one, pictures, true)} />
+                )}
+              </>
+            )}
+            {one?.type === 'table' && (
+              <Button
+                icon="save"
+                label={t.download}
+                onClick={() => save(new Blob([asCsv(one.text)], { type: 'text/csv' }), `${fileName(title)}.csv`)}
+              />
+            )}
             {one?.type === 'wall' && (
               <Button icon="open" onClick={() => void board.visit(one.to)}>
                 {t.enter}
@@ -770,12 +829,10 @@ export function Shell({
                 {t.group}
               </Button>
             )}
-            {mayEdit && one && one.type !== 'ink' && one.type !== 'palette' && one.type !== 'image' && (
+            {mayEdit && one && one.type !== 'ink' && one.type !== 'palette' && !one.picture && (
               <Button icon="pen" label={t.edit} onClick={() => board.edit(one.id)} />
             )}
-            {mayEdit && one?.type !== 'wall' && (
-              <Button icon="copy" label={t.duplicate} onClick={() => board.duplicate()} />
-            )}
+            {mayEdit && <Button icon="copy" label={t.duplicate} onClick={() => board.duplicate()} />}
             {mayEdit && <Button icon="trash" label={t.delete} onClick={remove} />}
           </div>
         )}
@@ -820,6 +877,7 @@ export function Shell({
                 <Button icon="zone" onClick={() => board?.addZone(t.zoneTitle)}>
                   {t.zone}
                 </Button>
+                {!phone && <Button icon="table" label={t.table} onClick={() => board?.addTable()} />}
                 {!phone && <Button icon="heading" label={t.headline} onClick={() => write('big')} />}
                 <Button icon="pen" label={t.draw} aria-pressed={board?.pen} onClick={() => board?.setPen(!board.pen)} />
                 <hr />
@@ -911,6 +969,7 @@ export function Shell({
             onBack={() => setToast({ text: t.wentBack, undo: true })}
           />
         )}
+        {playing && <Player card={playing} pictures={pictures} onClose={() => setPlaying(null)} />}
         {incoming && here && (
           <AddTo
             store={store}
@@ -948,6 +1007,16 @@ export function Shell({
               </button>
             ))
         )}
+        {welcome && !incoming && (
+          <Welcome
+            onClose={() => {
+              setWelcome(false)
+              // Without a network it is shown once more: nothing else depends on it.
+              void api.welcomed().catch(() => {})
+              void db.setAbout('me', { ...session.me, welcome: false })
+            }}
+          />
+        )}
         {open === 'about' && <About version={session.version} onClose={() => setOpen(null)} />}
         {open === 'account' && (
           <Account
@@ -975,7 +1044,6 @@ export function Shell({
         <input
           ref={files}
           type="file"
-          accept={guest ? ACCEPT : `${ACCEPT},${OPENS}`}
           multiple
           hidden
           onChange={(e) => {

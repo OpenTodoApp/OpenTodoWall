@@ -2,7 +2,7 @@
 //   make e2e
 import { deflateSync, crc32 } from 'node:zlib'
 import { mkdirSync, readFileSync } from 'node:fs'
-import { enter, HOME, start } from './server.mjs'
+import { enter, HOME, OWNER, start } from './server.mjs'
 
 const shots = process.env.SHOTS
 if (shots) mkdirSync(shots, { recursive: true })
@@ -51,10 +51,19 @@ try {
     await p.waitForTimeout(350)
     await p.screenshot({ path: `${shots}/${name}.png` })
   }
-  await page.goto(HOME)
+  await page.goto(`${HOME}/#code=${OWNER.code}`)
   await page.getByLabel('Code').waitFor()
+  check('a link with the code fills it in', (await page.getByLabel('Code').inputValue()) === OWNER.code)
+  check('and the address no longer has it', !page.url().includes('code'))
   await shot(page, 'setup')
-  await enter(page, true)
+  await enter(page, true, true)
+  await shot(page, 'welcome')
+  check('the welcome has ways to support Wall', (await page.getByRole('dialog').locator('a').evaluateAll((l) => l.map((a) => a.host))).join() === 'buymeacoffee.com,github.com,github.com')
+  await page.getByRole('button', { name: 'Open my wall' }).click()
+  await page.waitForTimeout(300)
+  await page.reload()
+  await page.waitForFunction(() => window.board?.wall)
+  check('and does not come back', !(await page.getByRole('dialog').count()))
   const cards = () => page.evaluate(() => window.store.cardsOf(window.board.wall).map(({ type, x, y, w, h, text, colors, color }) => ({ type, x, y, w, h, text, colors, color })))
   const screen = (test) =>
     page.evaluate((src) => {
@@ -140,6 +149,42 @@ try {
   await page.mouse.up()
   await page.keyboard.press('Escape')
   check('a drawing', (await cards()).some((c) => c.type === 'ink'))
+
+  // A table
+  const before = (await cards()).length
+  const table = async () => (await cards()).find((c) => c.type === 'table')
+  await page.keyboard.press('b')
+  await page.keyboard.type('Lamp')
+  await page.keyboard.press('Tab')
+  await page.keyboard.type('Price')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('40')
+  await page.keyboard.press('Shift+Tab')
+  await page.keyboard.type('Moon')
+  await shot(page, 'table-writing')
+  await page.keyboard.press('Escape')
+  check('a table, without what was left empty', (await table())?.text === 'Lamp\tPrice\nMoon\t40', await table())
+  await page.keyboard.press('Control+z')
+  check('and one undo takes it back', !(await table()) && (await cards()).length === before)
+  const paste = (text) =>
+    page.evaluate((text) => {
+      const data = new DataTransfer()
+      data.setData('text/plain', text)
+      document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
+    }, text)
+  await paste('Lamp\tPrice\tWhere\r\nMoon\t40 €\t"Over the\ntable"\r\nSun\t1,250 €\tHall\r\n')
+  check('cells from a spreadsheet are a table', (await table())?.text === 'Lamp\tPrice\tWhere\nMoon\t40 €\tOver the table\nSun\t1,250 €\tHall', await table())
+  await page.keyboard.press('Enter')
+  for (let i = 0; i < 2; i++) await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Shift+Tab')
+  await paste('Star\t5\nComet\t6')
+  await page.keyboard.press('Escape')
+  check('and cells pasted into a table go on from there', (await table())?.text.includes('\tStar') || (await table())?.text.includes('Star\t5'), await table())
+  await rest()
+  await shot(page, 'table')
+  const [csv] = await Promise.all([page.waitForEvent('download'), page.locator('.bar').getByRole('button', { name: 'Download' }).click()])
+  check('and it is saved for a spreadsheet', readFileSync(await csv.path(), 'utf8').startsWith('\uFEFFLamp,Price'))
+  await page.keyboard.press('Escape')
 
   // A link
   await page.evaluate(() => {

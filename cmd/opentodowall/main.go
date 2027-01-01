@@ -149,6 +149,9 @@ func serve(ctx context.Context, getenv func(string) string) error {
 		return err
 	} else if !has {
 		log.Warn("open the address and make the owner's account with this code", "code", setup)
+		if set.publicURL != nil {
+			log.Warn("or open this link", "link", address+"/#code="+url.QueryEscape(setup))
+		}
 	}
 	// The background work ends before the store closes (defers run last first).
 	work, stopWork := context.WithCancel(ctx)

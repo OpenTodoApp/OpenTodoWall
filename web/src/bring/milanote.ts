@@ -1,3 +1,4 @@
+import { naturalWidth, rowsOf, textOf } from '../board/table'
 import { emptyPlan, isWeb, newPlanned, paperOf, type Piece, type Plan } from './plan'
 import { inflated } from './unzip'
 import { named } from './words'
@@ -140,18 +141,16 @@ export function milanotePlan(said: unknown): Plan {
       case 'FILE': {
         const file = fields(c.file)
         const name = title || string(file.filename)
-        if (picture) return { ...shaped(isWeb(file.url) ? file.url : ''), text: name }
-        return isWeb(file.url)
-          ? { ...at, type: 'link', url: file.url, text: name || new URL(file.url).hostname }
-          : note(name)
+        if (isWeb(file.url)) return { ...at, type: 'file', file: file.url, picture, text: name }
+        return picture ? { ...shaped(), text: name } : note(name)
       }
       case 'TABLE': {
-        const rows = list(fields(c.tableContent).data).map((r) =>
-          list(r)
-            .map((cell) => cellOf(cell))
-            .join('  |  '),
-        )
-        return note([title && `# ${title}`, ...rows].filter(Boolean).join('\n'))
+        const rows = list(fields(c.tableContent).data).map((r) => list(r).map(cellOf))
+        if (title) rows.unshift([title])
+        const table = rows.length ? textOf(rowsOf(rows.map((r) => r.join('\t')).join('\n'))) : ''
+        return table
+          ? { ...at, type: 'table', text: table, w: Math.max(at.w, Math.min(600, naturalWidth(table))) }
+          : null
       }
       case 'ALIAS': {
         const to = all.get(string(c.linkTo))
@@ -255,7 +254,7 @@ function dayOf(v: unknown): string {
 
 function cellOf(cell: unknown): string {
   const value = cell && typeof cell === 'object' && 'value' in cell ? cell.value : cell
-  return typeof value === 'number' ? String(value) : wordsOf(value).replaceAll('\n', ' ')
+  return typeof value === 'number' ? String(value) : wordsOf(value).replace(/\s+/g, ' ')
 }
 
 /** The comments of a thread, in whichever way they are grouped. */

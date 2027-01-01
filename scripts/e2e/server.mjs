@@ -46,7 +46,7 @@ export async function start(more = {}) {
 export const watch = (page) => page.addInitScript(() => (window.wallTest = true))
 
 /** Makes the account the first time, signs in after that, and waits for a wall. */
-export async function enter(page, first = false) {
+export async function enter(page, first = false, welcome = false) {
   await watch(page)
   await page.goto(HOME)
   if (first) {
@@ -57,4 +57,5 @@ export async function enter(page, first = false) {
   await page.getByLabel('Password').fill(OWNER.password)
   await page.keyboard.press('Enter')
   await page.waitForFunction(() => window.board?.wall)
+  if (first && !welcome) await page.getByRole('button', { name: 'Open my wall' }).click()
 }

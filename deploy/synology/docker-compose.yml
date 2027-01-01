@@ -1,0 +1,33 @@
+# Written by scripts/deploy.mjs.
+# Synology DSM 7.2 or later, Container Manager: Project, path /volume1/docker/opentodowall.
+# Before you build, create the folder data in that path. user is the uid:gid of the DSM account it belongs to: 1026:100 is
+# the first account that DSM makes. https://github.com/OpenTodoApp/OpenTodoWall/blob/main/docs/platforms.md#synology
+services:
+  opentodowall:
+    image: ghcr.io/opentodoapp/opentodowall:latest
+    container_name: opentodowall
+    pull_policy: always
+    user: "1026:100"
+    restart: unless-stopped
+    ports:
+      - "8421:8080"
+    environment:
+      # A code of your own, of 12 characters or more, that the app asks for when you make your account. Left empty, a new one is in the log at each start.
+      OTW_SETUP_CODE: ""
+      # The address people open, such as https://wall.example.com. Left empty, any address of this server works. Set it on a server the internet reaches.
+      OTW_PUBLIC_URL: ""
+      # true lets Wall connect to an OpenTodo or Read on a private address, such as http://192.168.1.10:8080.
+      OTW_ALLOW_PRIVATE: "false"
+      # The time zone of the server, such as Europe/Rome.
+      TZ: "UTC"
+    volumes:
+      - ./data:/data
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "/opentodowall", "healthcheck"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3

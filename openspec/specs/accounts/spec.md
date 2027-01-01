@@ -9,10 +9,17 @@ Who a server belongs to: the one person who sets it up, signing in, and sessions
 
 While no account exists, the server SHALL write a setup code in its log, or take the one in `OTW_SETUP_CODE`, and make the owner's account with it. A server SHALL have one account.
 
+A link that ends in `#code=<code>` SHALL fill in the code, and the app SHALL take it out of the address. With `OTW_PUBLIC_URL` set, the log SHALL have that link too.
+
 #### Scenario: Wrong code
 
 - **WHEN** someone sends setup with another code
 - **THEN** the answer is 403 `wrong_code` and no account is made
+
+#### Scenario: A link with the code
+
+- **WHEN** someone opens `/#code=ABCD-EFGH-JKLM` on a server without an owner
+- **THEN** the form has the code in it, and the address no longer does
 
 #### Scenario: Second owner
 
@@ -50,3 +57,17 @@ Signing out SHALL delete the walls and pictures kept on the device. When some ch
 
 - **WHEN** the owner signs out without a network after writing a note
 - **THEN** the app asks before deleting it
+
+### Requirement: Welcome
+
+The first time the owner opens Wall, a dialog SHALL welcome them with links to Buy Me a Coffee, GitHub Sponsors and the source on GitHub, each opening a new tab and loading nothing from there. Closing it SHALL be kept on the server, so that no device shows it again. It SHALL not be shown to guests or in the demo. The two links to support Wall SHALL stay in About.
+
+#### Scenario: A second device
+
+- **WHEN** the owner closed the welcome on the computer and signs in on the phone
+- **THEN** the phone shows the wall and no welcome
+
+#### Scenario: A guest
+
+- **WHEN** someone opens a link to a wall
+- **THEN** no welcome is shown

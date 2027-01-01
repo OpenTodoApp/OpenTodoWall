@@ -17,6 +17,7 @@ func (s *Server) accountRoutes() {
 	s.handle("POST /api/v1/signin", public("signing in"), s.signIn)
 	s.handle("POST /api/v1/signout", signedIn, s.signOut)
 	s.handle("POST /api/v1/password", signedIn, s.password)
+	s.handle("POST /api/v1/welcomed", signedIn, s.welcomed)
 }
 
 func (s *Server) cookieName(r *http.Request) string {
@@ -67,9 +68,29 @@ type person struct {
 	ID    string `json:"id"`
 	Email string `json:"email"`
 	Name  string `json:"name"`
+	// Welcome says that the welcome was not closed yet, on any device.
+	Welcome bool `json:"welcome,omitempty"`
 }
 
 func personOf(o *store.Owner) person { return person{ID: o.ID, Email: o.Email, Name: o.Name} }
+
+// owner is the person as the app shows them.
+func (s *Server) owner(ctx context.Context, o *store.Owner) (person, error) {
+	p := personOf(o)
+	_, err := s.Store.Setting(ctx, "welcomed")
+	if errors.Is(err, store.ErrNotFound) {
+		p.Welcome, err = !s.Demo, nil
+	}
+	return p, err
+}
+
+func (s *Server) welcomed(w http.ResponseWriter, r *http.Request, _ *visitor) error {
+	if err := s.Store.Set(r.Context(), "welcomed", []byte("true")); err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
 
 func (s *Server) status(w http.ResponseWriter, r *http.Request, v *visitor) error {
 	owner, err := s.Store.Owner(r.Context())
@@ -78,7 +99,9 @@ func (s *Server) status(w http.ResponseWriter, r *http.Request, v *visitor) erro
 	}
 	body := map[string]any{"version": s.Version, "setup": owner == nil, "now": s.Now().UnixMilli(), "demo": s.Demo}
 	if v != nil && owner != nil {
-		body["me"] = personOf(owner)
+		if body["me"], err = s.owner(r.Context(), owner); err != nil {
+			return err
+		}
 	}
 	s.answer(w, http.StatusOK, body)
 	return nil
@@ -134,7 +157,11 @@ func (s *Server) signedInAs(w http.ResponseWriter, r *http.Request, o *store.Own
 		return err
 	}
 	s.setCookie(w, r, secret, store.SessionLasts)
-	s.answer(w, http.StatusOK, map[string]any{"me": personOf(o)})
+	me, err := s.owner(r.Context(), o)
+	if err != nil {
+		return err
+	}
+	s.answer(w, http.StatusOK, map[string]any{"me": me})
 	return nil
 }
 

@@ -1,3 +1,5 @@
+import type { Shape, Start } from './templates'
+
 /** A day such as "Thu, 31 Dec". Any other text comes back as it is. */
 const dayIn = (locale: string, due: string) => {
   const day = new Date(`${due}T00:00:00Z`)
@@ -45,10 +47,79 @@ const en = {
   } as Record<string, string>,
   walls: 'Walls',
   newWall: 'New wall',
+  templates: {
+    mood: {
+      name: 'Moodboard',
+      lines: ['How it should feel', 'Look', 'Colours', 'Light', 'Words', 'Three words that fit. One that does not.'],
+    },
+    brief: {
+      name: 'Brief',
+      lines: [
+        'What we are making',
+        'Why',
+        'The problem, in one sentence.|What changes when it is solved.',
+        'For whom',
+        'Who will use it?|What do they use today?',
+        'What',
+        '[ ] First thing to deliver\n[ ] Second thing|What it is not.',
+        'When',
+        'First look:\nFinished:|Who says yes?',
+      ],
+    },
+    story: { name: 'Storyboard', lines: ['The story in one line', 'What happens, and what one hears.'] },
+    ideas: {
+      name: 'Brainstorm',
+      lines: [
+        'The question',
+        'The obvious one',
+        'The opposite',
+        'What a child would say',
+        'If it cost nothing',
+        'If it had to be done today',
+        'Stolen from somewhere else',
+      ],
+    },
+    plan: {
+      name: 'Project plan',
+      lines: [
+        'What will be true at the end',
+        'Next',
+        '[ ] First step\n[ ] Second step',
+        'Now',
+        '[ ] The one thing for today',
+        'Done',
+        '[x] Began',
+      ],
+    },
+    choice: {
+      name: 'Decision',
+      lines: [
+        'What to decide, and by when',
+        'First way',
+        '- For it|- Against it',
+        'Second way',
+        '- For it|- Against it',
+        'Doing nothing',
+        '- For it|- Against it',
+        'Decided',
+        'What, and why.',
+      ],
+    },
+  } as Record<Shape, Start>,
   firstWall: 'My wall',
   untitled: 'Untitled',
   deleted: 'Deleted walls',
   deleteWall: 'Delete this wall',
+  notSent: (name: string) => `The server did not take ${name}. It may be too large.`,
+  table: 'Table',
+  addRow: 'Add a row',
+  addColumn: 'Add a column',
+  cell: (row: number, column: number) => `Row ${row}, column ${column}`,
+  playFile: 'Play',
+  openFile: 'Open',
+  download: 'Download',
+  copyWall: 'Duplicate this wall',
+  copyOf: (title: string) => `${title}, copy`,
   restore: 'Restore',
   menu: 'Walls',
   search: 'Search',
@@ -62,7 +133,7 @@ const en = {
   emptyPhone: 'Add a note or a picture to begin.',
   note: 'Note',
   todo: 'List',
-  image: 'Picture',
+  image: 'Upload',
   wall: 'Wall',
   zone: 'Section',
   zoneTitle: 'Section',
@@ -110,9 +181,10 @@ const en = {
   exportFailed: 'The export did not work. Some pictures may need a connection.',
   removed: (n: number) => (n === 1 ? 'Deleted' : `${n} deleted`),
   tidied: 'Tidied up',
-  tooHeavy: (name: string) => `${name} is more than 10 MB, too much for the demo.`,
+  tooHeavy: (name: string, most: number, demo: boolean) =>
+    `${name} is more than ${most} MB, too much${demo ? ' for the demo' : ''}.`,
   notOpened: (name: string) => `${name} could not be opened.`,
-  adding: (n: number) => (n === 1 ? 'Adding the picture…' : `Adding ${n} pictures…`),
+  adding: (n: number) => (n === 1 ? 'Adding the file…' : `Adding ${n} files…`),
   sync: {
     saved: 'Saved',
     saving: 'Saving…',
@@ -125,6 +197,9 @@ const en = {
   guide: 'Guide',
   report: 'Report a problem',
   sourceCode: 'Source code',
+  welcome: 'Welcome to Wall',
+  star: 'Star Wall on GitHub',
+  toMyWall: 'Open my wall',
   thanks: 'Wall is free, and one person makes it. If it is useful to you, you can support it.',
   yourApps: 'Your other apps',
   newPassword: 'New password',
@@ -135,15 +210,20 @@ const en = {
   unsent: 'Some changes have not reached the server yet. Signing out deletes them from this device.',
   signOutAnyway: 'Delete them and sign out',
   drop: 'Drop to add',
-  counted: ({ walls, cards, pictures }: { walls: number; cards: number; pictures: number }) =>
-    [some(cards, 'card', 'cards'), some(pictures, 'picture', 'pictures'), walls > 1 && some(walls, 'wall', 'walls')]
+  counted: ({ walls, cards, pictures, files }: Record<'walls' | 'cards' | 'pictures' | 'files', number>) =>
+    [
+      some(cards, 'card', 'cards'),
+      some(pictures, 'picture', 'pictures'),
+      files > 0 && some(files, 'file', 'files'),
+      walls > 1 && some(walls, 'wall', 'walls'),
+    ]
       .filter(Boolean)
       .join(', '),
-  bringing: (n: number, of: number) => `Picture ${n} of ${of}…`,
+  bringing: (n: number, of: number) => `${n} of ${of}…`,
   brought: (title: string, cards: number, missing: number, left: number) =>
     [
       `${title}: ${some(cards, 'card', 'cards')} added.`,
-      missing && `${some(missing, 'picture', 'pictures')} could not be fetched and stayed a link.`,
+      missing && `${missing} could not be fetched and stayed a link.`,
       left && `${some(left, 'thing', 'things')} had no place here.`,
     ]
       .filter(Boolean)
@@ -242,10 +322,79 @@ const it: Words = {
   },
   walls: 'Muri',
   newWall: 'Nuovo muro',
+  templates: {
+    mood: {
+      name: 'Moodboard',
+      lines: ['Che sensazione deve dare', 'Aspetto', 'Colori', 'Luce', 'Parole', 'Tre parole giuste. Una sbagliata.'],
+    },
+    brief: {
+      name: 'Brief',
+      lines: [
+        'Che cosa facciamo',
+        'Perché',
+        'Il problema, in una frase.|Che cosa cambia quando è risolto.',
+        'Per chi',
+        'Chi lo userà?|Che cosa usa oggi?',
+        'Che cosa',
+        '[ ] La prima cosa da consegnare\n[ ] La seconda|Che cosa non è.',
+        'Quando',
+        'Prima versione:\nFinito:|Chi dice di sì?',
+      ],
+    },
+    story: { name: 'Storyboard', lines: ['La storia in una riga', 'Che cosa succede, e che cosa si sente.'] },
+    ideas: {
+      name: 'Brainstorming',
+      lines: [
+        'La domanda',
+        'Quella ovvia',
+        'Il contrario',
+        'Che cosa direbbe un bambino',
+        'Se non costasse niente',
+        'Se si dovesse fare oggi',
+        'Rubata da un’altra parte',
+      ],
+    },
+    plan: {
+      name: 'Piano di progetto',
+      lines: [
+        'Che cosa sarà vero alla fine',
+        'Dopo',
+        '[ ] Primo passo\n[ ] Secondo passo',
+        'Adesso',
+        '[ ] La cosa di oggi',
+        'Fatto',
+        '[x] Iniziato',
+      ],
+    },
+    choice: {
+      name: 'Decisione',
+      lines: [
+        'Che cosa decidere, ed entro quando',
+        'La prima strada',
+        '- A favore|- Contro',
+        'La seconda strada',
+        '- A favore|- Contro',
+        'Non fare niente',
+        '- A favore|- Contro',
+        'Deciso',
+        'Che cosa, e perché.',
+      ],
+    },
+  },
   firstWall: 'Il mio muro',
   untitled: 'Senza nome',
   deleted: 'Muri eliminati',
   deleteWall: 'Elimina questo muro',
+  notSent: (name) => `Il server non ha preso ${name}. Forse è troppo grande.`,
+  table: 'Tabella',
+  addRow: 'Aggiungi una riga',
+  addColumn: 'Aggiungi una colonna',
+  cell: (row, column) => `Riga ${row}, colonna ${column}`,
+  playFile: 'Guarda',
+  openFile: 'Apri',
+  download: 'Scarica',
+  copyWall: 'Duplica questo muro',
+  copyOf: (title) => `${title}, copia`,
   restore: 'Ripristina',
   menu: 'Muri',
   search: 'Cerca',
@@ -259,7 +408,7 @@ const it: Words = {
   emptyPhone: 'Aggiungi una nota o un’immagine per iniziare.',
   note: 'Nota',
   todo: 'Lista',
-  image: 'Immagine',
+  image: 'Carica',
   wall: 'Muro',
   zone: 'Sezione',
   zoneTitle: 'Sezione',
@@ -307,9 +456,9 @@ const it: Words = {
   exportFailed: 'L’esportazione non è riuscita. Per alcune immagini può servire la connessione.',
   removed: (n) => (n === 1 ? 'Eliminata' : `${n} eliminate`),
   tidied: 'Riordinato',
-  tooHeavy: (name) => `${name} pesa più di 10 MB, troppo per la demo.`,
+  tooHeavy: (name, most, demo) => `${name} pesa più di ${most} MB, troppo${demo ? ' per la demo' : ''}.`,
   notOpened: (name) => `${name} non si apre.`,
-  adding: (n) => (n === 1 ? 'Aggiungo l’immagine…' : `Aggiungo ${n} immagini…`),
+  adding: (n) => (n === 1 ? 'Aggiungo il file…' : `Aggiungo ${n} file…`),
   sync: {
     saved: 'Salvato',
     saving: 'Salvo…',
@@ -322,6 +471,9 @@ const it: Words = {
   guide: 'Guida',
   report: 'Segnala un problema',
   sourceCode: 'Codice sorgente',
+  welcome: 'Ti diamo il benvenuto in Wall',
+  star: 'Metti una stella a Wall su GitHub',
+  toMyWall: 'Apri il mio muro',
   thanks: 'Wall è gratis e lo fa una persona sola. Se ti è utile, puoi sostenerlo.',
   yourApps: 'Le tue altre app',
   newPassword: 'Nuova password',
@@ -332,11 +484,16 @@ const it: Words = {
   unsent: 'Alcune modifiche non sono ancora arrivate al server. Se esci, vengono eliminate da questo dispositivo.',
   signOutAnyway: 'Eliminale ed esci',
   drop: 'Lascia per aggiungere',
-  counted: ({ walls, cards, pictures }) =>
-    [some(cards, 'card', 'card'), some(pictures, 'immagine', 'immagini'), walls > 1 && some(walls, 'muro', 'muri')]
+  counted: ({ walls, cards, pictures, files }) =>
+    [
+      some(cards, 'card', 'card'),
+      some(pictures, 'immagine', 'immagini'),
+      files > 0 && some(files, 'file', 'file'),
+      walls > 1 && some(walls, 'muro', 'muri'),
+    ]
       .filter(Boolean)
       .join(', '),
-  bringing: (n, of) => `Immagine ${n} di ${of}…`,
+  bringing: (n, of) => `${n} di ${of}…`,
   brought: (title, cards, missing, left) =>
     [
       `${title}: ${some(cards, 'card aggiunta', 'card aggiunte')}.`,

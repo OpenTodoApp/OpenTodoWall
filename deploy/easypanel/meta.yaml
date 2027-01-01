@@ -1,0 +1,29 @@
+# Written by scripts/deploy.mjs.
+name: OpenTodo Wall
+description: "OpenTodo Wall is a visual board that never ends: pictures, notes, links, colours, drawings and tasks, and walls inside walls. It works without a network, remembers every step, and shares a wall with a link. Connect OpenTodo for your tasks and Read for your articles, or use it alone."
+instructions: "The setup code is OTW_SETUP_CODE in the service's Environment tab. Open it and make your account with the setup code. When the domain changes, change OTW_PUBLIC_URL too."
+changeLog: []
+links:
+  - label: Github
+    url: https://github.com/OpenTodoApp/OpenTodoWall
+contributors:
+  - name: OpenTodo
+    url: https://github.com/OpenTodoApp/OpenTodoWall
+schema:
+  type: object
+  required:
+    - appServiceName
+    - appServiceImage
+  properties:
+    appServiceName:
+      type: string
+      title: App Service Name
+      default: opentodowall
+    appServiceImage:
+      type: string
+      title: App Service Image
+      default: ghcr.io/opentodoapp/opentodowall:0.1.0
+benefits: []
+features: []
+tags:
+  - Productivity

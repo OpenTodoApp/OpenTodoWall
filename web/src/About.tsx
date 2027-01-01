@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { t } from './i18n'
 import { Button, Icon, Mark } from './ui/ui'
 
@@ -26,7 +26,7 @@ export function About({ version, onClose }: { version: string; onClose: () => vo
       <ul>
         {(
           [
-            [t.guide, `${repo}/blob/main/docs/README.md`],
+            [t.guide, 'https://wall.open-todo.app/docs/'],
             [t.report, `${repo}/issues`],
             ['Discord', 'https://discord.gg/mmSsuCRduD'],
             [t.sourceCode, repo],
@@ -41,16 +41,46 @@ export function About({ version, onClose }: { version: string; onClose: () => vo
         ))}
       </ul>
       <p>{t.thanks}</p>
-      <div className="support">
-        <a className="button coffee" {...out('https://buymeacoffee.com/pixari')}>
-          <Icon name="coffee" />
-          Buy Me a Coffee
+      <Support />
+    </dialog>
+  )
+}
+
+const Support = ({ children }: { children?: ReactNode }) => (
+  <div className="support">
+    <a className="button coffee" {...out('https://buymeacoffee.com/pixari')}>
+      <Icon name="coffee" />
+      Buy Me a Coffee
+    </a>
+    <a className="button" {...out('https://github.com/sponsors/pixari')}>
+      <Icon name="heart" />
+      GitHub Sponsors
+    </a>
+    {children}
+  </div>
+)
+
+/** Shown once to the owner of a new Wall, as OpenTodo ends its setup. */
+export function Welcome({ onClose }: { onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    dialog.current?.showModal()
+    dialog.current?.querySelector<HTMLElement>('.main')?.focus()
+  }, [])
+  return (
+    <dialog ref={dialog} className="panel about welcome" aria-labelledby="welcome" onClose={onClose}>
+      <Mark />
+      <h1 id="welcome">{t.welcome}</h1>
+      <p>{t.thanks}</p>
+      <Support>
+        <a className="button" {...out(repo)}>
+          <Icon name="star" />
+          {t.star}
         </a>
-        <a className="button" {...out('https://github.com/sponsors/pixari')}>
-          <Icon name="heart" />
-          GitHub Sponsors
-        </a>
-      </div>
+      </Support>
+      <Button main onClick={() => dialog.current?.close()}>
+        {t.toMyWall}
+      </Button>
     </dialog>
   )
 }

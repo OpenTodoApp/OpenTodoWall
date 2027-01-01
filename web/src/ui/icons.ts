@@ -25,6 +25,9 @@ export const ICONS = {
   page: 'M4 5h16v6H4zM4 15h7v5H4zM15 15h5v5h-5z',
   map: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',
   export: 'M12 15V4M8 8l4-4 4 4M5 14v6h14v-6',
+  table: 'M4 5h16v14H4zM4 10h16M4 14.5h16M12 5v14',
+  save: 'M12 4v11M8 11l4 4 4-4M5 19h14',
+  file: 'M6 3h8l5 5v13H6zM14 3v5h5',
   open: 'M8 16 16 8M9 8h7v7',
   person: 'M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0zM4 21c1-4 4-6 8-6s7 2 8 6',
   shelf: 'M4 4h16v16H4zM14 4v16M17 8h.01M17 12h.01M17 16h.01',
@@ -36,6 +39,7 @@ export const ICONS = {
   screen: 'M4 4h16v12H4zM8 21l4-5 4 5M10 7.5v5l4-2.5z',
   info: 'M20.5 12a8.5 8.5 0 1 1-17 0 8.5 8.5 0 0 1 17 0zM12 11.5V16M12 8h.01',
   coffee: 'M5 9h12v7a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4zM17 10h1.5a2.5 2.5 0 0 1 0 6H17M8.5 3v3M13.5 3v3',
+  star: 'M12 4l2.5 5 5.5.8-4 3.9.95 5.5L12 16.6l-4.95 2.6.95-5.5-4-3.9 5.5-.8z',
   heart: 'M12 20l-7.5-7.4a4.6 4.6 0 0 1 6.6-6.5l.9.9.9-.9a4.6 4.6 0 0 1 6.6 6.5z',
   heading: 'M6 5v14M18 5v14M6 12h12',
 } as const

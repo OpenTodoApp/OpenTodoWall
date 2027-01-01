@@ -1,5 +1,7 @@
 import type { Card, Line } from '../data/model'
+import { aboutLine } from '../data/files'
 import { t } from '../i18n'
+import { layOut } from './table'
 import { heightOf, linesOf, SMALL } from './text'
 
 export interface Rect {
@@ -27,19 +29,35 @@ export const LINK_TOP = 36
 const heights = new WeakMap<Card, number>()
 /** How tall a card is: as it was made, or as its text needs. */
 export function heightOfCard(c: Card): number {
-  if (c.type !== 'note' && c.type !== 'link' && c.type !== 'task') return c.h || 120
+  if (c.type === 'table') return layOut(c.text, c.w).height
+  if (!isWords(c)) return c.h || 120
   let h = heights.get(c)
   if (h === undefined) {
     const text = heightOf(linesOf(wordsOf(c), c.w - 2 * PAD.x, c.size))
-    h = text + 2 * PAD.y + (c.type === 'link' ? LINK_TOP - PAD.y : 0)
+    h = text + 2 * PAD.y + (headed(c) === null ? 0 : LINK_TOP - PAD.y)
     heights.set(c, h)
   }
   return h
 }
 
+/** Whether a card is as tall as its words. */
+export const isWords = (c: Card) =>
+  c.type === 'table' || c.type === 'note' || c.type === 'link' || c.type === 'task' || (c.type === 'file' && !c.picture)
+
+/** The small line above a card's name: the site of a link, the kind and size of a file. */
+export function headed(c: Card): string | null {
+  if (c.type === 'file' && !c.picture) return aboutLine(c)
+  if (c.type !== 'link') return null
+  try {
+    return new URL(c.url).hostname.replace(/^www\./, '')
+  } catch {
+    return c.url
+  }
+}
+
 /** What a card says, as the lines of a note are written: a link has its name for a headline, a task is one box to tick. */
 export function wordsOf(c: Card): string {
-  if (c.type === 'link') return `# ${c.text || c.url}`
+  if (c.type === 'link' || c.type === 'file') return `# ${c.text || c.url}`
   if (c.type === 'task') return `[${c.done ? 'x' : ' '}] ${c.text}${c.due ? `\n${SMALL}${t.day(c.due)}` : ''}`
   return c.text
 }

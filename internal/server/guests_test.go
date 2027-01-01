@@ -205,10 +205,17 @@ func TestGuestEdits(t *testing.T) {
 	yes("card", "guest4", map[string]any{"wall": "shared", "type": "image", "picture": hash, "gone": false})
 	r.want(g.do("GET", "/pictures/"+hash, ""), 200, "PNG")
 	r.want(g.do("PUT", "/pictures/"+hash+"/small", string(png)), 204, "")
-	if ok, err := r.app.Store.ShareSent(t.Context(), strings.TrimPrefix(g.at, "/api/v1/g/"), maxShareSent, maxShareSent); err != nil || !ok {
+	file := "/files/" + named("%PDF- mine")
+	r.want(r.call("PUT", "/api/v1"+file, "%PDF- mine"), 204, "")
+	r.want(g.do("GET", file, ""), 404, "not_found")
+	yes("card", "guest5", map[string]any{"wall": "shared", "type": "file", "file": named("%PDF- mine"), "gone": false})
+	r.want(g.do("GET", file, ""), 200, "%PDF")
+	r.want(g.do("PUT", "/files/"+named("theirs"), "theirs"), 204, "")
+	if ok, err := r.app.Store.ShareSent(t.Context(), strings.TrimPrefix(g.at, "/api/v1/g/"), maxShareSent-int64(len("theirs")), maxShareSent); err != nil || !ok {
 		t.Fatal(ok, err)
 	}
 	r.want(g.do("PUT", "/pictures/"+hash, string(png)), 413, "full")
+	r.want(g.do("PUT", "/files/"+named("more"), "more"), 413, "full")
 }
 
 func TestComments(t *testing.T) {

@@ -3,13 +3,16 @@ import type { Card, Line } from '../data/model'
 import type { Pictures } from '../data/pictures'
 import type { Store } from '../data/store'
 import { fill, show } from './cards'
+import { gridOf } from './grid'
 import {
   bounds,
   clamp,
   curve,
   HEAD,
+  heightOfCard,
   holds,
   inside,
+  isWords,
   lens,
   lineAt,
   meets,
@@ -89,6 +92,8 @@ export class Board {
   onChange: () => void = () => {}
   /** The wall shown is another one. */
   onWall: (wall: string) => void = () => {}
+  /** Told when a file is to be opened. */
+  onOpen: (file: Card) => void = () => {}
   onZoom: (z: number) => void = () => {}
   /** Another part of the wall is seen. */
   onLook: () => void = () => {}
@@ -124,7 +129,9 @@ export class Board {
   private tween = 0
   private lastTap = { at: 0, p: { x: 0, y: 0 } }
   private calm: ReturnType<typeof setTimeout> | undefined
-  private field: HTMLTextAreaElement | HTMLInputElement | null = null
+  private field: HTMLElement | null = null
+  /** What is written in the field now. */
+  private written = () => ''
   private readonly stops: (() => void)[] = []
   private readonly live: Source
 
@@ -521,7 +528,7 @@ export class Board {
     if (this.far) return
     for (const n of this.nodes.values()) {
       const wide = n.card.w * this.cam.z * this.view.ratio
-      if (n.card.type === 'image') {
+      if (n.card.picture) {
         const img = n.el.querySelector('img')
         if (img) show(img, n.card, this.pictures, wide)
       }
@@ -798,8 +805,8 @@ export class Board {
   add(cards: Partial<Card>[], at?: Point): string[] {
     if (this.fixed) return []
     let ids: string[] = []
-    const made = cards.map((c) => ({ w: 260, x: 0, y: 0, ...c }) as Card)
-    const h = (c: Card) => c.h || 60
+    const made = cards.map((c) => ({ w: 260, x: 0, y: 0, text: '', size: '', url: '', due: '', ...c }) as Card)
+    const h = (c: Card) => (isWords(c) ? heightOfCard(c) : c.h || 60)
     // A few come side by side; the person tidies them, or leaves them.
     const columns = Math.ceil(Math.sqrt(made.length))
     const wide = Math.max(...made.map((c) => c.w)) + 20
@@ -874,6 +881,12 @@ export class Board {
     const dx = over(cam.x + r.x * cam.z, cam.x + (r.x + r.w) * cam.z, 20, view.w - 20)
     const dy = over(cam.y + r.y * cam.z, cam.y + (r.y + r.h) * cam.z, room.top, view.h - room.bottom)
     if (dx || dy) void this.fly({ z: cam.z, x: cam.x + dx, y: cam.y + dy }, this.writing ? 0 : 350)
+  }
+
+  /** A new table, with room to begin. */
+  addTable() {
+    const [id] = this.add([{ type: 'table', text: '\t\t\n\t\t\n\t\t', w: 480 }])
+    if (id) this.edit(id, true)
   }
 
   write(kind: 'note' | 'todo' | 'big' | 'task' = 'note', at?: Point) {
@@ -953,12 +966,15 @@ export class Board {
   }
 
   duplicate() {
-    const cards = this.chosen.filter((c) => c.type !== 'wall')
+    const cards = this.chosen
     if (this.fixed || !cards.length) return
     const { top } = this
     const now = new Map<string, string>()
     this.store.edit((d) => {
-      for (const { id, ...c } of cards) now.set(id, d.add('card', { ...c, x: c.x + 28, y: c.y + 28, z: top + 1 }))
+      for (const { id, ...c } of cards) {
+        const to = c.type === 'wall' ? this.store.copyWall(d, c.to) : c.to
+        now.set(id, d.add('card', { ...c, to, x: c.x + 28, y: c.y + 28, z: top + 1 }))
+      }
       for (const l of this.live.lines(this.wall)) {
         const [a, b] = [now.get(l.a), now.get(l.b)]
         if (a && b) d.line(newID(), { wall: l.wall, a, b, text: l.text })
@@ -1065,16 +1081,19 @@ export class Board {
   /** Opens a card's words. A card is written in place, in a field that looks like it. */
   edit(id: string, fresh = false) {
     const c = this.card(id)
-    if (!c || this.fixed || !['note', 'link', 'zone', 'wall', 'task'].includes(c.type)) return
+    if (!c || this.fixed || !['note', 'link', 'zone', 'wall', 'task', 'file', 'table'].includes(c.type)) return
+    if (c.type === 'file' && c.picture) return
     this.finish()
     if (this.cam.z < 0.55)
       this.look({ ...this.fitting(rectOf(c), 1), z: Math.max(0.55, Math.min(1, this.fitting(rectOf(c), 1).z)) })
     this.writing = id
     this.fresh = fresh
     this.frame()
+    if (c.type === 'table') return this.editTable(c)
     const title = c.type === 'zone' || c.type === 'wall'
     const field = document.createElement(title ? 'input' : 'textarea')
     this.field = field
+    this.written = () => field.value
     field.className = `field field-${c.type}${c.size === 'big' ? ' field-big' : ''}`
     field.value = c.type === 'wall' ? this.live.title(c.to) : c.text
     field.dir = 'auto'
@@ -1134,12 +1153,31 @@ export class Board {
     this.onChange()
   }
 
+  private editTable(c: Card) {
+    const el = this.nodes.get(c.id)?.el
+    if (!el) return
+    const done = () => {
+      if (this.writing !== c.id) return
+      this.finish()
+      this.stage.focus()
+    }
+    const grid = gridOf(c.text, c.w, (h) => (el.style.height = `${h}px`), done)
+    this.field = grid.el
+    this.written = grid.text
+    el.classList.add('writing')
+    el.append(grid.el)
+    const first = grid.el.querySelector('textarea')!
+    first.focus({ preventScroll: true })
+    first.select()
+    this.onChange()
+  }
+
   /** Keeps what was written. A note left empty goes away. */
   finish() {
     const { field, writing } = this
     if (!field || !writing) return
     this.field = this.writing = null
-    const text = field.value.trimEnd().slice(0, 100_000)
+    const text = this.written().trimEnd().slice(0, 100_000)
     field.remove()
     const n = this.nodes.get(writing)
     n?.el.remove()
@@ -1148,7 +1186,8 @@ export class Board {
     if (c) {
       const empty = !text.replace(/^(# |- |\[.\] )/, '').trim()
       this.store.edit((d) => {
-        if ((c.type === 'note' || (c.type === 'task' && !c.task)) && empty) d.card(c.id, { gone: true })
+        if ((c.type === 'note' || c.type === 'table' || (c.type === 'task' && !c.task)) && empty)
+          d.card(c.id, { gone: true })
         else if (empty) return
         else if (c.type === 'wall') d.wall(c.to, { title: text.trim() })
         else if (c.type === 'task') d.card(c.id, { text: text.replace(/\s+/g, ' ').trim().slice(0, 500) })
@@ -1405,6 +1444,7 @@ export class Board {
     if (this.past) return
     if (!c) return this.readonly ? undefined : this.write('note', w)
     if (c.type === 'wall') return void this.visit(c.to)
+    if (c.type === 'file') return this.onOpen(c)
     if (c.type === 'image') return void this.fly(this.fitting(rectOf(c), 4, 20), 450)
     this.edit(c.id)
   }
@@ -1545,10 +1585,24 @@ const distanceTo = (r: Rect, p: Point) =>
 /** Pictures and drawings keep their shape; text finds its own height. */
 function resized(c: Card, r: Rect, dx: number, dy: number): Rect {
   const w = Math.max(c.type === 'ink' ? 16 : 90, r.w + dx)
-  if (c.type === 'image' || c.type === 'ink') return { ...r, w, h: (r.h * w) / r.w }
+  if (c.type === 'image' || c.type === 'ink' || (c.type === 'file' && c.picture)) return { ...r, w, h: (r.h * w) / r.w }
   if (!c.h) return { ...r, w, h: rectOf({ ...c, w: Math.round(w) }).h }
   return { ...r, w, h: Math.max(c.type === 'wall' ? HEAD + 60 : 70, r.h + dy) }
 }
 
-const INSIDE = ['type', 'text', 'color', 'picture', 'colors', 'url', 'to', 'path', 'size', 'w', 'done', 'due'] as const
+const INSIDE = [
+  'type',
+  'text',
+  'color',
+  'picture',
+  'colors',
+  'url',
+  'to',
+  'path',
+  'size',
+  'w',
+  'done',
+  'due',
+  'file',
+] as const
 const differs = (a: Card, b: Card) => INSIDE.some((k) => a[k] !== b[k])

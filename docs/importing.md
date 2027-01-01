@@ -22,9 +22,9 @@ The boards inside it come too, up to 300. To bring everything, do it once for ea
 | Link with a preview | Picture that opens the page. Without one, a link |
 | Line between two cards | The same. A line on its own is drawn |
 | Colour | Colour |
-| Table | Note, a line for each row |
+| Table | Table. What its formulas gave stays, the formulas do not |
 | Comments | Yellow note |
-| File, video | Link to the file on Milanote. Download it before you close your account |
+| File, video | The same, kept on your server, up to 40 MB each. A larger one stays a link to Milanote: download it before you close your account |
 | Unsorted | Section **Unsorted** at the right |
 
 Bold and italic are left out, and a card that is taller on Wall moves down what is under it.
@@ -36,7 +36,7 @@ other apps to read a board, so the extension reads it as its page does; if they 
 ## Obsidian and other canvases
 
 Drop a `.canvas` file on a wall together with the pictures and pages it shows, or a `.zip` of the folder. It becomes a wall
-inside that one. On a phone, choose the file with **Picture**.
+inside that one. On a phone, choose the file with **Upload**.
 
 ## Markdown
 

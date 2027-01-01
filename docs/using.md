@@ -3,12 +3,22 @@
 A wall holds cards: notes, lists, headlines, pictures, colours, links, drawings, tasks, sections and other walls. It never
 ends, and it saves by itself.
 
+## Begin
+
+An empty wall offers a moodboard, a brief, a storyboard, a brainstorm, a project plan and a decision. Press one and write over
+it. To use a wall of your own as a template, press **Duplicate this wall** at the side: the walls inside it are copied too.
+
 ## Put things on it
 
-- **Pictures:** drop them, paste them, or press **Picture**. PNG, JPEG, WebP, GIF and AVIF, up to 40 MB each.
+- **Pictures:** drop them, paste them, or press **Upload**. PNG, JPEG, WebP, GIF and AVIF, up to 40 MB each.
+- **Files:** the same way, up to 200 MB each. Films and recordings play over the wall, a PDF opens beside it, and anything
+  else is saved with its name.
 - **Links:** paste one. The card shows its address; Wall never visits the page.
 - **Notes:** double-click where you want to write, or press <kbd>N</kbd>. `# ` makes a heading, `- ` a bullet and `[ ] ` a box
   to tick.
+- **Tables:** press **Table** or <kbd>B</kbd>, or paste cells from a spreadsheet. <kbd>Tab</kbd> goes to the next cell and
+  <kbd>Enter</kbd> to the one below, and both add what is missing at the end. The first row holds the names. A row or a column
+  you empty goes away. With a table selected, **Download** saves it for a spreadsheet (CSV).
 - **Drawings:** <kbd>D</kbd>, then draw. <kbd>Esc</kbd> when you are done.
 
 Select a note to give it another paper: white, yellow, blue, green or pink.
@@ -80,6 +90,7 @@ That file comes back in the same way: drop it on a wall. [Bring what you have](i
 | <kbd>N</kbd> | Note | <kbd>T</kbd> | Tidy up |
 | <kbd>L</kbd> | List | <kbd>C</kbd> | Tidy up by colour |
 | <kbd>H</kbd> | Headline | <kbd>/</kbd> | Search |
+| <kbd>B</kbd> | Table | | |
 | <kbd>D</kbd> | Draw | <kbd>0</kbd> | The whole wall |
 | <kbd>K</kbd> | Task, with OpenTodo connected | <kbd>+</kbd> <kbd>-</kbd> | Zoom |
 | <kbd>M</kbd> | Comments | <kbd>P</kbd> | Present |

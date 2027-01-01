@@ -1,3 +1,4 @@
+import { pastedTable } from '../board/table'
 import { newPlanned, isWeb, paperOf, type Piece, type PlannedWall } from './plan'
 import { plain } from './words'
 
@@ -9,7 +10,7 @@ const lastOf = (path: string) => path.split('/').at(-1)!
 /** What a file on the canvas is, among the ones that came along. */
 export type FileOf = (
   path: string,
-) => { wall: string } | { picture: string } | { words: string } | { ink: string } | null
+) => { wall: string } | { picture: string } | { words: string } | { ink: string } | { file: string } | null
 
 /** A JSON Canvas (jsoncanvas.org), as Obsidian writes and as Wall exports. */
 export function canvasWall(json: string, title: string, fileOf: FileOf): PlannedWall {
@@ -40,6 +41,8 @@ function pieceOf(n: Record<string, unknown>, color: string, fileOf: FileOf): Par
   if (n.type !== 'file') {
     const words = text(n.text) || text(n.url)
     const colors = words.toLowerCase().split('\n')
+    const table = pastedTable(words)
+    if (table && words.includes('|')) return { type: 'table', text: table }
     return colors.every((c) => /^#[0-9a-f]{6}$/.test(c))
       ? { type: 'palette', colors }
       : { type: 'note', color, text: plain(words) }
@@ -50,6 +53,8 @@ function pieceOf(n: Record<string, unknown>, color: string, fileOf: FileOf): Par
   if (!file) return { type: 'note', color, text: name }
   if ('wall' in file) return { type: 'wall', to: file.wall, text: name }
   if ('words' in file) return { type: 'note', color, text: file.words }
+  // Wall writes a file's hash before its name (export.ts).
+  if ('file' in file) return { type: 'file', file: file.file, text: lastOf(path).replace(/^[0-9a-f]{8} /, '') }
   if ('ink' in file) {
     // A drawing Wall wrote (export.ts)
     const [, size, line] =

@@ -70,6 +70,17 @@ func signedInRig(t *testing.T) *rig {
 	return r
 }
 
+func TestWelcomeOnce(t *testing.T) {
+	r := signedInRig(t)
+	r.want(r.call("GET", "/api/v1/status", ""), 200, `"welcome":true`)
+	r.want(r.call("POST", "/api/v1/welcomed", ""), 204, "")
+	w := r.call("GET", "/api/v1/status", "")
+	r.want(w, 200, "Ada")
+	if strings.Contains(w.Body.String(), "welcome") {
+		t.Fatal(w.Body)
+	}
+}
+
 func change(id, entity, kind, field, value string, at int64) string {
 	return fmt.Sprintf(`{"id":%q,"kind":%q,"entity":%q,"field":%q,"value":%s,"at":"%013d-0000-device","step":"step1"}`, id, kind, entity, field, value, at)
 }

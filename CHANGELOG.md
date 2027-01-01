@@ -5,6 +5,8 @@ until 1.0, a new 0.x may need a step, and it is written here.
 
 ## Unreleased
 
+## 0.1.0 - 2026-12-31
+
 - **Your wall.** Notes, lists, headlines, pictures, colours, links, drawings, sections and walls inside walls, on a
   board that moves smoothly with 1,000 cards on it. Zoom into a wall to open it.
 - **Without a network too.** Everything opens and changes offline, and meets your other devices when the network is back.
@@ -16,6 +18,7 @@ until 1.0, a new 0.x may need a step, and it is written here.
   the wall. When OpenTodo cannot be reached they show as last seen.
 - **Your other apps** are icons at the side: OpenTodo, Family and Read, a press away. Wall adds itself to the list in
   OpenTodo, and leaves it when you disconnect.
+- **A welcome** the first time you open Wall, with ways to support it. It is shown once; they stay in About.
 - **About:** the guide, where to report a problem, and how to support Wall.
 - **Articles and highlights from Read,** next to the wall, to drag onto it.
 - **Claude and other agents** read and write walls with a token from Account (MCP); `otw` does the same from a terminal.
@@ -27,8 +30,16 @@ until 1.0, a new 0.x may need a step, and it is written here.
   beside it.
 - **Present:** a wall becomes a talk, one section after another, and whoever is on it can follow from afar.
 - `OTW_ALLOW_PRIVATE=true` lets Wall reach an OpenTodo or Read on a private address.
+- **Tables:** write them on the wall, or paste cells from a spreadsheet. Milanote tables come as tables, CSV files open as one.
 - **Bring your Milanote boards:** press the browser extension on a board, and it comes whole: places, columns, colours,
   pictures, lines and the boards inside it.
 - **Open what you have:** drop a canvas from Obsidian, a page of Markdown or a zip of them on a wall.
+- **Begin from a template:** moodboard, brief, storyboard, brainstorm, project plan or decision. Or duplicate a wall of your
+  own, with the walls inside it.
+- **Files on the wall:** PDFs, films, recordings and anything else, up to 200 MB each. Films and recordings play over the wall.
 - **Yours to take away:** a wall as a picture, or with everything in it as JSON Canvas, which Obsidian opens.
+- **Installed with one command,** which says where to open it with the code already filled in; the same command updates it. Files
+  for Unraid, Home Assistant, CasaOS, Umbrel, Runtipi, Synology, Coolify, Kubernetes and others are in [deploy](deploy/README.md),
+  and programs for Linux, macOS and Windows with each release.
+- **A plugin for Claude,** with the connection and how to use a wall well.
 - **Guides** for installing, using, sharing, connecting and running Wall, in [docs](docs/README.md).

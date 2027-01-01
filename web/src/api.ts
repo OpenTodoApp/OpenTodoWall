@@ -4,6 +4,8 @@ export interface Person {
   id: string
   email: string
   name: string
+  /** The welcome was not closed yet, on any device. */
+  welcome?: boolean
 }
 export interface Status {
   version: string
@@ -41,6 +43,8 @@ const at =
     }
     if (r.ok) return r
     const said = (await r.json().catch(() => null)) as { error?: { code: string; message: string } } | null
+    // What is in front of the server takes less than the server does.
+    if (r.status === 413) throw new Refusal('too_large')
     if (!said?.error) throw new Refusal('offline')
     throw new Refusal(said.error.code, said.error.message)
   }
@@ -131,6 +135,7 @@ const shared = (base: string, call: Call) => ({
   send: (changes: Change[]) => call('POST', '/changes', { changes }),
   here: (here: Here) => call('POST', '/here', here),
   sendPicture: (hash: string, file: Blob) => call('PUT', `/pictures/${hash}`, file),
+  sendFile: (hash: string, file: Blob) => call('PUT', `/files/${hash}`, file),
   sendSmall: (hash: string, small: Blob) => call('PUT', `/pictures/${hash}/small`, small),
 })
 export type API = ReturnType<typeof shared> & { status: () => Promise<{ now: number }> }
@@ -156,6 +161,7 @@ export const api = {
     json<{ me: Person }>(call('POST', '/setup', { code, name, email, password })),
   signIn: (email: string, password: string) => json<{ me: Person }>(call('POST', '/signin', { email, password })),
   demo: () => json<{ me: Person }>(call('POST', '/demo')),
+  welcomed: () => call('POST', '/welcomed'),
   signOut: () => call('POST', '/signout'),
   password: (old: string, next: string) => call('POST', '/password', { old, new: next }),
   /** The owner's other apps, to go to. */
@@ -172,6 +178,7 @@ export const api = {
   tokens: () => json<{ tokens: Token[] }>(call('GET', '/tokens')),
   addToken: (name: string) => json<{ secret: string }>(call('POST', '/tokens', { name })),
   endToken: (id: string) => call('DELETE', `/tokens/${id}`),
+  fetchFile: (url: string) => call('POST', '/fetch-file', { url }),
   fetchPicture: (url: string) => call('POST', '/fetch-picture', { url }),
   history: (wall: string, after: number) => json<Page>(call('GET', `/walls/${wall}/history?after=${after}`)),
 }

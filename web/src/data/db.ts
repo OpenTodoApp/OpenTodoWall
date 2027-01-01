@@ -5,7 +5,8 @@ import type { Change } from './model'
 export interface Waiting {
   hash: string
   file: Blob
-  small: Blob
+  /** The small version of a picture; another file has none. */
+  small?: Blob
 }
 
 const STORES = { held: 'key', outbox: 'n', pictures: 'hash', about: 'name' } as const
