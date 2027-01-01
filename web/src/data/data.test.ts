@@ -86,6 +86,25 @@ describe('the walls', () => {
   })
 })
 
+describe('a copy of a wall', () => {
+  it('goes with an undo, with all that is on it, and comes back with a redo', async () => {
+    const store = await device()
+    let [wall, copy] = ['', '']
+    store.edit((d) => {
+      wall = d.add('wall', { title: 'Plan' })
+      const [a, b] = [d.add('card', { wall, text: 'a' }), d.add('card', { wall, text: 'b' })]
+      d.add('line', { wall, a, b })
+    })
+    store.edit((d) => (copy = store.copyWall(d, wall)))
+    const there = () => [store.isOpen(copy), store.cardsOf(copy).length, store.linesOf(copy).length]
+    expect(there()).toEqual([true, 2, 1])
+    store.undo()
+    expect(there()).toEqual([false, 0, 0])
+    store.redo()
+    expect(there()).toEqual([true, 2, 1])
+  })
+})
+
 describe('the clock', () => {
   it('never gives a stamp twice, nor one before the last, even when the time goes back', () => {
     let now = 1000

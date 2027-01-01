@@ -30,6 +30,7 @@ until 1.0, a new 0.x may need a step, and it is written here.
 - **Nothing you write gets lost:** closing the page in the middle of a note keeps it. When two people write in one note at
   the same time, both stay. On a device without room left, changes go straight to the server.
 - **A slow or silent server** no longer keeps Wall from opening: after a moment it opens with what is on the device.
+- **Undoing a duplicate** takes the copy away; before, a card duplicated stayed.
 - **After going back to a backup** the server gets back from your devices what the copy did not have.
 - **A task ticked right after it was written** on a wall stays ticked; the tick was taken back before.
 - **On a phone** a wall read as a page no longer jumps while you scroll, which could make a tap miss its box.
