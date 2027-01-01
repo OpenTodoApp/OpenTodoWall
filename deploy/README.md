@@ -28,4 +28,5 @@ wait: run the job again once they are there.
 | Dokploy | yes | no |
 | Railway | as root, on a volume of root | no |
 | Helm | linted and rendered | no |
+| Linux packages (`systemd/`) | a real Ubuntu installs, updates and removes the `.deb` | the same |
 | TrueNAS, Portainer, Cosmos, Podman, Easypanel, CapRover, Render, Fly.io | read only | no |

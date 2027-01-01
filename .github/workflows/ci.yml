@@ -74,6 +74,27 @@ jobs:
           ./scripts/try-deploy.sh opentodowall
       - name: The installer, and the commands of docs/server.md
         run: ./scripts/try-install.sh opentodowall
+  packages:
+    name: Linux packages (install, update, remove)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      # The package is the release's, but for the web app, which the service does not need to start.
+      - env:
+          CGO_ENABLED: '0'
+        run: |
+          mkdir -p web/dist dist && touch web/dist/.keep
+          for arch in amd64 arm64; do
+            for program in opentodowall otw; do GOARCH=$arch go build -o "dist/$program-linux-$arch" "./cmd/$program"; done
+          done
+          ./scripts/release/linux-packages.sh 0.0.1 dist
+      - run: ./scripts/check-packages.sh dist/opentodowall_0.0.1_amd64.deb
   app:
     name: App (two devices in a browser)
     runs-on: ubuntu-latest

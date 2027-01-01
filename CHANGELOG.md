@@ -23,6 +23,8 @@ until 1.0, a new 0.x may need a step, and it is written here.
 - Cards come and go softly, a wall goes on for a moment after your finger, and the tools name their keys when you rest on
   them. All of it is still if your device asks for less motion.
 - Drag a card to the edge of the window and the wall moves on. Cards glide to their places.
+- **Packages for Debian, Ubuntu and Fedora,** with a service, and a button that deploys to Render.
+- **Dokploy's template** works on the address Dokploy gives it, which has no https until you turn it on.
 
 ## 0.1.0 - 2026-12-31
 
