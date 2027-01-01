@@ -662,8 +662,10 @@ export function Shell({
         if (k === 'escape' && tools === bar.current && !arranging) return does(() => stage.current?.focus())
       }
       if (k === 'contextmenu' || (k === 'f10' && e.shiftKey)) {
-        const first = bar.current?.querySelector('button')
-        return first ? does(() => first.focus()) : undefined
+        // Just after a card is selected its tools are there, but hidden until the wall puts them beside it.
+        return bar.current
+          ? does(() => requestAnimationFrame(() => bar.current?.querySelector('button')?.focus()))
+          : undefined
       }
       if (board.cropping) return k === 'escape' || k === 'enter' ? does(() => board.endCrop(k === 'enter')) : undefined
       if (k === 'escape') {
