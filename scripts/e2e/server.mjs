@@ -57,5 +57,7 @@ export async function enter(page, first = false, welcome = false) {
   await page.getByLabel('Password').fill(OWNER.password)
   await page.keyboard.press('Enter')
   await page.waitForFunction(() => window.board?.wall)
-  if (first && !welcome) await page.getByRole('button', { name: 'Open my wall' }).click()
+  // The server knows before the page is left, or the next one welcomes again.
+  if (first && !welcome)
+    await Promise.all([page.waitForResponse('**/api/v1/welcomed'), page.getByRole('button', { name: 'Open my wall' }).click()])
 }
