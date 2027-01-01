@@ -37,6 +37,7 @@ until 1.0, a new 0.x may need a step, and it is written here.
 - **Without a mouse, and with a screen reader:** <kbd>Tab</kbd> goes from card to card and each is said, with what it is
   connected to; <kbd>Shift</kbd> <kbd>F10</kbd> goes to what can be done with it, and <kbd>Esc</kbd> then <kbd>Tab</kbd> leave
   the wall. Any wall can be read as a page on a computer too: find it with <kbd>/</kbd>.
+- **On a phone** a wall read as a page no longer jumps while you scroll, which could make a tap miss its box.
 - **On a phone** the note you write stays above the keyboard, and iOS no longer zooms into it.
 
 ## 0.1.0 - 2026-12-31

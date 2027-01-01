@@ -183,12 +183,26 @@ try {
   phone.setDefaultTimeout(6000)
   hear(phone, errors)
   await phone.addInitScript(() => (window.wallTest = true))
+  // Where a box on the page is, in every frame until it is ticked
+  await phone.addInitScript(() => {
+    window.places = []
+    const look = () => {
+      const box = document.querySelector('.page [aria-label="Order the lamps"]')
+      const y = box && Math.round(box.getBoundingClientRect().y + document.querySelector('.page').scrollTop)
+      if (box?.ariaChecked === 'true') return
+      if (box && !window.places.includes(y)) window.places.push(y)
+      requestAnimationFrame(look)
+    }
+    look()
+  })
   await phone.goto(HOME)
   await phone.getByLabel('Indirizzo email').fill('ada@example.com')
   await phone.getByLabel('Password').fill('correct horse battery')
   await phone.keyboard.press('Enter')
   await phone.waitForFunction(() => window.board?.wall)
   await phone.getByRole('checkbox', { name: 'Order the lamps' }).click()
+  const places = await phone.evaluate(() => window.places)
+  check('the page is there at once, and does not move under the finger', places.length === 1, places)
   check('ticked on the phone, done in OpenTodo', await until(() => [...tasks.values()].find((t) => t.title === 'Order the lamps').completed_at),
     { tasks: [...tasks.values()].filter((t) => t.title === 'Order the lamps'), phone: await phone.evaluate(() => [...window.store.state.cards.values()].filter((c) => c.text === 'Order the lamps').map((c) => [c.done, c.task, window.store.state.at(c.id, 'done')])) })
   await shot(phone, 'family-phone')

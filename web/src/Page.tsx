@@ -19,6 +19,10 @@ import { t } from './i18n'
 import { isDark } from './board/colour'
 import { Icon } from './ui/ui'
 
+/** From so many cards on, those out of sight are not laid out until they come near. The heights they are given meanwhile are
+ * a guess, and the page moves a little when the real ones come. */
+const MANY = 300
+
 /** A wall as a page, for a phone and for whoever listens to it: the same cards in reading order, section by section. */
 export function Page({
   store,
@@ -211,7 +215,7 @@ export function Page({
   }
 
   return (
-    <div className="page">
+    <div className={`page${all.length > MANY ? ' many' : ''}`}>
       {parts.map(({ zone, blocks }) => {
         const shown = blocks.map((b) => b.map(card)).filter((b) => b.some(Boolean))
         if (found && !shown.length) return null
