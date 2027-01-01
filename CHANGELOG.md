@@ -32,6 +32,7 @@ until 1.0, a new 0.x may need a step, and it is written here.
 - **A slow or silent server** no longer keeps Wall from opening: after a moment it opens with what is on the device.
 - **After going back to a backup** the server gets back from your devices what the copy did not have.
 - **A task ticked right after it was written** on a wall stays ticked; the tick was taken back before.
+- **On a phone** a wall read as a page no longer jumps while you scroll, which could make a tap miss its box.
 - **On a phone** the note you write stays above the keyboard, and iOS no longer zooms into it.
 
 ## 0.1.0 - 2026-12-31
