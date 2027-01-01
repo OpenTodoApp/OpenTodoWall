@@ -49,7 +49,7 @@ final class Desk {
     /// What of it may be moved and changed.
     var free: [Card] { chosen.filter { !$0.locked } }
     /// The column that what is added goes to: the one chosen, or that of the card chosen.
-    private var column: Card? { chosen.count == 1 ? columnOf(store.cardsOf(wall), chosen[0]) : nil }
+    var column: Card? { chosen.count == 1 ? columnOf(store.cardsOf(wall), chosen[0]) : nil }
     private var last: Card? { chosen.first { $0.type != .zone } }
 
     func drew(_ id: String) { lately.append(id) }

@@ -315,9 +315,14 @@ struct BoardScreen: View {
             } else if cards.contains(where: { $0.type == .ink && !$0.locked }) {
                 colours(Ink.colours.map { ($0, Names.ink($0)) }, Theme.inks, .ink, Theme.text)
             }
-            key("plus.square.on.square", "Duplicate") { desk.duplicate() }
+            if desk.column != nil {
+                key("plus", "Add a note") { desk.write(.note) }.accessibilityIdentifier("add here")
+            } else {
+                key("plus.square.on.square", "Duplicate") { desk.duplicate() }
+            }
             Menu {
                 Section {
+                    if desk.column != nil { Button("Duplicate", systemImage: "plus.square.on.square") { desk.duplicate() } }
                     if cards.count > 1 {
                         Menu("Arrange", systemImage: "align.horizontal.left") {
                             ForEach(Align.allCases, id: \.self) { how in

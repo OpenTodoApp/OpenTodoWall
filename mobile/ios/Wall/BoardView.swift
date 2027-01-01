@@ -68,6 +68,7 @@ final class BoardView: UIView, UIGestureRecognizerDelegate, UITextViewDelegate, 
     private var lands: [Card] = []
     /// A pencil was seen: from then on, a finger moves the wall while one draws.
     private var hasPencil = false
+    private var isPencil = false
     private var target: Card?
     private var finger = CGPoint.zero
     private var snapped = (x: false, y: false)
@@ -246,6 +247,8 @@ final class BoardView: UIView, UIGestureRecognizerDelegate, UITextViewDelegate, 
         var wall: String
         /// The cards drawn elsewhere for now: moved, or written.
         var hidden: Set<String>
+        /// The picture of which the caption is written, and not drawn.
+        var written: String?
         /// Those that make room, and the room.
         var around: [String: Box]
         var slots: [Box]
@@ -267,12 +270,12 @@ final class BoardView: UIView, UIGestureRecognizerDelegate, UITextViewDelegate, 
         var ratio = min(Double(traitCollection.displayScale), sqrt(9_000_000 / (w * h)))
         if isMoving, slow { ratio = min(ratio, 1.4) }
         var hidden = Set(shown.keys)
-        if let c = fieldCard { hidden.insert(c.id) }
+        if let c = fieldCard, !c.hasPicture { hidden.insert(c.id) }
         var rubbed = Set<String>()
         if case .rub(let ids) = drag { rubbed = ids }
         let job = Job(
             cam: cam, size: CGSize(width: w, height: h), margin: margin, ratio: ratio, scene: sceneNow(), wall: desk.wall, hidden: hidden,
-            around: around, slots: slots, rubbed: rubbed, found: desk.found, line: desk.line, colours: colours, pictures: desk.session.pictures)
+            written: fieldCard?.id, around: around, slots: slots, rubbed: rubbed, found: desk.found, line: desk.line, colours: colours, pictures: desk.session.pictures)
         let era = era
         queue.async { [weak self] in
             let start = CACurrentMediaTime()
@@ -332,7 +335,14 @@ final class BoardView: UIView, UIGestureRecognizerDelegate, UITextViewDelegate, 
         }
         for (c, r) in zip(sheet.cards, sheet.boxes) where c.type != .zone && !j.hidden.contains(c.id) && r.meets(seen) {
             dim(isFound(c.id) && !j.rubbed.contains(c.id))
-            p.card(c, r)
+            if c.id == j.written {
+                var (c, r) = (c, r)
+                r.h -= c.captionHeight
+                c.caption = ""
+                p.card(c, r)
+            } else {
+                p.card(c, r)
+            }
             if let n = j.scene.said[c.id] { p.said(n, r) }
         }
         return g.makeImage()
@@ -728,6 +738,7 @@ final class BoardView: UIView, UIGestureRecognizerDelegate, UITextViewDelegate, 
     }
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
         if let field, touch.view?.isDescendant(of: field) == true { return false }
+        if g is UITapGestureRecognizer { isPencil = touch.type == .pencil }
         return !(g === press && touch.type == .pencil)
     }
 
@@ -749,7 +760,13 @@ final class BoardView: UIView, UIGestureRecognizerDelegate, UITextViewDelegate, 
         let p = g.location(in: self), w = cam.wall(p)
         halt()
         if field != nil { return finish() }
-        if desk.pen { return }
+        if desk.pen {
+            // A touch is a dot.
+            if desk.ink.rubs || hasPencil && !isPencil { return }
+            let dot = (0..<3).map { Point(x: w.x + Double($0) * 0.4, y: w.y) }
+            if let id = store.draw(dot, color: desk.ink.color, stroke: desk.ink.stroke, on: desk.wall) { desk.drew(id) }
+            return ask()
+        }
         guard let c = cardAt(w) else {
             let now = CACurrentMediaTime()
             if now - lastEmptyTap.at < 0.4, hypot(p.x - lastEmptyTap.p.x, p.y - lastEmptyTap.p.y) < 24 {
