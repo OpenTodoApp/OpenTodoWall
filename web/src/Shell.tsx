@@ -1348,7 +1348,7 @@ export function Shell({
               onClick={() => board.take({ rub: true })}
             />
             <hr />
-            <Button icon="undo" label={t.undo} disabled={!store.canUndo} onClick={() => board.undo()} />
+            {phone && <Button icon="undo" label={t.undo} disabled={!store.canUndo} onClick={() => board.undo()} />}
             <Button main icon="check" onClick={() => board.setPen(false)}>
               {t.done}
             </Button>

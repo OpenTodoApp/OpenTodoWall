@@ -165,7 +165,7 @@ const theme = async (scheme) => {
     await page.getByRole('button', { name: 'Walls', exact: true }).click()
     await page.evaluate(() => void window.board.fit(false))
     await page.keyboard.press('/')
-    await page.getByRole('searchbox').fill('blue')
+    await page.getByRole('combobox').fill('blue')
     await page.waitForTimeout(900)
     await hung(`colour-${scheme}`, app.browser, scheme, 'wave', [1120, 740], [[await page.screenshot(), 60, 50, 1000]])
     await page.context().close()

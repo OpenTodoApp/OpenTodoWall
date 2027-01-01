@@ -105,7 +105,7 @@ export class Board {
   /** How many comments wait on each card. */
   private said = new Map<string, number>()
   /** Room the controls take, so that what is shown fits beside them. */
-  room = { top: 64, bottom: 76, side: 48 }
+  room = { top: 64, bottom: 88, side: 48 }
 
   /** Something React shows has changed: the selection, a mode, the wall. */
   onChange: () => void = () => {}
