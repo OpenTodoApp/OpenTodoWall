@@ -1,6 +1,6 @@
 // Tries the public demo as a visitor does, on a computer and on a phone.
 //   make app
-import { HOME, start, watch } from './server.mjs'
+import { revisit, HOME, start, watch } from './server.mjs'
 
 const shots = process.env.SHOTS
 let failed = 0
@@ -32,7 +32,7 @@ try {
   await a.waitForFunction(async () => !(await window.store.db.outbox(1)).length, null, { polling: 100 })
   const b = await visit({ viewport: { width: 390, height: 844 }, hasTouch: true, colorScheme: 'dark' }, 'phone')
   check('another visitor does not see theirs', !(await b.evaluate(() => window.store.tops().some((w) => w.title === 'Only mine'))))
-  await a.reload()
+  await revisit(a)
   await a.waitForFunction(() => window.board?.wall)
   check('it is still there after opening again', await a.evaluate(() => window.store.tops().some((w) => w.title === 'Only mine')))
   await a.locator('input[type=file]').setInputFiles({ name: 'huge.png', mimeType: 'image/png', buffer: Buffer.alloc(11 << 20) })
@@ -40,7 +40,7 @@ try {
   check('a picture too heavy for the demo is refused, with the reason', true)
   await app.stop()
   await app.again()
-  await a.reload()
+  await revisit(a)
   await a.getByRole('button', { name: /Try the demo|Sign in/ }).first().waitFor()
   check('a new start of the demo asks again', true)
   check('no errors in the page', !errors.length, errors)

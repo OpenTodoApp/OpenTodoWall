@@ -10,6 +10,11 @@ export interface Waiting {
 }
 
 const STORES = { held: 'key', outbox: 'n', pictures: 'hash', about: 'name' } as const
+/** A file as its bytes. Safari keeps no files in a private window. */
+type Bytes = { bytes: ArrayBuffer; type: string }
+const bytesOf = async (b: Blob): Promise<Bytes> => ({ bytes: await b.arrayBuffer(), type: b.type })
+const fileOf = (b: Blob | Bytes) => (b instanceof Blob ? b : new Blob([b.bytes], { type: b.type }))
+
 type StoreName = keyof typeof STORES
 type Held = Change & { key: string }
 type Sent = Change & { n: number }
@@ -17,7 +22,7 @@ type Sent = Change & { n: number }
 const done = (tx: IDBTransaction) =>
   new Promise<void>((ok, no) => {
     tx.oncomplete = () => ok()
-    tx.onabort = tx.onerror = () => no(tx.error)
+    tx.onabort = () => no(tx.error) // an error ends here too, and only now says which
   })
 
 const answer = <T>(r: IDBRequest<T>) =>
@@ -103,14 +108,23 @@ export class DB {
     await done(tx)
   }
 
-  pictures(): Promise<Waiting[]> {
-    return answer<Waiting[]>(this.tx(['pictures'], 'readonly').objectStore('pictures').getAll())
+  async pictures(): Promise<Waiting[]> {
+    type Kept = { hash: string; file: Blob | Bytes; small?: Blob | Bytes }
+    const kept = await answer<Kept[]>(this.tx(['pictures'], 'readonly').objectStore('pictures').getAll())
+    return kept.map(({ hash, file, small }) => ({ hash, file: fileOf(file), small: small && fileOf(small) }))
   }
 
-  async addPicture(p: Waiting) {
-    const tx = this.tx(['pictures'])
-    tx.objectStore('pictures').put(p)
-    await done(tx)
+  async addPicture({ hash, file, small }: Waiting) {
+    const put = async (p: object) => {
+      const tx = this.tx(['pictures'])
+      tx.objectStore('pictures').put(p)
+      await done(tx)
+    }
+    try {
+      await put({ hash, file, small })
+    } catch {
+      await put({ hash, file: await bytesOf(file), small: small && (await bytesOf(small)) })
+    }
   }
 
   async pictureSent(hash: string) {

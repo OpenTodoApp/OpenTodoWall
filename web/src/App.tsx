@@ -36,6 +36,11 @@ async function openSession(
     await db.clear()
     await Pictures.forget()
   }
+  // Closed here, and the server was not told: there was no network, or the page was left too soon.
+  if (me.welcome && before?.id === me.id && before.welcome === false) {
+    me = { ...me, welcome: false }
+    void api.welcomed().catch(() => {})
+  }
   await db.setAbout('me', me)
   const store = await Store.open(db)
   keepColumns(store)

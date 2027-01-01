@@ -4,7 +4,7 @@
 import { createServer } from 'node:http'
 import { readFileSync } from 'node:fs'
 import { addressWith, boardAt, read } from '../../extension/milanote.js'
-import { enter, HOME, start } from './server.mjs'
+import { ENGINE, enter, HOME, revisit, start } from './server.mjs'
 
 const shots = process.env.SHOTS
 let failed = 0
@@ -54,7 +54,7 @@ const second = { rugs: first.rugs, r3: el('FILE', 'rugs', 2, 20, { file: { url: 
 const app = await start({ OTW_ALLOW_PRIVATE: 'true' })
 const errors = []
 try {
-  const context = await app.browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: shots ? 2 : 1 })
+  const context = await app.browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: shots ? 2 : 1, ...(ENGINE === 'webkit' && { serviceWorkers: 'block' }) }) // behind a service worker page.route sees nothing there
   const page = await context.newPage()
   page.setDefaultTimeout(8000)
   page.on('pageerror', (e) => errors.push(e.message))
@@ -149,6 +149,7 @@ try {
   await page.evaluate(() => window.store.edit((d) => d.add('wall', { title: 'Papers' })))
   await page.evaluate(() => window.board.open(window.store.tops().at(-1).id))
   const film = await page.evaluate(async () => {
+    if (!window.MediaRecorder) return null // in Playwright's WebKit, which plays no films either
     const canvas = Object.assign(document.createElement('canvas'), { width: 640, height: 360 })
     const g = canvas.getContext('2d')
     const r = new MediaRecorder(canvas.captureStream(25), { mimeType: 'video/webm' })
@@ -171,28 +172,31 @@ try {
   await drop([
     { name: 'Contract.pdf', body: PDF },
     { name: 'Budget.xlsx', body: 'PK' + 'x'.repeat(48_000) },
-    { name: 'Walk through.webm', body: Buffer.from(film) },
+    ...(film ? [{ name: 'Walk through.webm', body: Buffer.from(film) }] : []),
     { name: 'Interview.wav', body: sound },
   ])
-  await page.waitForFunction(() => window.store.cardsOf(window.board.wall).length === 4)
+  await page.waitForFunction((n) => window.store.cardsOf(window.board.wall).length === n, film ? 4 : 3)
   const papers = await cards()
   const named = (name) => papers.find((c) => c.text.startsWith(name))
-  check('a film shows a picture of itself', named('Walk').picture.length === 64 && named('Walk').h > 0, named('Walk'))
+  if (film) check('a film shows a picture of itself', named('Walk').picture.length === 64 && named('Walk').h > 0, named('Walk'))
   check('other files show what they are', named('Budget').size === '48002 xlsx' && !named('Budget').picture)
-  await page.waitForFunction(async () => (await (await fetch(`/api/v1/files/${window.store.cardsOf(window.board.wall).find((c) => c.size.endsWith('webm')).file}`)).blob()).size > 100)
+  if (film) await page.waitForFunction(async () => (await (await fetch(`/api/v1/files/${window.store.cardsOf(window.board.wall).find((c) => c.size.endsWith('webm')).file}`)).blob()).size > 100)
   await shot(page, 'files')
   const press = async (name) => {
     await page.evaluate((id) => window.board.select([id]), named(name).id)
   }
   // As another day: nothing of the files is on this device
-  await page.reload()
-  await page.waitForFunction(() => window.board?.wall && window.store.cardsOf(window.board.wall).length === 4)
-  await press('Walk')
-  await page.getByRole('button', { name: 'Play', exact: true }).click()
-  await page.waitForFunction(() => document.querySelector('.player video')?.currentTime > 0.1)
-  await shot(page, 'film')
-  check('a film plays over the wall', true)
-  await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click()
+  await page.evaluate(() => window.store.settled())
+  await revisit(page)
+  await page.waitForFunction((n) => window.board?.wall && window.store.cardsOf(window.board.wall).length === n, film ? 4 : 3)
+  if (film) {
+    await press('Walk')
+    await page.getByRole('button', { name: 'Play', exact: true }).click()
+    await page.waitForFunction(() => document.querySelector('.player video')?.currentTime > 0.1)
+    await shot(page, 'film')
+    check('a film plays over the wall', true)
+    await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click()
+  }
   await press('Interview')
   await page.getByRole('button', { name: 'Play', exact: true }).click()
   await page.waitForFunction(() => document.querySelector('.player audio')?.duration > 0.9)
@@ -201,14 +205,11 @@ try {
   const [sheet] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Open', exact: true }).click()])
   check('a file no browser shows is saved, with its name', sheet.suggestedFilename() === 'Budget.xlsx', sheet.suggestedFilename())
   await press('Contract')
-  // What is asked for, not what is shown: the browser of the tests has no reader of PDFs.
-  const [pdf, tab] = await Promise.all([
-    context.waitForEvent('request', (r) => r.isNavigationRequest()),
-    context.waitForEvent('page'),
-    page.getByRole('button', { name: 'Open', exact: true }).click(),
-  ])
-  check('a PDF opens beside the wall', /^blob:|\/api\/v1\/files\/[0-9a-f]{64}/.test(pdf.url()), pdf.url())
-  await tab.close()
+  // What is asked for, not what is shown: the browsers of the tests have no reader of PDFs.
+  await page.evaluate(() => (window.open = (url) => (window.asked = String(url))))
+  await page.getByRole('button', { name: 'Open', exact: true }).click()
+  const pdf = await (await page.waitForFunction(() => window.asked)).jsonValue()
+  check('a PDF opens beside the wall', /^blob:|^\/api\/v1\/files\/[0-9a-f]{64}/.test(pdf), pdf)
 
   // A proxy in front of the server that takes less than the server
   await page.route('**/api/v1/files/*', (r) => (r.request().method() === 'PUT' ? r.fulfill({ status: 413, body: 'too large' }) : r.continue()))

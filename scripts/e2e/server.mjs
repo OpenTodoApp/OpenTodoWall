@@ -6,7 +6,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 const require = createRequire(import.meta.url)
-const { chromium } = require(process.env.PLAYWRIGHT ?? 'playwright')
+/** The browser to use: chromium, or the engine of Firefox (firefox) or of Safari (webkit). */
+export const ENGINE = process.env.ENGINE ?? 'chromium'
+const engine = require(process.env.PLAYWRIGHT ?? 'playwright')[ENGINE]
 
 export const PORT = Number(process.env.PORT ?? 8399)
 export const HOME = `http://localhost:${PORT}`
@@ -28,7 +30,7 @@ export async function start(more = {}) {
   }
   let server = run()
   await ready()
-  const browser = await chromium.launch({ executablePath: process.env.CHROME, args: ['--no-sandbox'] })
+  const browser = await engine.launch(ENGINE === 'chromium' ? { executablePath: process.env.CHROME, args: ['--no-sandbox'] } : {})
   return {
     browser,
     /** The server goes away, as a network does. */
@@ -44,6 +46,20 @@ export async function start(more = {}) {
 
 /** Lets a page show the test what is on its wall (web/src/Shell.tsx). */
 export const watch = (page) => page.addInitScript(() => (window.wallTest = true))
+
+/** Opens a page again. Playwright's WebKit crashes at times when a page with a service worker is reloaded, so this is a new
+ * visit; and now and then it fails to load one for reasons of its own, so it may try three times. */
+export async function revisit(page) {
+  const at = page.url()
+  for (let left = ENGINE === 'webkit' ? 2 : 0; ; left--)
+    try {
+      await page.goto('about:blank')
+      await page.goto(at)
+      return await page.waitForFunction(() => document.querySelector('#root *'), null, { timeout: 4000 })
+    } catch (e) {
+      if (!left) throw e
+    }
+}
 
 /** Makes the account the first time, signs in after that, and waits for a wall. */
 export async function enter(page, first = false, welcome = false) {
