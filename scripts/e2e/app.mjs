@@ -505,30 +505,35 @@ try {
       await rest()
     }
     const pick = (wall) => page.evaluate((w) => window.board.select(window.store.cardsOf(w).filter((c) => c.type !== 'wall').map((c) => c.id)), wall)
-    // What the browser told the app of, for when it fails in one of them.
+    // Playwright's WebKit has no clipboard under its keys: there the same events come from here, with what was copied last.
     await page.evaluate(() => {
-      window.told = []
-      for (const name of ['beforecopy', 'copy', 'cut', 'beforepaste', 'paste'])
-        addEventListener(name, (e) => setTimeout(() => window.told.push(name)) && window.told.push([...(e.clipboardData?.types ?? [])]))
+      const held = (types) => ({ get types() { return Object.keys(types) }, files: [], items: [], getData: (t) => types[t] ?? '', setData: (t, v) => (types[t] = v) })
+      const keep = (e) => (window.carried = Object.fromEntries([...e.clipboardData.types].map((t) => [t, e.clipboardData.getData(t)])))
+      for (const name of ['copy', 'cut']) addEventListener(name, keep)
+      window.clipboard = (name) => {
+        const event = new Event(name, { bubbles: true, cancelable: true })
+        document.activeElement.dispatchEvent(Object.defineProperty(event, 'clipboardData', { value: held(name === 'paste' ? window.carried : {}) }))
+      }
     })
-    const told = () => page.evaluate(() => window.told.splice(0))
+    const clipboard = (name, key) =>
+      ENGINE === 'webkit' ? page.evaluate((n) => window.clipboard(n), name) : page.keyboard.press(`Control+${key}`)
     await see(pairs)
     await pick(pairs)
-    await page.keyboard.press('Control+c')
+    await clipboard('copy', 'c')
     await see(other)
-    await page.keyboard.press('Control+v')
+    await clipboard('paste', 'v')
     await page.waitForTimeout(200)
     const copied = await on(other)
-    check('cards are copied to another wall with the lines between them', copied.cards.length === 2 && copied.lines.join() === 'then' && copied.cards[1].x - copied.cards[0].x === 300, [copied, await told()])
+    check('cards are copied to another wall with the lines between them', copied.cards.length === 2 && copied.lines.join() === 'then' && copied.cards[1].x - copied.cards[0].x === 300, copied)
     check('and the first ones stay', (await on(pairs)).cards.length === 2)
-    await page.keyboard.press('Control+x')
+    await clipboard('cut', 'x')
     await page.waitForTimeout(400)
     check('cut, they go', (await on(other)).cards.length === 0)
     await see(pairs)
-    await page.keyboard.press('Control+v')
+    await clipboard('paste', 'v')
     await page.waitForTimeout(200)
     const back = await on(pairs)
-    check('and pasted they are the same cards', back.cards.length === 4 && copied.cards.every((c) => back.cards.some((b) => b.id === c.id)) && back.lines.length === 2, [back, await told()])
+    check('and pasted they are the same cards', back.cards.length === 4 && copied.cards.every((c) => back.cards.some((b) => b.id === c.id)) && back.lines.length === 2, back)
     await page.keyboard.press('Control+z')
     await page.waitForTimeout(400)
 
@@ -607,7 +612,7 @@ try {
       await page.getByRole('menuitemradio', { name: 'Yellow' }).click()
       await page.mouse.click(at.x, at.y, { button: 'right' })
       await item('Copy').click()
-      await page.keyboard.press('Control+v')
+      await clipboard('paste', 'v')
       await page.waitForTimeout(200)
       const two = (await on(pairs)).cards.filter((c) => c.text === 'from the menu')
       check('a card gets its paper and is copied from its menu', two.length === 2 && (await page.evaluate((ids) => ids.every((id) => window.store.state.cards.get(id).color === 'yellow'), two.map((c) => c.id))), two)
