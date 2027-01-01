@@ -16,7 +16,9 @@ screen instead.
 - **Everything written is a change**: one field of one thing, with a stamp of the device's hybrid clock and the step it
   belongs to. The latest stamp of a field wins, on every device and on the server, so two devices always end up with the
   same walls. The server keeps every change: that is the history. `internal/server/walls.go`, `internal/store/changes.go`;
-  `web/src/data/` (`store.ts` for steps and undo, `sync.ts`, `db.ts` for what the device keeps).
+  `web/src/data/` (`store.ts` for steps and undo, `sync.ts`, `db.ts` for what the device keeps). What the page could not
+  write to its database before it went is left in `localStorage` (`Store.leave`). A device names the last change it saw:
+  when the server does not have it, it went back to a backup, and the two exchange everything (`again`).
 - **The board is its own engine** (`web/src/board/Board.ts`), outside React. Sections and lines are painted on a canvas;
   cards are elements while few are in sight and painted when many are. `text.ts` breaks lines itself, so that both, a
   nested wall and an exported picture show the same words in the same places. React draws what is around the board.

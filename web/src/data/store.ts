@@ -1,5 +1,5 @@
 import { Clock, newID } from './clock'
-import type { DB } from './db'
+import { LEFT, leftBy, type DB } from './db'
 import { State, type Card, type Change, type Kind, type Comment, type Line, type Value, type Wall } from './model'
 
 type Write = { kind: Kind; entity: string; field: string; value: Value }
@@ -54,24 +54,44 @@ export class Store {
   private undos: Step[] = []
   private redos: Step[] = []
   private saving: Promise<unknown> = Promise.resolve()
-  /** Set when the device could not keep a change: its storage is full, or closed. */
+  /** What was done here and the device does not keep yet: for a moment, or for as long as it cannot. */
+  unkept: Change[] = []
+  /** Set while the device cannot keep a change: its storage is full, or closed. */
   broken = false
+  private retry: ReturnType<typeof setTimeout> | undefined
+  /** Asked for what is being written, before the page goes. */
+  readonly leaving = new Set<() => void>()
 
   constructor(
     readonly db: DB,
     readonly clock: Clock,
-  ) {}
+  ) {
+    this.left = `${db.name}${LEFT}${newID()}`
+  }
 
   static async open(db: DB): Promise<Store> {
-    let device = await db.about<string>('device')
-    if (!device) {
-      device = newID()
-      await db.setAbout('device', device)
+    // Each window has a clock of its own: two of one device never give the same stamp.
+    const store = new Store(db, new Clock(newID()))
+    for (const [name, changes] of leftBy(db.name)) {
+      await db.keep(changes, true)
+      localStorage.removeItem(name)
     }
-    const store = new Store(db, new Clock(device))
     store.take(await db.held())
     return store
   }
+
+  /** The page may be gone in a moment, and with it what the database is still writing: that is left where writing takes no
+   * time, for the next one that opens. */
+  leave = () => {
+    for (const write of this.leaving) write()
+    if (!this.unkept.length) return
+    try {
+      localStorage.setItem(this.left, JSON.stringify(this.unkept))
+    } catch {
+      // No room there either
+    }
+  }
+  private readonly left: string
 
   subscribe = (listener: () => void) => {
     this.listeners.add(listener)
@@ -160,13 +180,39 @@ export class Store {
     const changes = writes.map((w): Change => ({ ...w, id: newID(), at: this.clock.stamp(), step }))
     for (const c of changes) this.state.apply(c)
     this.tell()
-    this.saving = this.saving
-      .then(() => this.db.keep(changes, true))
-      .then(() => this.onWrite())
-      .catch(() => {
+    this.unkept.push(...changes)
+    this.keep()
+  }
+
+  private keep() {
+    clearTimeout(this.retry)
+    this.saving = this.saving.then(async () => {
+      const now = [...this.unkept]
+      if (!now.length) return
+      const was = this.broken
+      try {
+        await this.db.keep(now, true)
+        this.kept(now)
+      } catch {
         this.broken = true
-        this.tell()
-      })
+        this.retry = setTimeout(() => this.keep(), 10_000)
+      }
+      if (was !== this.broken) this.tell()
+      this.onWrite()
+    })
+  }
+
+  /** These changes are safe: on the device, or with the server when the device has no room (Sync). */
+  kept(changes: Change[]) {
+    const ids = new Set(changes.map((c) => c.id))
+    this.unkept = this.unkept.filter((c) => !ids.has(c.id))
+    if (this.unkept.length) return
+    this.broken = false
+    try {
+      localStorage.removeItem(this.left)
+    } catch {
+      // Then nothing was left there.
+    }
   }
 
   /** Resolves once everything done so far is kept on the device. */

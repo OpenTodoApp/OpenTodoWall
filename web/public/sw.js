@@ -91,16 +91,21 @@ async function copyFirst(request) {
 
 async function networkFirst(request, key) {
   const cache = await caches.open(SHELL)
-  try {
+  let late = false
+  const asked = (async () => {
     const answer = await fetch(request)
-    if (answer.ok) {
+    if (answer.ok && !late) {
       await cache.put(key, answer.clone())
       if (key === '/') await forgetOld(cache, await answer.clone().text())
     }
     return answer
-  } catch (err) {
-    const copy = await cache.match(key)
-    if (copy) return copy
-    throw err
-  }
+  })()
+  const copy = await cache.match(key)
+  if (!copy) return asked
+  // A server at home, asked from elsewhere, is not refused but silent: the copy is not kept waiting for it. What it says
+  // later is left alone, as the page that is open now needs the files of the copy.
+  const soon = new Promise((ok) => setTimeout(ok, 1500))
+  const answer = await Promise.race([asked.catch(() => undefined), soon])
+  late = !answer
+  return answer ?? copy
 }

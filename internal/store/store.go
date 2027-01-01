@@ -108,8 +108,9 @@ func Open(ctx context.Context, dir string) (*Store, error) {
 	}
 	path := filepath.Join(dir, File)
 	file := "file:" + (&url.URL{Path: path}).EscapedPath() + "?"
-	// temp_store(MEMORY): the image is read-only, so there is no temp folder. synchronous(NORMAL) is safe with WAL.
-	write := url.Values{"_pragma": {"busy_timeout(5000)", "foreign_keys(1)", "journal_mode(WAL)", "synchronous(NORMAL)", "temp_store(MEMORY)"}, "_txlock": {"immediate"}}
+	// temp_store(MEMORY): the image is read-only, so there is no temp folder. synchronous(FULL): a device forgets that a
+	// change waits once it was told that it is here, so it must be, even when the power goes.
+	write := url.Values{"_pragma": {"busy_timeout(5000)", "foreign_keys(1)", "journal_mode(WAL)", "synchronous(FULL)", "temp_store(MEMORY)"}, "_txlock": {"immediate"}}
 	db, err := sql.Open("sqlite", file+write.Encode())
 	if err != nil {
 		return nil, err

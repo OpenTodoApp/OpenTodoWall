@@ -379,15 +379,21 @@ type guestPage struct {
 	Seq     int64          `json:"seq"`
 	// Things is everything there is to see, when something may have gone out of sight: the app forgets the rest.
 	Things []string `json:"things,omitempty"`
+	// Again says that the device saw more than there is, as the server went back to a backup.
+	Again bool `json:"again,omitempty"`
 }
 
 // since is what a link shows that changed after seq. Whose link a change came through is not said.
 func (x *index) since(root string, seq int64) guestPage {
 	x.mu.RLock()
 	defer x.mu.RUnlock()
+	again := seq > x.seq
+	if again {
+		seq = 0
+	}
 	in := x.reach(root, seq)
-	page := guestPage{Changes: []store.Change{}, Seq: x.seq}
-	left := false
+	page := guestPage{Changes: []store.Change{}, Seq: x.seq, Again: again}
+	left := again
 	for _, e := range x.all {
 		fresh, there := in[e.id]
 		if !there {

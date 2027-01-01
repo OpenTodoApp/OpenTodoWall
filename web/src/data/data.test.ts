@@ -23,8 +23,10 @@ function server() {
     log,
     sent,
     status: async () => ({ version: '', setup: false, now: 5_000 }),
-    changes: async (after: number): Promise<Page> => {
+    changes: async (after: number, last = ''): Promise<Page> => {
       if (fake.down) throw new Refusal('offline')
+      if (after && log[after - 1]?.id !== (last || log[after - 1]?.id || ' '))
+        return { ...(await fake.changes(0)), again: true }
       return { changes: log.filter((c) => c.seq! > after).slice(0, 3), more: log.length - after > 3 }
     },
     send: async (changes: Change[]) => {
@@ -251,4 +253,81 @@ it('makes the same fingerprint as everyone else', () => {
     const bytes = new Uint8Array(n).map((_, i) => i * 7)
     expect(Buffer.from(digest(bytes)).toString('hex')).toBe(createHash('sha256').update(bytes).digest('hex'))
   }
+})
+
+describe('what is not lost', () => {
+  const add = (s: Store, text: string) => s.edit((d) => d.add('card', { wall: 'w', text }))
+
+  it('is there after the page went before the database had it', async () => {
+    const db = await DB.open(`wall-${names++}`)
+    const s = await Store.open(db)
+    const words = { text: 'typed' }
+    s.leaving.add(() => add(s, words.text))
+    vi.spyOn(db, 'keep').mockReturnValue(new Promise(() => {})) // never done
+    add(s, 'moved')
+    await vi.waitFor(() => expect(db.keep).toHaveBeenCalled())
+    s.leave()
+    await new Promise((ok) => setTimeout(ok))
+    vi.restoreAllMocks()
+    const next = await Store.open(db)
+    expect(texts(next).sort()).toEqual(['moved', 'typed'])
+    expect(await db.outbox(100)).toHaveLength(6)
+    expect(Object.keys(localStorage)).toEqual([])
+  })
+  it('goes with the person who signs out', async () => {
+    const db = await DB.open(`wall-${names++}`)
+    const s = await Store.open(db)
+    vi.spyOn(db, 'keep').mockReturnValue(new Promise(() => {}))
+    add(s, 'mine')
+    await vi.waitFor(() => expect(db.keep).toHaveBeenCalled())
+    s.leave()
+    vi.restoreAllMocks()
+    await db.clear()
+    expect(texts(await Store.open(db))).toEqual([])
+  })
+  it('goes straight to the server when the device has no room', async () => {
+    const [s, to] = [await device(), server()]
+    vi.spyOn(s.db, 'keep').mockRejectedValue(new DOMException('full', 'QuotaExceededError'))
+    add(s, 'no room')
+    await s.settled()
+    expect(s.broken).toBe(true)
+    await connect(s, to)
+      .run()
+      .catch(() => {})
+    expect(to.log.map((c) => c.value)).toContain('no room')
+    expect(s.broken).toBe(false)
+    vi.restoreAllMocks()
+  })
+  it('comes back to a server that went back to a backup', async () => {
+    const [a, b, to] = [await device(), await device(), server()]
+    const [one, two] = [connect(a, to), connect(b, to)]
+    add(a, 'before')
+    await one.run()
+    const backup = to.log.slice()
+    add(a, 'after')
+    await one.run()
+    await two.run()
+    to.log.splice(0, Infinity, ...backup)
+    // So much was written since that the places in the log are taken again.
+    const c = await device()
+    add(c, 'new')
+    add(c, 'newer')
+    await connect(c, to).run()
+    await two.run()
+    await one.run()
+    await two.run()
+    for (const s of [a, b]) expect(texts(s).sort()).toEqual(['after', 'before', 'new', 'newer'])
+    expect(new Set(to.log.map((o) => o.value))).toEqual(new Set(['w', 'before', 'after', 'new', 'newer', false]))
+  })
+  it('finds the one change the server does not take in a few tries', async () => {
+    const [s, to] = [await device(), server()]
+    for (let i = 0; i < 100; i++) add(s, `n${i}`)
+    let asked = 0
+    to.refuse = (c) => (c.value === 'n70' ? 'not_yours' : undefined)
+    const send = to.send
+    to.send = async (list) => (asked++, send(list))
+    await connect(s, to).run()
+    expect(to.log).toHaveLength(299)
+    expect(asked).toBeLessThan(40)
+  })
 })

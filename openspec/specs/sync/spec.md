@@ -9,6 +9,18 @@ The same walls on every device, with or without a network.
 
 The app SHALL open and take every change without a network, keep them on the device, and send them when the network is back.
 
+A server that does not answer SHALL NOT keep the app waiting for more than a few seconds. Leaving the page SHALL keep what was done until that moment, the words in an open field too.
+
+#### Scenario: A silent server
+
+- **WHEN** the connection to the server is taken and nothing is said
+- **THEN** the app opens with what is on the device
+
+#### Scenario: The page goes while one writes
+
+- **WHEN** the page is closed in the middle of a note
+- **THEN** the words are there when it opens again
+
 #### Scenario: On the ferry
 
 - **WHEN** the person writes a note without a network, closes the app and opens it again
@@ -22,6 +34,24 @@ Changes to different things, or to different fields of one, SHALL both hold. Of 
 
 - **WHEN** one device moves a card while another writes in it
 - **THEN** the card has the new place and the new words on both
+
+### Requirement: Two people in one note
+
+When someone else changes a note while it is being written, what each of them wrote SHALL be kept: changes to different lines together, and both where they changed the same. Opening a note and changing nothing SHALL write nothing.
+
+#### Scenario: A list
+
+- **WHEN** one adds a line to a list while another ticks a box in it
+- **THEN** the list has the new line and the box ticked
+
+### Requirement: A server that lost something
+
+When the server does not have the last change a device saw, as after going back to a backup, the device SHALL take everything from it and send it everything it has itself.
+
+#### Scenario: Yesterday's backup
+
+- **WHEN** the server goes back to yesterday's backup and a device that was used today opens
+- **THEN** today's changes are on the server again
 
 ### Requirement: By itself
 

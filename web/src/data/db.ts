@@ -31,10 +31,36 @@ const answer = <T>(r: IDBRequest<T>) =>
     r.onerror = () => no(r.error)
   })
 
+export const LEFT = ' left by '
+/** What windows that are gone could not write to the database of this name (Store.leave). */
+export function leftBy(db: string): [string, Change[]][] {
+  try {
+    return Object.keys(localStorage)
+      .filter((name) => name.startsWith(db + LEFT))
+      .map((name) => [name, JSON.parse(localStorage.getItem(name)!) as Change[]])
+  } catch {
+    return [] // no storage
+  }
+}
+
 export class DB {
-  private constructor(private readonly db: IDBDatabase) {}
+  private constructor(
+    private db: IDBDatabase,
+    readonly name: string,
+  ) {
+    // Safari closes a database by itself at times, when the app was in the background.
+    db.onclose = () =>
+      void DB.connect(this.name).then(
+        (again) => (this.db = again),
+        () => {},
+      )
+  }
 
   static async open(name = 'wall'): Promise<DB> {
+    return new DB(await DB.connect(name), name)
+  }
+
+  private static async connect(name: string): Promise<IDBDatabase> {
     const r = indexedDB.open(name, 1)
     r.onupgradeneeded = () => {
       for (const [store, keyPath] of Object.entries(STORES))
@@ -42,7 +68,7 @@ export class DB {
     }
     const db = await answer(r)
     db.onversionchange = () => db.close()
-    return new DB(db)
+    return db
   }
 
   private tx(names: StoreName[], mode: IDBTransactionMode = 'readwrite') {
@@ -54,7 +80,7 @@ export class DB {
   }
 
   /** Keeps changes; those made here also wait for the server. */
-  async keep(changes: Change[], mine: boolean, seq?: number) {
+  async keep(changes: Change[], mine: boolean, upTo?: { seq: number; last: string }) {
     const tx = this.tx(['held', 'outbox', 'about'])
     const held = tx.objectStore('held')
     for (const c of changes) {
@@ -65,7 +91,7 @@ export class DB {
       }
       if (mine) tx.objectStore('outbox').add(c)
     }
-    if (seq !== undefined) tx.objectStore('about').put({ name: 'seq', value: seq })
+    if (upTo) for (const [name, value] of Object.entries(upTo)) tx.objectStore('about').put({ name, value })
     await done(tx)
   }
 
@@ -77,6 +103,16 @@ export class DB {
   async sent(changes: Sent[]) {
     const tx = this.tx(['outbox'])
     for (const c of changes) tx.objectStore('outbox').delete(c.n)
+    await done(tx)
+  }
+
+  /** Everything here waits for the server once more: it has lost some of it (Sync.pull). */
+  async sendAll() {
+    const tx = this.tx(['held', 'outbox'])
+    const all = tx.objectStore('held').getAll() as IDBRequest<Held[]>
+    all.onsuccess = () => {
+      for (const { key: _, seq: __, ...c } of all.result) tx.objectStore('outbox').add(c)
+    }
     await done(tx)
   }
 
@@ -139,6 +175,7 @@ export class DB {
     const tx = this.tx(names)
     for (const name of names) tx.objectStore(name).clear()
     await done(tx)
+    for (const [name] of leftBy(this.name)) localStorage.removeItem(name)
   }
 
   close() {

@@ -73,7 +73,8 @@ What an attacker could try, what stops them, the test that shows it, and what is
 
 - The cookie is `HttpOnly`, and `Secure` with the `__Host-` prefix over https. A session ends after 90 days without use;
   changing the password ends every other one.
-- Signing out deletes the walls and the pictures kept on the device (`scripts/e2e/app.mjs`).
+- Signing out deletes the walls and the pictures kept on the device (`scripts/e2e/app.mjs`), and what a page that was
+  closed left in `localStorage` (`web/src/data/data.test.ts`).
 
 ## Not defended
 

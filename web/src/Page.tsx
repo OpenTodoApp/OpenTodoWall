@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 import { linked, table } from './board/cards'
 import { contentOf } from './board/paint'
@@ -7,6 +7,7 @@ import { naturalWidth } from './board/table'
 import { headed, inside, reading, wordsOf } from './board/geometry'
 import { styleOf, toggleLine } from './board/text'
 import type { Card } from './data/model'
+import { merge } from './data/merge'
 import { about, aboutLine } from './data/files'
 import type { Pictures } from './data/pictures'
 import type { Store } from './data/store'
@@ -175,19 +176,7 @@ export function Page({
             }}
           />
         ) : writing === c.id ? (
-          <textarea
-            key={c.id}
-            className="card card-note"
-            autoFocus
-            dir="auto"
-            defaultValue={c.text}
-            rows={c.text.split('\n').length + 1}
-            onBlur={(e) => {
-              const text = e.target.value.trimEnd()
-              store.edit((d) => d.card(c.id, text.trim() ? { text } : { gone: true }))
-              setWriting(null)
-            }}
-          />
+          <NoteField key={c.id} id={c.id} store={store} onDone={() => setWriting(null)} />
         ) : (
           <Note
             key={c.id}
@@ -263,6 +252,42 @@ function TableCard({ card, readonly, onWrite }: { card: Card; readonly: boolean;
       ref={box}
       className={`card card-table${writing ? ' written' : ''}`}
       onClick={() => !readonly && setWriting(true)}
+    />
+  )
+}
+
+/** The words of a note while they are written. Leaving the page keeps them, and what someone else writes meanwhile stays. */
+function NoteField({ id, store, onDone }: { id: string; store: Store; onDone: () => void }) {
+  const field = useRef<HTMLTextAreaElement>(null)
+  const [first] = useState(() => store.state.cards.get(id)!.text)
+  const before = useRef(first)
+  const keep = useCallback(
+    (last: boolean) => {
+      const text = field.current!.value.trimEnd()
+      const now = (store.state.cards.get(id)?.text ?? '').trimEnd()
+      if (text.trim()) store.edit((d) => d.card(id, { text: merge(before.current.trimEnd(), text, now) }))
+      else if (last) store.edit((d) => d.card(id, { gone: true }))
+      before.current = text
+    },
+    [id, store],
+  )
+  useEffect(() => {
+    const leave = () => keep(false)
+    store.leaving.add(leave)
+    return () => void store.leaving.delete(leave)
+  }, [store, keep])
+  return (
+    <textarea
+      ref={field}
+      className="card card-note"
+      autoFocus
+      dir="auto"
+      defaultValue={first}
+      rows={first.split('\n').length + 1}
+      onBlur={() => {
+        keep(true)
+        onDone()
+      }}
     />
   )
 }

@@ -1,4 +1,5 @@
 import { newID } from '../data/clock'
+import { merge } from '../data/merge'
 import type { Card, Line } from '../data/model'
 import type { Pictures } from '../data/pictures'
 import type { Store } from '../data/store'
@@ -132,6 +133,8 @@ export class Board {
   private field: HTMLElement | null = null
   /** What is written in the field now. */
   private written = () => ''
+  /** And what was there before. */
+  private before = ''
   private readonly stops: (() => void)[] = []
   private readonly live: Source
 
@@ -185,7 +188,9 @@ export class Board {
       () => phone?.removeEventListener('resize', this.clear),
       () => night.removeEventListener('change', recolour),
       store.subscribe(() => this.changed()),
+      () => store.leaving.delete(this.save),
     )
+    store.leaving.add(this.save)
     this.resize()
   }
 
@@ -1109,6 +1114,7 @@ export class Board {
     if (this.cam.z < 0.55)
       this.look({ ...this.fitting(rectOf(c), 1), z: Math.max(0.55, Math.min(1, this.fitting(rectOf(c), 1).z)) })
     this.writing = id
+    this.before = c.type === 'wall' ? this.live.title(c.to) : c.text
     this.fresh = fresh
     this.frame()
     if (c.type === 'table') return this.editTable(c)
@@ -1199,25 +1205,39 @@ export class Board {
     const { field, writing } = this
     if (!field || !writing) return
     this.field = this.writing = null
-    const text = this.written().trimEnd().slice(0, 100_000)
+    const text = this.written()
     field.remove()
     const n = this.nodes.get(writing)
     n?.el.remove()
     this.nodes.delete(writing)
     const c = this.card(writing)
-    if (c) {
-      const empty = !text.replace(/^(# |- |\[.\] )/, '').trim()
-      this.store.edit((d) => {
-        if ((c.type === 'note' || c.type === 'table' || (c.type === 'task' && !c.task)) && empty)
-          d.card(c.id, { gone: true })
-        else if (empty) return
-        else if (c.type === 'wall') d.wall(c.to, { title: text.trim() })
-        else if (c.type === 'task') d.card(c.id, { text: text.replace(/\s+/g, ' ').trim().slice(0, 500) })
-        else d.card(c.id, { text })
-      }, this.fresh)
-    }
+    if (c) this.keep(c, text)
     this.repaint()
     this.onChange()
+  }
+
+  /** Keeps what is written so far, and goes on writing: the page may be gone in a moment. */
+  private save = () => {
+    const c = this.field && this.writing && this.card(this.writing)
+    if (!c || isEmpty(this.written()) || this.written() === this.before) return
+    this.keep(c, this.written())
+    this.before = this.written()
+    this.fresh = true // what follows is the same step
+  }
+
+  private keep(c: Card, written: string) {
+    let text = written.trimEnd().slice(0, 100_000)
+    if (text === this.before.trimEnd() && !isEmpty(text)) return // and what someone else wrote meanwhile stays
+    this.store.edit((d) => {
+      if (isEmpty(text)) {
+        if (c.type === 'note' || c.type === 'table' || (c.type === 'task' && !c.task)) d.card(c.id, { gone: true })
+      } else if (c.type === 'wall') d.wall(c.to, { title: text.trim() })
+      else if (c.type === 'task') d.card(c.id, { text: text.replace(/\s+/g, ' ').trim().slice(0, 500) })
+      else {
+        if (c.type === 'note' || c.type === 'table') text = merge(this.before.trimEnd(), text, c.text.trimEnd())
+        d.card(c.id, { text })
+      }
+    }, this.fresh)
   }
 
   setPen(on: boolean) {
@@ -1604,6 +1624,7 @@ function handle(name: string): HTMLElement {
 }
 
 const within = (a: Rect, b: Rect) => a.x >= b.x && a.y >= b.y && a.x + a.w <= b.x + b.w && a.y + a.h <= b.y + b.h
+const isEmpty = (text: string) => !text.replace(/^(# |- |\[.\] )/, '').trim()
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 const middle = (a: Point, b: Point): Point => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })
 const between = (a: Point, b: Point): Rect => ({

@@ -1,5 +1,6 @@
 import { Refusal, type API, type Onlooker } from '../api'
 import { newID } from './clock'
+import type { Change } from './model'
 import type { Store } from './store'
 
 export type SyncState = 'saved' | 'saving' | 'offline' | 'signed out'
@@ -22,6 +23,8 @@ export class Sync {
   /** This window, among those of everyone who is here. */
   readonly window = newID()
   private seq = 0
+  /** The change `seq` is the place of: the server tells by it whether it still has what this device saw. */
+  private last = ''
   private running: Promise<void> | null = null
   private again = false
   private retry: ReturnType<typeof setTimeout> | undefined
@@ -37,8 +40,10 @@ export class Sync {
 
   async start() {
     this.seq = (await this.store.db.about<number>('seq')) ?? 0
+    this.last = (await this.store.db.about<string>('last')) ?? ''
     this.store.onWrite = () => void this.run()
     addEventListener('online', this.wake)
+    addEventListener('pagehide', this.store.leave)
     document.addEventListener('visibilitychange', this.wake)
     this.listen()
     await this.run()
@@ -50,11 +55,13 @@ export class Sync {
     clearTimeout(this.retry)
     this.news?.close()
     removeEventListener('online', this.wake)
+    removeEventListener('pagehide', this.store.leave)
     document.removeEventListener('visibilitychange', this.wake)
   }
 
   private wake = () => {
     if (document.visibilityState === 'visible') void this.run()
+    else this.store.leave() // a phone closes apps in the background without another word
   }
 
   private listen() {
@@ -106,9 +113,16 @@ export class Sync {
       if (this.stopped) return
       if (e instanceof Refusal && ['signed_out', 'no_link'].includes(e.code)) return this.set('signed out')
       this.set('offline')
+      void this.persist()
       this.retry = setTimeout(() => void this.run(), this.wait)
       this.wait = Math.min(this.wait * 2, 60_000)
     }
+  }
+
+  /** Asks the browser not to clear what waits here for the server when it wants room. */
+  private async persist() {
+    if (!(await this.store.db.outbox(1)).length || (await navigator.storage?.persisted?.())) return
+    await navigator.storage?.persist?.()
   }
 
   private async push() {
@@ -138,6 +152,13 @@ export class Sync {
   }
 
   private async pushChanges() {
+    // No room on the device: what was done goes straight to the server.
+    while (this.store.broken && this.store.unkept.length) {
+      const batch = this.store.unkept.slice(0, BATCH)
+      await this.api.send(batch)
+      this.store.kept(batch)
+      this.store.tell()
+    }
     let most = BATCH
     for (;;) {
       let batch = await this.store.db.outbox(most)
@@ -148,24 +169,37 @@ export class Sync {
       try {
         await this.api.send(batch.map(({ n: _, ...c }) => c))
         await this.store.db.sent(batch)
-        most = BATCH
+        most = Math.min(BATCH, most * 2)
       } catch (e) {
         if (e instanceof Refusal && e.code === 'clock') await this.restamp()
         else if (!refused(e)) throw e
-        // One change the server cannot read must not hold back the others: they go one by one, without it.
-        else if (batch.length > 1) most = 1
+        // One change the server does not take must not hold back the others: it is looked for by halves.
+        else if (batch.length > 1) most = Math.ceil(batch.length / 2)
         else await this.store.db.sent(batch)
       }
     }
   }
 
+  private async reach(changes: Change[], seq: number, last: string) {
+    await this.store.db.keep(changes, false, { seq, last })
+    this.seq = seq
+    this.last = last
+  }
+
   private async pull() {
     for (let more = true; more;) {
-      const page = await this.api.changes(this.seq)
+      const page = await this.api.changes(this.seq, this.last)
+      if (page.again && this.seq) {
+        // The server went back to a backup. It begins again from what it has, and gets back what only devices have.
+        // A guest has nothing to give back: what they see is the owner's.
+        await this.reach([], 0, '')
+        if (!page.things) await this.store.db.sendAll()
+        this.again = true
+      }
       const last = page.seq ?? page.changes.at(-1)?.seq
       if (last !== undefined) {
-        await this.store.db.keep(page.changes, false, last)
-        this.seq = last
+        // What a guest gets is in no order: there is no last one to go by.
+        await this.reach(page.changes, last, (page.seq === undefined && page.changes.at(-1)?.id) || '')
         this.store.take(page.changes)
       }
       if (page.things) await this.store.keepOnly(page.things)

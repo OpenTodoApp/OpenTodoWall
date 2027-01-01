@@ -63,6 +63,9 @@ docker run --rm -v opentodowall_wall:/data alpine sh -c \
 docker compose start wall
 ```
 
+Each device that opens Wall after that gives the server what it has and the copy has not. A copy is therefore for a server that
+lost its data; to take back something that was done on a wall, use its [history](using.md).
+
 `docker volume ls` shows the name of the volume, if you changed the one of the Compose file. Devices that were
 signed in may have to sign in again.
 
