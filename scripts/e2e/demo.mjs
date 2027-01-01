@@ -1,6 +1,6 @@
 // Tries the public demo as a visitor does, on a computer and on a phone.
 //   make app
-import { revisit, HOME, start, watch } from './server.mjs'
+import { revisit, HOME, start, watch, hear } from './server.mjs'
 
 const shots = process.env.SHOTS
 let failed = 0
@@ -14,7 +14,7 @@ try {
   const visit = async (options, name) => {
     const page = await (await app.browser.newContext({ locale: 'en-GB', ...options })).newPage()
     page.setDefaultTimeout(8000)
-    page.on('pageerror', (e) => errors.push(e.message))
+    hear(page, errors)
     await watch(page)
     await page.goto(HOME)
     await page.getByRole('button', { name: 'Try the demo' }).waitFor()

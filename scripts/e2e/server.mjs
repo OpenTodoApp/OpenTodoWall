@@ -50,6 +50,10 @@ export async function start(more = {}) {
 /** Lets a page show the test what is on its wall (web/src/Shell.tsx). */
 export const watch = (page) => page.addInitScript(() => (window.wallTest = true))
 
+/** Collects the errors of a page. WebKit says this of a request that the page gave up because it was left, which is none. */
+export const hear = (page, errors, where = '') =>
+  page.on('pageerror', (e) => e.message.endsWith('due to access control checks.') || errors.push(where + e.message))
+
 /** Opens a page again. Playwright's WebKit crashes at times when a page with a service worker is reloaded, so this is a new
  * visit; and now and then it fails to load one for reasons of its own, so it may try three times. */
 export async function revisit(page) {

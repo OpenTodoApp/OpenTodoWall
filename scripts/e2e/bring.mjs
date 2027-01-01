@@ -4,7 +4,7 @@
 import { createServer } from 'node:http'
 import { readFileSync } from 'node:fs'
 import { addressWith, boardAt, read } from '../../extension/milanote.js'
-import { ENGINE, enter, HOME, revisit, start } from './server.mjs'
+import { ENGINE, enter, HOME, revisit, start, hear } from './server.mjs'
 
 const shots = process.env.SHOTS
 let failed = 0
@@ -57,7 +57,7 @@ try {
   const context = await app.browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: shots ? 2 : 1, ...(ENGINE === 'webkit' && { serviceWorkers: 'block' }) }) // behind a service worker page.route sees nothing there
   const page = await context.newPage()
   page.setDefaultTimeout(8000)
-  page.on('pageerror', (e) => errors.push(e.message))
+  hear(page, errors)
   const shot = async (p, name) => shots && (await p.waitForTimeout(700), await p.screenshot({ path: `${shots}/${name}.png` }))
   const cards = () => page.evaluate(() => window.store.cardsOf(window.board.wall))
 

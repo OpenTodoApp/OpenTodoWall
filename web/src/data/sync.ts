@@ -94,8 +94,7 @@ export class Sync {
   /** One exchange at a time; one asked for meanwhile follows it. */
   run(): Promise<void> {
     this.again = true
-    this.running ??= this.loop().finally(() => (this.running = null))
-    return this.running
+    return (this.running ??= this.loop())
   }
 
   private async loop() {
@@ -107,9 +106,12 @@ export class Sync {
         await this.push()
         await this.pull()
       }
+      // Before anything else may run: one asked for from here on starts a new exchange.
+      this.running = null
       this.wait = 2000
       this.set('saved')
     } catch (e) {
+      this.running = null
       if (this.stopped) return
       if (e instanceof Refusal && ['signed_out', 'no_link'].includes(e.code)) return this.set('signed out')
       this.set('offline')

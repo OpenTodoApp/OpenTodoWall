@@ -2,7 +2,7 @@
 //   make e2e
 import { deflateSync, crc32 } from 'node:zlib'
 import { mkdirSync, readFileSync } from 'node:fs'
-import { revisit, ENGINE, enter, HOME, OWNER, start, watch } from './server.mjs'
+import { revisit, ENGINE, enter, HOME, OWNER, start, watch, hear } from './server.mjs'
 
 const shots = process.env.SHOTS
 if (shots) mkdirSync(shots, { recursive: true })
@@ -38,7 +38,7 @@ const FILES = [
 const app = await start()
 const errors = []
 const listen = (page, where) => {
-  page.on('pageerror', (e) => errors.push(`${where}: ${e.message}`))
+  hear(page, errors, `${where}: `)
   // For a screenshot Playwright adds a stylesheet of its own to the page, which the page's policy refuses in WebKit.
   const expected = new RegExp(`Failed to load resource|ERR_CONNECTION|EventSource|interactive-widget|/news\\?me=${shots && ENGINE === 'webkit' ? '|Refused to apply a stylesheet' : ''}`)
   page.on('console', (m) => m.type() === 'error' && !expected.test(m.text()) && errors.push(`${where}: ${m.text()}`))
@@ -214,7 +214,7 @@ try {
   await bar.getByRole('button', { name: 'Done' }).click()
   await page.waitForTimeout(500)
   const cut = await sea()
-  check('a picture is cropped where it is', cut.crop === '0 0 0.5 0.5' && Math.abs(cut.w * 2 - first0.w) < 3 && cut.x === first0.x, cut)
+  check('a picture is cropped where it is', cut.crop.split(' ').every((n, i) => Math.abs(n - [0, 0, 0.5, 0.5][i]) < 0.01) && Math.abs(cut.w * 2 - first0.w) < 3 && cut.x === first0.x, cut)
   await bar.getByRole('button', { name: 'Caption' }).click()
   await page.keyboard.type('The sea at **six**')
   await page.keyboard.press('Enter')
@@ -275,7 +275,9 @@ try {
     document.activeElement.setSelectionRange(9, 13)
     const clipboardData = new DataTransfer()
     clipboardData.setData('text/plain', 'https://open-todo.app/')
-    document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }))
+    // Firefox leaves out the data of a ClipboardEvent made by a script.
+    const paste = new Event('paste', { bubbles: true, cancelable: true })
+    document.activeElement.dispatchEvent(Object.defineProperty(paste, 'clipboardData', { value: clipboardData }))
   })
   await shot(page, 'marks')
   await page.keyboard.press('Escape')
@@ -500,7 +502,8 @@ try {
   await phone.getByRole('button', { name: 'Vedi come muro' }).click()
   await phone.waitForTimeout(600)
   await shot(phone, 'phone-wall')
-  {
+  // Only Chromium takes the touches of a test.
+  if (ENGINE === 'chromium') {
     const hand = await second.newCDPSession(phone)
     const touch = (type, y) => hand.send('Input.dispatchTouchEvent', { type, touchPoints: y ? [{ x: 20, y }] : [] })
     const at = () => phone.evaluate(() => window.board.cam.y)

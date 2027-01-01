@@ -3,7 +3,7 @@
 import { createServer } from 'node:http'
 import { readFileSync } from 'node:fs'
 import { addressFor, originOf, pressed } from '../../extension/add.js'
-import { revisit, ENGINE, enter, HOME, start } from './server.mjs'
+import { revisit, ENGINE, enter, HOME, start, hear } from './server.mjs'
 
 const shots = process.env.SHOTS
 let failed = 0
@@ -64,7 +64,7 @@ try {
   const first = await app.browser.newContext({ viewport: { width: 1280, height: 800 }, locale: 'en-GB' })
   const page = await first.newPage()
   page.setDefaultTimeout(6000)
-  page.on('pageerror', (e) => errors.push(e.message))
+  hear(page, errors)
   const shot = async (p, name) => {
     if (!shots) return
     await p.waitForTimeout(350)
@@ -181,7 +181,7 @@ try {
 
   const phone = await (await app.browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, colorScheme: 'dark', locale: 'it-IT' })).newPage()
   phone.setDefaultTimeout(6000)
-  phone.on('pageerror', (e) => errors.push(e.message))
+  hear(phone, errors)
   await phone.addInitScript(() => (window.wallTest = true))
   await phone.goto(HOME)
   await phone.getByLabel('Indirizzo email').fill('ada@example.com')
@@ -189,7 +189,8 @@ try {
   await phone.keyboard.press('Enter')
   await phone.waitForFunction(() => window.board?.wall)
   await phone.getByRole('checkbox', { name: 'Order the lamps' }).click()
-  check('ticked on the phone, done in OpenTodo', await until(() => [...tasks.values()].find((t) => t.title === 'Order the lamps').completed_at))
+  check('ticked on the phone, done in OpenTodo', await until(() => [...tasks.values()].find((t) => t.title === 'Order the lamps').completed_at),
+    { tasks: [...tasks.values()].filter((t) => t.title === 'Order the lamps'), phone: await phone.evaluate(() => [...window.store.state.cards.values()].filter((c) => c.text === 'Order the lamps').map((c) => [c.done, c.task, window.store.state.at(c.id, 'done')])) })
   await shot(phone, 'family-phone')
   await phone.getByRole('button', { name: 'Muri' }).first().click()
   await shot(phone, 'family-phone-side')
