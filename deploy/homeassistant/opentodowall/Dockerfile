@@ -3,6 +3,8 @@
 FROM ghcr.io/opentodoapp/opentodowall:0.1.0 AS app
 
 FROM ghcr.io/home-assistant/base:3.24
+# The system packages' fixes since the base image was built.
+RUN apk upgrade --no-cache
 COPY --from=app /opentodowall /usr/bin/opentodowall
 COPY run.sh /run.sh
 ENV OTW_ADDR=:8080 OTW_DATA_DIR=/data

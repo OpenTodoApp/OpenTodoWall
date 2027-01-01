@@ -50,5 +50,5 @@ What is defended, how, the test behind each claim and what is not defended: the 
 ## Checks
 
 On every pull request: `go vet`, staticcheck, govulncheck and the tests with the race detector (`scripts/check-go.sh`), the
-web checks, the app used in a browser on two devices, and the image started read-only. Dependabot proposes updates
-weekly, after a 7-day cooldown.
+web checks, `npm audit` of what ships when the packages change, the app used in a browser on two devices, and the image
+scanned for known vulnerabilities and started read-only. Dependabot proposes updates weekly, after a 7-day cooldown.
