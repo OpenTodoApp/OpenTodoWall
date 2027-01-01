@@ -379,15 +379,21 @@ type guestPage struct {
 	Seq     int64          `json:"seq"`
 	// Things is everything there is to see, when something may have gone out of sight: the app forgets the rest.
 	Things []string `json:"things,omitempty"`
+	// Again says that the device saw more than there is, as the server went back to a backup.
+	Again bool `json:"again,omitempty"`
 }
 
 // since is what a link shows that changed after seq. Whose link a change came through is not said.
 func (x *index) since(root string, seq int64) guestPage {
 	x.mu.RLock()
 	defer x.mu.RUnlock()
+	again := seq > x.seq
+	if again {
+		seq = 0
+	}
 	in := x.reach(root, seq)
-	page := guestPage{Changes: []store.Change{}, Seq: x.seq}
-	left := false
+	page := guestPage{Changes: []store.Change{}, Seq: x.seq, Again: again}
+	left := again
 	for _, e := range x.all {
 		fresh, there := in[e.id]
 		if !there {
@@ -466,7 +472,7 @@ func (x *index) allow(h *store.Share, list []store.Change) ([]store.Change, erro
 			ok = ok && (c.Field != "card" && c.Field != "wall" || reaches(text))
 			ok = ok && (c.Field != "by" || utf8.RuneCountInString(text) <= 60)
 		case "wall":
-			ok = ok && (c.Entity != h.Wall || c.Field != "gone") // the wall shared is the owner's to delete
+			ok = ok && (c.Entity != h.Wall || c.Field != "gone") && c.Field != "pinned" // the wall shared is the owner's to delete, and to pin
 		case "card", "line":
 			switch c.Field {
 			case "wall":

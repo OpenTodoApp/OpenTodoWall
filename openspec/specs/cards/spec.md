@@ -37,6 +37,20 @@ A card added without pointing at a place SHALL go to the free place nearest to t
 - **WHEN** the person presses a box
 - **THEN** the line is struck through, on every device
 
+### Requirement: Marks in words
+
+In a note `**words**` SHALL be bold, `*words*` italic, `~~words~~` struck through, and `[words](address)` a link; addresses on their own SHALL be links. Marks that enclose nothing, or stand in a word, SHALL be shown as written, as SHALL a mark after a backslash. Keys and a bar over the note SHALL write them, and the browser's undo take them back. An address pasted on selected words SHALL become their link, and words copied from a page SHALL keep these looks. The wall, the page, the canvas and an exported picture SHALL show the same. A link SHALL only lead to `http`, `https` or `mailto`.
+
+#### Scenario: Bold
+
+- **WHEN** the person selects a word and presses ⌘B
+- **THEN** it is bold once the note is closed, and pressing it again takes the mark away
+
+#### Scenario: Not a mark
+
+- **WHEN** a note says `2 * 3 * 4` or `snake_case_name`
+- **THEN** it is shown so
+
 ### Requirement: Sections move together
 
 What lies in a section SHALL move with it.
@@ -45,6 +59,62 @@ What lies in a section SHALL move with it.
 
 - **WHEN** the person drags a section by its name
 - **THEN** the cards in it keep their places in it
+
+### Requirement: Columns
+
+A section MAY be a column: its cards SHALL stand one under the other, as wide as it, and it SHALL be as tall as they need. A card dropped, written or pasted in it SHALL take the place it is dropped at, or the one after the card selected, and the others SHALL make room while it is held over them. Growing, shrinking, moving or deleting a card SHALL move those under it, in the same step. A section SHALL become a column and a column a section, with its cards.
+
+#### Scenario: Another order
+
+- **WHEN** the person drags a card between two cards of a column
+- **THEN** the cards under it move down, and one undo puts all of them back
+
+#### Scenario: From column to column
+
+- **WHEN** the person drags a card from a column to another
+- **THEN** the first closes the gap, and the second makes room
+
+#### Scenario: A note gets longer
+
+- **WHEN** the person writes another line in a card of a column
+- **THEN** the cards under it move down while they write
+
+### Requirement: Pictures up close
+
+A picture SHALL be cropped on the wall, with the whole of it around the frame, and the file SHALL stay whole: cropping again shows all of it. A picture MAY have words under it, which its card grows for. Pressing the space bar, or twice on a picture, SHALL show it as large as the window, in the part that was kept, with the other pictures of the wall one step away in reading order.
+
+#### Scenario: Crop
+
+- **WHEN** the person moves a corner of the frame and presses Done
+- **THEN** the card shows only that part, where it was on the wall, on every device
+
+#### Scenario: One after another
+
+- **WHEN** a picture is shown large and the person presses the right arrow, or swipes
+- **THEN** the next one is shown, and closing it leaves that one selected on the wall
+
+### Requirement: Arranging
+
+Cards chosen SHALL be lined up by an edge or their middles, or spread with the same room between them; a section takes along what is in it. Cards SHALL be put in front of the others or behind them. A locked card SHALL stay where and as it is: it is not moved, resized, written, tidied or deleted, and dragging over it is as dragging over the wall. A press SHALL select it, to unlock it. A section that is moved takes its locked cards along.
+
+#### Scenario: The same room
+
+- **WHEN** three pictures are chosen and the person presses "Same room across"
+- **THEN** the outer two stay and the middle one stands halfway between their edges, and one undo puts it back
+
+#### Scenario: A background
+
+- **WHEN** a picture is put behind and locked, and the person drags over it
+- **THEN** the cards on it are selected, and the picture stays
+
+### Requirement: Drawing
+
+A drawing SHALL be made with one of six colours and three widths, or with a highlighter that leaves what is under it readable, and its colour SHALL be changed later. The eraser SHALL take away whole lines it passes over, all that one movement touched in one step. A drawing SHALL be pressed on its lines only, so that what it goes around can be reached. Once a pen was used, a finger SHALL move the wall while drawing.
+
+#### Scenario: A circle around a note
+
+- **WHEN** the person draws a circle around a note and then presses the note
+- **THEN** the note is selected, not the circle
 
 ### Requirement: Tidy up
 

@@ -221,6 +221,18 @@ func TestTaskMadeOnAWall(t *testing.T) {
 	}
 }
 
+func TestTaskTickedRightAfterItWasMade(t *testing.T) {
+	r, o := linkedRig(t)
+	r.write("card1", map[string]any{"type": "task", "wall": "wall1", "gone": false, "text": "Call the carpenter"})
+	r.compare()
+	r.write("card1", map[string]any{"done": true})
+	r.compare()
+	r.says("card1", "done", "true")
+	if o.get("task-1", "completed_at") == nil {
+		t.Fatal("the tick was taken back")
+	}
+}
+
 func TestTaskAndCardAgree(t *testing.T) {
 	r, o := linkedRig(t)
 	o.set("t1", map[string]any{"title": "Buy paint"})

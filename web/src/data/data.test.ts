@@ -2,6 +2,7 @@ import 'fake-indexeddb/auto'
 import { createHash } from 'node:crypto'
 import { describe, expect, it, vi } from 'vitest'
 import { Refusal, type API, type Page } from '../api'
+import { matching } from '../find'
 import { moments, stateAt } from '../history'
 import { Clock, timeOf } from './clock'
 import { DB } from './db'
@@ -23,8 +24,10 @@ function server() {
     log,
     sent,
     status: async () => ({ version: '', setup: false, now: 5_000 }),
-    changes: async (after: number): Promise<Page> => {
+    changes: async (after: number, last = ''): Promise<Page> => {
       if (fake.down) throw new Refusal('offline')
+      if (after && log[after - 1]?.id !== (last || log[after - 1]?.id || ' '))
+        return { ...(await fake.changes(0)), again: true }
       return { changes: log.filter((c) => c.seq! > after).slice(0, 3), more: log.length - after > 3 }
     },
     send: async (changes: Change[]) => {
@@ -43,6 +46,64 @@ function server() {
 }
 const connect = (store: Store, to: ReturnType<typeof server>) => new Sync(store, to as unknown as API)
 const texts = (s: Store) => s.cardsOf('w').map((c) => c.text)
+
+describe('the walls', () => {
+  it('come pinned first, then the last worked on, with what was done on the walls in them', () => {
+    const state = (at: number) => (entity: string, kind: Change['kind'], fields: object) =>
+      Object.entries(fields).map(
+        ([field, value]) =>
+          ({
+            id: `${entity}${field}${at}`,
+            kind,
+            entity,
+            field,
+            value,
+            at: `${1e12 + at}-0000-x`,
+            step: 's',
+          }) as Change,
+      )
+    const store = new Store({} as DB, new Clock('x'))
+    store.take([
+      ...state(1)('old', 'wall', { title: 'Old' }),
+      ...state(1)('inner', 'wall', { title: 'Inner' }),
+      ...state(1)('door', 'card', { type: 'wall', wall: 'old', to: 'inner' }),
+      ...state(5)('new', 'wall', { title: 'New' }),
+      ...state(2)('last', 'wall', { title: 'Last' }),
+    ])
+    const order = (inner = false) =>
+      store
+        .recent(inner)
+        .map((r) => r.wall.id)
+        .join()
+    expect(order()).toBe('new,last,old')
+    store.take(state(9)('note', 'card', { wall: 'inner', text: 'x' }))
+    expect(order()).toBe('old,new,last')
+    expect(order(true)).toBe('old,inner,new,last')
+    store.take(state(10)('last', 'wall', { pinned: true }))
+    expect(order()).toBe('last,old,new')
+    expect(store.recent()[0]!.at).toBe(1e12 + 2)
+    expect(matching(['Kitchen table', 'Table', 'Stable'], 'tab', (n) => n)).toEqual(['Table', 'Kitchen table'])
+  })
+})
+
+describe('a copy of a wall', () => {
+  it('goes with an undo, with all that is on it, and comes back with a redo', async () => {
+    const store = await device()
+    let [wall, copy] = ['', '']
+    store.edit((d) => {
+      wall = d.add('wall', { title: 'Plan' })
+      const [a, b] = [d.add('card', { wall, text: 'a' }), d.add('card', { wall, text: 'b' })]
+      d.add('line', { wall, a, b })
+    })
+    store.edit((d) => (copy = store.copyWall(d, wall)))
+    const there = () => [store.isOpen(copy), store.cardsOf(copy).length, store.linesOf(copy).length]
+    expect(there()).toEqual([true, 2, 1])
+    store.undo()
+    expect(there()).toEqual([false, 0, 0])
+    store.redo()
+    expect(there()).toEqual([true, 2, 1])
+  })
+})
 
 describe('the clock', () => {
   it('never gives a stamp twice, nor one before the last, even when the time goes back', () => {
@@ -251,4 +312,81 @@ it('makes the same fingerprint as everyone else', () => {
     const bytes = new Uint8Array(n).map((_, i) => i * 7)
     expect(Buffer.from(digest(bytes)).toString('hex')).toBe(createHash('sha256').update(bytes).digest('hex'))
   }
+})
+
+describe('what is not lost', () => {
+  const add = (s: Store, text: string) => s.edit((d) => d.add('card', { wall: 'w', text }))
+
+  it('is there after the page went before the database had it', async () => {
+    const db = await DB.open(`wall-${names++}`)
+    const s = await Store.open(db)
+    const words = { text: 'typed' }
+    s.leaving.add(() => add(s, words.text))
+    vi.spyOn(db, 'keep').mockReturnValue(new Promise(() => {})) // never done
+    add(s, 'moved')
+    await vi.waitFor(() => expect(db.keep).toHaveBeenCalled())
+    s.leave()
+    await new Promise((ok) => setTimeout(ok))
+    vi.restoreAllMocks()
+    const next = await Store.open(db)
+    expect(texts(next).sort()).toEqual(['moved', 'typed'])
+    expect(await db.outbox(100)).toHaveLength(6)
+    expect(Object.keys(localStorage)).toEqual([])
+  })
+  it('goes with the person who signs out', async () => {
+    const db = await DB.open(`wall-${names++}`)
+    const s = await Store.open(db)
+    vi.spyOn(db, 'keep').mockReturnValue(new Promise(() => {}))
+    add(s, 'mine')
+    await vi.waitFor(() => expect(db.keep).toHaveBeenCalled())
+    s.leave()
+    vi.restoreAllMocks()
+    await db.clear()
+    expect(texts(await Store.open(db))).toEqual([])
+  })
+  it('goes straight to the server when the device has no room', async () => {
+    const [s, to] = [await device(), server()]
+    vi.spyOn(s.db, 'keep').mockRejectedValue(new DOMException('full', 'QuotaExceededError'))
+    add(s, 'no room')
+    await s.settled()
+    expect(s.broken).toBe(true)
+    await connect(s, to)
+      .run()
+      .catch(() => {})
+    expect(to.log.map((c) => c.value)).toContain('no room')
+    expect(s.broken).toBe(false)
+    vi.restoreAllMocks()
+  })
+  it('comes back to a server that went back to a backup', async () => {
+    const [a, b, to] = [await device(), await device(), server()]
+    const [one, two] = [connect(a, to), connect(b, to)]
+    add(a, 'before')
+    await one.run()
+    const backup = to.log.slice()
+    add(a, 'after')
+    await one.run()
+    await two.run()
+    to.log.splice(0, Infinity, ...backup)
+    // So much was written since that the places in the log are taken again.
+    const c = await device()
+    add(c, 'new')
+    add(c, 'newer')
+    await connect(c, to).run()
+    await two.run()
+    await one.run()
+    await two.run()
+    for (const s of [a, b]) expect(texts(s).sort()).toEqual(['after', 'before', 'new', 'newer'])
+    expect(new Set(to.log.map((o) => o.value))).toEqual(new Set(['w', 'before', 'after', 'new', 'newer', false]))
+  })
+  it('finds the one change the server does not take in a few tries', async () => {
+    const [s, to] = [await device(), server()]
+    for (let i = 0; i < 100; i++) add(s, `n${i}`)
+    let asked = 0
+    to.refuse = (c) => (c.value === 'n70' ? 'not_yours' : undefined)
+    const send = to.send
+    to.send = async (list) => (asked++, send(list))
+    await connect(s, to).run()
+    expect(to.log).toHaveLength(299)
+    expect(asked).toBeLessThan(40)
+  })
 })

@@ -1,6 +1,6 @@
 // A wall shared with people without an account: looking, commenting, editing, seeing one another, and presenting.
 //   make app
-import { enter, HOME, start, watch } from './server.mjs'
+import { enter, HOME, start, watch, hear } from './server.mjs'
 
 const shots = process.env.SHOTS
 let failed = 0
@@ -14,7 +14,7 @@ const open = async (options = {}) => {
   const context = await app.browser.newContext({ viewport: { width: 1280, height: 800 }, locale: 'en-GB', ...options })
   const page = await context.newPage()
   page.setDefaultTimeout(6000)
-  page.on('pageerror', (e) => errors.push(e.message))
+  hear(page, errors)
   await watch(page)
   return page
 }

@@ -93,6 +93,7 @@ var migrations = []string{
 	   sent INTEGER NOT NULL -- bytes of pictures that came through it
 	 ) STRICT;
 	 ALTER TABLE changes ADD COLUMN share TEXT NOT NULL DEFAULT ''; -- the link a change came through`,
+	`ALTER TABLE tokens ADD COLUMN phone INTEGER NOT NULL DEFAULT 0; -- 1 for a phone app's key, which can only add`,
 }
 
 // File is the name of the database file in the data folder.
@@ -108,8 +109,9 @@ func Open(ctx context.Context, dir string) (*Store, error) {
 	}
 	path := filepath.Join(dir, File)
 	file := "file:" + (&url.URL{Path: path}).EscapedPath() + "?"
-	// temp_store(MEMORY): the image is read-only, so there is no temp folder. synchronous(NORMAL) is safe with WAL.
-	write := url.Values{"_pragma": {"busy_timeout(5000)", "foreign_keys(1)", "journal_mode(WAL)", "synchronous(NORMAL)", "temp_store(MEMORY)"}, "_txlock": {"immediate"}}
+	// temp_store(MEMORY): the image is read-only, so there is no temp folder. synchronous(FULL): a device forgets that a
+	// change waits once it was told that it is here, so it must be, even when the power goes.
+	write := url.Values{"_pragma": {"busy_timeout(5000)", "foreign_keys(1)", "journal_mode(WAL)", "synchronous(FULL)", "temp_store(MEMORY)"}, "_txlock": {"immediate"}}
 	db, err := sql.Open("sqlite", file+write.Encode())
 	if err != nil {
 		return nil, err

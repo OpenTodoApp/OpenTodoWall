@@ -30,6 +30,11 @@
   --color-paper-blue: light-dark(oklch(0.915 0.035 252), oklch(0.34 0.06 254));
   --color-paper-green: light-dark(oklch(0.925 0.04 155), oklch(0.36 0.055 160));
   --color-paper-pink: light-dark(oklch(0.925 0.035 12), oklch(0.37 0.055 8));
+  --color-ink-red: light-dark(oklch(0.58 0.19 27), oklch(0.7 0.17 25));
+  --color-ink-orange: light-dark(oklch(0.7 0.16 62), oklch(0.79 0.15 70));
+  --color-ink-green: light-dark(oklch(0.58 0.13 155), oklch(0.75 0.15 158));
+  --color-ink-blue: light-dark(oklch(0.55 0.16 256), oklch(0.72 0.13 252));
+  --color-ink-purple: light-dark(oklch(0.55 0.17 300), oklch(0.73 0.14 300));
   --color-coffee: oklch(0.9 0.19 100);
   --color-on-coffee: oklch(0.17 0.0447 282.6);
   --color-shade: oklch(0 0 0 / 0.55);
@@ -176,6 +181,14 @@ p {
   gap: 7px;
   font-weight: 500;
   white-space: nowrap;
+}
+.button {
+  transition:
+    background 0.12s,
+    scale 0.12s;
+}
+.button:active:not(:disabled) {
+  scale: 0.96;
 }
 .button:hover {
   background: var(--color-hover);
@@ -625,6 +638,35 @@ dialog.panel small {
 .card-wall {
   overflow: hidden;
 }
+.card-image {
+  display: flex;
+  flex-direction: column;
+}
+.shot {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.card-image:has(.caption, .field-caption, figcaption) {
+  background-color: var(--color-surface) !important;
+}
+.caption {
+  position: relative;
+  flex: none;
+}
+.caption .line,
+.field.field-caption {
+  font: 400 13px/19px var(--font);
+}
+.field.field-caption {
+  z-index: 1;
+  padding: 9px 12px;
+  background: var(--color-surface);
+}
+.card-image.writing .caption {
+  visibility: hidden;
+}
 .card-image img {
   display: block;
   width: 100%;
@@ -658,10 +700,45 @@ dialog.panel small {
   height: 100%;
   overflow: visible;
   fill: none;
-  stroke: currentColor;
+  stroke: var(--ink, currentColor);
   stroke-width: 4;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+.ink-red {
+  --ink: var(--color-ink-red);
+}
+.ink-orange {
+  --ink: var(--color-ink-orange);
+}
+.ink-green {
+  --ink: var(--color-ink-green);
+}
+.ink-blue {
+  --ink: var(--color-ink-blue);
+}
+.ink-purple {
+  --ink: var(--color-ink-purple);
+}
+.stroke-fine svg {
+  stroke-width: 2;
+}
+.stroke-broad svg {
+  stroke-width: 9;
+}
+.stroke-marker svg {
+  stroke-width: 22;
+  opacity: 0.4;
+}
+.card.rubbed {
+  opacity: 0.2;
+}
+.dot.ink {
+  background: var(--ink, var(--color-default));
+}
+/* A line as wide as what it draws, on the button that takes it */
+.pens [style*='--wide'] .icon {
+  stroke-width: var(--wide);
 }
 .card-wall {
   background: var(--color-wall);
@@ -779,6 +856,15 @@ dialog.panel small {
   color: var(--color-muted);
   text-decoration: line-through;
 }
+.line strong {
+  font-weight: 680;
+}
+.line-heading strong {
+  font-weight: 820;
+}
+.big .line-heading strong {
+  font-weight: 890;
+}
 .big .line-text {
   font: 400 20px/30px var(--font);
   color: var(--color-muted);
@@ -826,6 +912,21 @@ dialog.panel small {
 }
 .tick[aria-checked='true'] .icon {
   opacity: 1;
+}
+/* On the page */
+.written-note {
+  display: grid;
+  gap: 8px;
+}
+.written-note .marks {
+  position: sticky;
+  z-index: 2;
+  top: 64px;
+  justify-self: start;
+  max-width: 100%;
+}
+.written-note textarea {
+  field-sizing: content;
 }
 .card.writing {
   z-index: 100001 !important;
@@ -952,6 +1053,225 @@ dialog.panel small {
   color: inherit;
 }
 
+/* Cropping */
+.crop {
+  position: absolute;
+  z-index: 200000;
+  cursor: move;
+  touch-action: none;
+  border-radius: 4px;
+}
+.card.cropping {
+  visibility: hidden;
+}
+.crop > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.crop-shade {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.crop-hole,
+.crop-frame {
+  position: absolute;
+}
+.crop-hole {
+  box-shadow: 0 0 0 99999px rgb(0 0 0 / 0.55);
+}
+.crop-frame {
+  --px: calc(1px / var(--z));
+  outline: calc(2 * var(--px)) solid #fff;
+  /* The thirds */
+  background:
+    linear-gradient(rgb(255 255 255 / 0.45) 0 0) 33.33% 0 / var(--px) 100%,
+    linear-gradient(rgb(255 255 255 / 0.45) 0 0) 66.66% 0 / var(--px) 100%,
+    linear-gradient(rgb(255 255 255 / 0.45) 0 0) 0 33.33% / 100% var(--px),
+    linear-gradient(rgb(255 255 255 / 0.45) 0 0) 0 66.66% / 100% var(--px);
+  background-repeat: no-repeat;
+}
+.crop-handle {
+  --size: calc(28 * var(--px));
+  position: absolute;
+  width: var(--size);
+  height: var(--size);
+  translate: -50% -50%;
+}
+.crop-handle::after {
+  content: '';
+  position: absolute;
+  inset: calc(8 * var(--px));
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 calc(3 * var(--px)) rgb(0 0 0 / 0.5);
+}
+.crop-nw,
+.crop-n,
+.crop-ne {
+  top: 0;
+}
+.crop-sw,
+.crop-s,
+.crop-se {
+  top: 100%;
+}
+.crop-w,
+.crop-e {
+  top: 50%;
+}
+.crop-nw,
+.crop-w,
+.crop-sw {
+  left: 0;
+}
+.crop-ne,
+.crop-e,
+.crop-se {
+  left: 100%;
+}
+.crop-n,
+.crop-s {
+  left: 50%;
+  cursor: ns-resize;
+}
+.crop-w,
+.crop-e {
+  cursor: ew-resize;
+}
+.crop-nw,
+.crop-se {
+  cursor: nwse-resize;
+}
+.crop-ne,
+.crop-sw {
+  cursor: nesw-resize;
+}
+
+/* A picture as large as the window: always dark, as a room where one looks at pictures */
+.look {
+  color-scheme: dark;
+  color: #fff;
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  overflow: hidden;
+  outline: 0;
+}
+.look::backdrop {
+  background: rgb(8 10 16 / 0.94);
+  animation: appear 0.25s;
+}
+.look > :not(.strip) {
+  animation: appear 0.3s;
+}
+.look.leaving::backdrop {
+  background: none;
+  transition: background 0.2s;
+}
+.look.leaving > :not(.strip) {
+  opacity: 0;
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+.look .strip {
+  display: flex;
+  height: 100%;
+  overflow: auto hidden;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  outline: 0;
+}
+.slide {
+  flex: none;
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  container-type: size;
+  overflow: hidden;
+}
+.looked {
+  position: relative;
+  overflow: hidden;
+  width: min(100cqw - 32px, (100cqh - 128px) * var(--ratio));
+  aspect-ratio: var(--ratio);
+  border-radius: 4px;
+  cursor: zoom-in;
+  transform-origin: 0 0;
+}
+.looked img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.slide.near {
+  overflow: auto;
+  place-items: safe center;
+}
+.near .looked {
+  width: calc(min(100cqw - 32px, (100cqh - 128px) * var(--ratio)) * 2.5);
+  cursor: zoom-out;
+}
+.look header {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: calc(8px + env(safe-area-inset-top)) 12px 8px 20px;
+}
+.look header p {
+  flex: 1;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 560;
+}
+.look small {
+  color: rgb(255 255 255 / 0.65);
+  font-variant-numeric: tabular-nums;
+  margin-inline-end: 6px;
+}
+.look .before,
+.look .after {
+  position: absolute;
+  top: calc(50% - 22px);
+  width: 44px;
+  height: 44px;
+  justify-content: center;
+  border-radius: 50%;
+  background: rgb(30 34 44 / 0.7);
+}
+.look .before {
+  left: 16px;
+}
+.look .after {
+  right: 16px;
+}
+@media (pointer: coarse) {
+  .look .before,
+  .look .after {
+    display: none;
+  }
+}
+
 /* What floats over the wall */
 .float {
   display: flex;
@@ -1045,6 +1365,11 @@ dialog.panel small {
   translate: -50%;
   max-width: calc(100% - 16px);
 }
+.tools.pens {
+  width: max-content;
+  flex-wrap: wrap;
+  justify-content: center;
+}
 .zoom {
   position: absolute;
   z-index: 3;
@@ -1126,22 +1451,42 @@ dialog.panel small {
 }
 .find ul {
   width: 100%;
-  max-height: min(290px, 40vh);
+  max-height: min(430px, 50dvh);
   overflow: auto;
+  overscroll-behavior: contain;
   border-top: 1px solid var(--color-line);
   padding-top: 5px;
 }
-.find li button {
+.find li {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 11px;
-  width: 100%;
-  min-height: 44px;
-  padding: 4px 9px;
+  min-height: 42px;
+  padding: 3px 9px 3px 5px;
   border-radius: 9px;
+  cursor: pointer;
 }
-.find li button:hover {
+.find li[aria-selected='true'] {
   background: var(--color-hover);
+}
+.find li.first {
+  margin-top: 11px;
+}
+.find li.first::before {
+  content: '';
+  position: absolute;
+  inset: -6px 0 auto;
+  border-top: 1px solid var(--color-line);
+}
+.find li kbd {
+  min-width: 22px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  font: 12px var(--font);
+  text-align: center;
+  color: var(--color-muted);
+  background: var(--color-selected);
 }
 .find li :is(img, .icon) {
   width: 34px;
@@ -1165,6 +1510,164 @@ dialog.panel small {
 }
 .nothing {
   padding: 9px;
+}
+
+/* What comes over the wall comes from where it was asked for. */
+.find,
+.top .menu,
+.tile .menu,
+.line-bar,
+.toast,
+dialog.panel[open] {
+  animation: come 0.16s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.top .menu {
+  transform-origin: top right;
+}
+.tile .menu {
+  transform-origin: bottom right;
+}
+dialog.panel[open]::backdrop,
+.veil {
+  animation: appear 0.16s;
+}
+.on-phone .side {
+  animation: slide 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes come {
+  from {
+    opacity: 0;
+    scale: 0.96;
+  }
+}
+@keyframes slide {
+  from {
+    translate: -100%;
+  }
+}
+
+/* All the walls */
+.home {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0 max(28px, 50% - 620px) 60px;
+  background: var(--color-wall);
+}
+.home > header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-inline: -8px;
+  padding: 16px 0 14px;
+  background: linear-gradient(var(--color-wall) 75%, transparent);
+}
+.home h1 {
+  flex: 1;
+  margin: 0;
+  padding-inline-start: 6px;
+  font-size: 24px;
+  font-weight: 680;
+  letter-spacing: -0.02em;
+}
+.home > ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(250px, 42%), 1fr));
+  gap: 26px 22px;
+}
+.tile {
+  position: relative;
+}
+.tile .open {
+  display: grid;
+  width: 100%;
+  text-align: start;
+}
+.tile canvas {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  margin-bottom: 9px;
+  border-radius: 12px;
+  background: var(--color-side);
+  outline: 1px solid var(--color-line);
+  outline-offset: -1px;
+  box-shadow: var(--shadow);
+  transition:
+    box-shadow 0.18s,
+    translate 0.18s;
+}
+@media (hover: none) {
+  .find li kbd {
+    display: none;
+  }
+}
+.tile > .more .icon {
+  stroke-width: 3;
+}
+.tile .open:hover canvas {
+  box-shadow: var(--lift);
+  translate: 0 -2px;
+}
+.tile :is(b, small) {
+  overflow: hidden;
+  padding-inline: 2px 34px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tile b {
+  font-weight: 600;
+}
+.tile small {
+  color: var(--color-muted);
+}
+.tile b .icon {
+  width: 15px;
+  height: 15px;
+  margin: 0 5px 2px 0;
+  vertical-align: middle;
+  fill: currentcolor;
+  color: var(--color-accent-text);
+}
+.tile > .more {
+  position: absolute;
+  right: -4px;
+  bottom: 3px;
+  color: var(--color-muted);
+}
+@media (hover: hover) {
+  .tile:not(:hover, :focus-within) > .more {
+    opacity: 0;
+  }
+}
+.tile .menu {
+  top: auto;
+  right: -4px;
+  bottom: 44px;
+  z-index: 3;
+}
+.stage {
+  view-transition-name: wall;
+}
+.shell:is(.as-page, :has(.home)) .stage {
+  view-transition-name: none;
+}
+::view-transition-group(wall) {
+  animation-duration: 0.34s;
+  animation-timing-function: cubic-bezier(0.3, 0.7, 0.1, 1);
+}
+::view-transition-image-pair(wall) {
+  overflow: hidden;
+}
+::view-transition-old(wall),
+::view-transition-new(wall) {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 .shelf {
   width: 286px;
@@ -1601,8 +2104,10 @@ dialog.panel small {
   display: block;
   width: 100%;
   margin-bottom: 10px;
+}
+.page.many .card:not(.card-image) {
   content-visibility: auto;
-  contain-intrinsic-size: auto 160px;
+  contain-intrinsic-size: auto 60px;
 }
 .page .bricks {
   display: flex;
@@ -1614,6 +2119,20 @@ dialog.panel small {
 }
 .page .card-image img {
   height: 100%;
+}
+.page .card-image {
+  margin: 0;
+  padding: 0;
+}
+.page .card-image .shot {
+  display: block;
+  width: 100%;
+  flex: none;
+}
+figcaption {
+  padding: 9px 12px;
+  font-size: 14px;
+  text-align: start;
 }
 .page .card-task,
 .page .card-note {

@@ -1,3 +1,4 @@
+import { HEX, INKS, STROKES } from '../board/ink'
 import { pastedTable } from '../board/table'
 import { newPlanned, isWeb, paperOf, type Piece, type PlannedWall } from './plan'
 import { plain } from './words'
@@ -57,10 +58,15 @@ function pieceOf(n: Record<string, unknown>, color: string, fileOf: FileOf): Par
   if ('file' in file) return { type: 'file', file: file.file, text: lastOf(path).replace(/^[0-9a-f]{8} /, '') }
   if ('ink' in file) {
     // A drawing Wall wrote (export.ts)
-    const [, size, line] =
-      /^<svg [^>]*viewBox="0 0 ([\d.]+ [\d.]+)"><path d="([MLQ\d. -]+)" fill="none"[^>]*\/><\/svg>$/.exec(file.ink) ??
-      []
-    if (size && line) return { type: 'ink', path: line, size }
+    const [, size, line, hex, wide] =
+      /^<svg [^>]*viewBox="0 0 ([\d.]+ [\d.]+)"><path d="([MLQ\d. -]+)" fill="none"(?: stroke="(#\w{6})" stroke-width="(\d+)")?[^>]*\/><\/svg>$/.exec(
+        file.ink,
+      ) ?? []
+    if (size && line) {
+      const color = INKS.find((name) => HEX[name] === hex) ?? ''
+      const stroke = Object.entries(STROKES).find(([, w]) => w === Number(wide))?.[0] ?? ''
+      return { type: 'ink', path: line, size, color, stroke }
+    }
     return { type: 'image', picture: path }
   }
   // Wall names pictures after their content, which says nothing to a person.

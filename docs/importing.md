@@ -15,7 +15,7 @@ The boards inside it come too, up to 300. To bring everything, do it once for ea
 | On Milanote | On Wall |
 | --- | --- |
 | Board | Wall |
-| Column | Section, with its cards in order |
+| Column | Column |
 | Note, document | Note. Colours become the closest of Wall's |
 | To-do list | Note with boxes to tick; a day goes after the words |
 | Picture, drawing | Picture, kept on your server |
@@ -27,7 +27,7 @@ The boards inside it come too, up to 300. To bring everything, do it once for ea
 | File, video | The same, kept on your server, up to 40 MB each. A larger one stays a link to Milanote: download it before you close your account |
 | Unsorted | Section **Unsorted** at the right |
 
-Bold and italic are left out, and a card that is taller on Wall moves down what is under it.
+Bold, italic, struck-through words and links stay. A card that is taller on Wall moves down what is under it.
 
 Keep your Milanote account until you have looked at every wall. Nothing is changed there. Milanote has no official way for
 other apps to read a board, so the extension reads it as its page does; if they change it, this can stop working.
@@ -40,5 +40,5 @@ inside that one. On a phone, choose the file with **Upload**.
 
 ## Markdown
 
-Drop a `.md` or `.txt` file. A short page is a note. A longer one is a wall with a section for each headline; drop its pictures
+Drop a `.md` or `.txt` file. A short page is a note. A longer one is a wall with a column for each headline; drop its pictures
 with it, or all of it as a `.zip`.

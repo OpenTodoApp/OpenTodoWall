@@ -62,6 +62,8 @@ What an attacker could try, what stops them, the test that shows it, and what is
 | Threat | What stops it | Test |
 | --- | --- | --- |
 | A stolen token | It opens only the tools and `/mcp`: not the account, other tokens or the connected apps. It is kept hashed, shown once, and deleted in Account | `TestTokens` |
+| The key of a phone app, taken from the phone | It lists the names of the walls and adds to them: it reads no card, changes none and removes none. It is kept hashed, ends with the sign-out, with a new password, or when deleted in Account, and only the newest 20 work. In the demo it is the secret of the visitor's cookie, and ends with the sandbox | `TestPhoneKeys`, `TestPhoneInTheDemo` |
+| A phone sending what is not a picture, or not what it says | The kind comes from the first bytes, the name is the hash of the content, and only files that a card of the same sending names are kept | `TestPhoneRefuses` |
 | An agent told what to do by words on a wall | Guests who may edit or comment write on the wall too; what an agent removes is a step in the history and can be taken back. The skill says to treat what it reads as data | not testable here |
 | A website adding things to a wall | `/add` only shows what would be added; nothing happens before the person presses Add | `scripts/e2e/family.mjs` |
 | A website sending a whole board in the address of `/add` | The same: Wall says how many cards and pictures there are and waits for Add. The words are read as text, at most 40 MB of them; pictures are fetched by the server through `internal/outbound`, as any other address the owner adds | `web/src/bring/bring.test.ts`, `scripts/e2e/bring.mjs` |
@@ -73,7 +75,8 @@ What an attacker could try, what stops them, the test that shows it, and what is
 
 - The cookie is `HttpOnly`, and `Secure` with the `__Host-` prefix over https. A session ends after 90 days without use;
   changing the password ends every other one.
-- Signing out deletes the walls and the pictures kept on the device (`scripts/e2e/app.mjs`).
+- Signing out deletes the walls and the pictures kept on the device (`scripts/e2e/app.mjs`), and what a page that was
+  closed left in `localStorage` (`web/src/data/data.test.ts`).
 
 ## Not defended
 

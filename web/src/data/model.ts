@@ -6,6 +6,8 @@ export type Value = string | number | boolean | string[] | null
 export interface Wall {
   id: string
   title: string
+  /** Kept before the others. */
+  pinned: boolean
   gone: boolean
 }
 
@@ -21,19 +23,27 @@ export interface Card {
   /** 0 for a card as tall as its text. */
   h: number
   z: number
+  /** Stays where it is, and as it is. */
+  locked: boolean
   gone: boolean
   text: string
-  /** The paper of a note: '', yellow, blue, green or pink. */
+  /** The paper of a note: '', yellow, blue, green or pink. The colour of a drawing: board/ink.ts. */
   color: string
   /** The hash of the picture's file. */
   picture: string
   /** What stands out in a picture, or a palette: #rrggbb. */
   colors: string[]
+  /** The part of the picture that shows, as "x y w h" in parts of the whole, or '' for all of it. `h` is as tall as it. */
+  crop: string
+  /** The words under a picture. */
+  caption: string
   url: string
   /** The wall a wall's card opens. */
   to: string
   /** A drawing, as an SVG path in a box of `size`. */
   path: string
+  /** What a drawing was made with: '', fine, broad or marker. */
+  stroke: string
   /** The hash of a file that is not a picture. `text` is its name, and `picture` one of its pictures, if there is one. */
   file: string
   /** "big" for a headline; the box of a drawing, as "w h"; the bytes and the kind of a file, as "2400000 pdf". */
@@ -83,7 +93,7 @@ export interface Change {
   step: string
 }
 
-const newWall = (id: string): Wall => ({ id, title: '', gone: false })
+const newWall = (id: string): Wall => ({ id, title: '', pinned: false, gone: false })
 const newLine = (id: string): Line => ({ id, wall: '', a: '', b: '', text: '', gone: false })
 const newComment = (id: string): Comment => ({
   id,
@@ -96,7 +106,7 @@ const newComment = (id: string): Comment => ({
   done: false,
   gone: false,
 })
-const newCard = (id: string): Card => ({
+export const newCard = (id: string): Card => ({
   id,
   wall: '',
   type: 'note',
@@ -105,14 +115,18 @@ const newCard = (id: string): Card => ({
   w: 260,
   h: 0,
   z: 0,
+  locked: false,
   gone: false,
   text: '',
   color: '',
   picture: '',
   colors: [],
+  crop: '',
+  caption: '',
   url: '',
   to: '',
   path: '',
+  stroke: '',
   size: '',
   task: '',
   done: false,
@@ -173,6 +187,17 @@ export class State {
   /** Gives changes that already hold a new stamp (Sync.restamp). */
   restamp(changes: Change[]) {
     for (const c of changes) this.stamps.set(`${c.entity} ${c.field}`, c.at)
+  }
+
+  /** When each thing was last changed: the stamp. To pin a wall is no work on it. */
+  latest(): Map<string, string> {
+    const latest = new Map<string, string>()
+    for (const [key, at] of this.stamps) {
+      const space = key.indexOf(' ')
+      const id = key.slice(0, space)
+      if (at > (latest.get(id) ?? '') && key.slice(space) !== ' pinned') latest.set(id, at)
+    }
+    return latest
   }
 
   at(entity: string, field: string): string | undefined {

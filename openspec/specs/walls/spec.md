@@ -9,6 +9,11 @@ Walls, walls inside walls, and moving around them.
 
 A person SHALL move a wall by dragging it, scrolling or two fingers, and zoom towards the pointer or between the fingers, smoothly with 1,000 cards on it.
 
+#### Scenario: A finger that lets go
+
+- **WHEN** a finger moves the wall and is lifted while it moves
+- **THEN** the wall goes on, slower and slower, and stops at once at the next touch, or does not go on when the device asks for less motion
+
 #### Scenario: The whole wall
 
 - **WHEN** the person asks for the whole wall
@@ -31,6 +36,20 @@ A person SHALL give each wall a name, and see all of them at the side, those ins
 
 - **WHEN** a wall is deleted
 - **THEN** it goes from the side and can be restored from the deleted walls
+
+### Requirement: All the walls
+
+The owner SHALL see all the walls that are in no other wall on one page, each drawn as it is now with its name and when it was last worked on. Pinned walls SHALL come first, then the last ones worked on; work on a wall inside another counts for both. From there a wall SHALL be opened, pinned, duplicated and deleted. Pinning SHALL be the owner's only.
+
+#### Scenario: Pinned
+
+- **WHEN** the person pins a wall on one device
+- **THEN** it comes first on every device, whatever is worked on next
+
+#### Scenario: Where it was left
+
+- **WHEN** the app is opened without the address of a wall
+- **THEN** it shows the wall that was open last on that device
 
 ### Requirement: On a phone, a page
 
@@ -58,3 +77,17 @@ A wall SHALL be duplicated with its cards, lines and the walls inside it. The co
 
 - **WHEN** the person duplicates a wall and changes the copy
 - **THEN** the first is as it was
+
+### Requirement: In every browser
+
+A wall SHALL work in Chrome, Firefox and Safari, with a mouse, a trackpad and fingers: two fingers, or a pinch on a trackpad, zoom the wall and never the page. What one writes on a phone SHALL stay in sight above the keyboard.
+
+#### Scenario: A private window of Safari
+
+- **WHEN** the person adds a picture where the browser keeps no files
+- **THEN** it is on the wall and reaches the server as any other
+
+#### Scenario: The keyboard opens
+
+- **WHEN** the person writes in a note at the bottom of a phone's screen
+- **THEN** the note moves up until it is above the keyboard

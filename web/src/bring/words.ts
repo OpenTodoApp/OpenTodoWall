@@ -1,4 +1,6 @@
-/** Markdown as the notes of a wall are written: headlines, lists and boxes, nothing else (board/text.ts). */
+import { runsOf } from '../board/inline'
+
+/** Markdown as the notes of a wall are written: headlines, lists and boxes (board/text.ts), and the marks of board/inline.ts. */
 export function plain(markdown: string): string {
   return markdown
     .replaceAll('\r\n', '\n')
@@ -8,23 +10,27 @@ export function plain(markdown: string): string {
         /^\s*(#{1,6}\s+|[-*+]\s+\[[ xX]\]\s+|\[[ xX]\]\s+|[-*+]\s+|>\s?)(.*)$/.exec(line) ?? []
       const box = /\[([ xX])\]/.exec(mark)?.[1]
       const as = mark.startsWith('#') ? '# ' : box ? `[${box.toLowerCase()}] ` : /^[-*+]/.test(mark) ? '- ' : ''
-      return as + inline(rest)
+      return as + marks(rest)
     })
     .join('\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim()
 }
 
-/** Words without the marks around them; the address of a link stays, after its name. */
-export const inline = (text: string) =>
+/** The marks Wall knows, as they are; the others go. */
+const marks = (text: string) =>
   text
     .replace(/!?\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_, page: string, name?: string) => name ?? page)
-    .replace(/!?\[([^\]]*)\]\(<?([^)\s>]+)>?(?:\s+"[^"]*")?\)/g, (_, name: string, to: string) => named(name, to))
-    .replace(/(\*\*|__|~~|==)(?=\S)(.+?)(?<=\S)\1/g, '$2')
-    .replace(/(?<![\w*])\*(?=\S)([^*]+?)(?<=\S)\*(?![\w*])/g, '$1')
+    .replace(/!?\[([^\]]*)\]\(<?([^)\s>]+)>?(?:\s+"[^"]*")?\)/g, (_, name: string, to: string) =>
+      !/^(https?|mailto):/.test(to) ? name || to : !name || name === to ? to : `[${name}](${to})`,
+    )
+    .replace(/==(?=\S)(.+?)(?<=\S)==/g, '$1')
     .replace(/`([^`]+)`/g, '$1')
-    .replace(/\\([\\`*_{}[\]()#+\-.!~|>])/g, '$1')
+    .replace(/\\([`{}()#+\-.!|>])/g, '$1')
     .trimEnd()
 
-export const named = (name: string, to: string) =>
-  !name || name === to || !/^https?:/.test(to) ? name || to : `${name} (${to})`
+/** Words with no marks, for a title. */
+export const inline = (text: string) =>
+  runsOf(marks(text))
+    .map((r) => r.text)
+    .join('')

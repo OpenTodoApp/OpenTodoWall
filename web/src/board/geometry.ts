@@ -30,7 +30,7 @@ const heights = new WeakMap<Card, number>()
 /** How tall a card is: as it was made, or as its text needs. */
 export function heightOfCard(c: Card): number {
   if (c.type === 'table') return layOut(c.text, c.w).height
-  if (!isWords(c)) return c.h || 120
+  if (!isWords(c)) return (c.h || 120) + captionHeight(c)
   let h = heights.get(c)
   if (h === undefined) {
     const text = heightOf(linesOf(wordsOf(c), c.w - 2 * PAD.x, c.size))
@@ -39,6 +39,13 @@ export function heightOfCard(c: Card): number {
   }
   return h
 }
+
+export const CAPTION_PAD = { x: 12, y: 9 }
+export const captionLines = (c: Card) => linesOf(c.caption, c.w - 2 * CAPTION_PAD.x, 'caption')
+/** How much taller a picture's card is than the picture. */
+export const captionHeight = (c: Card) =>
+  c.caption && hasPicture(c) ? heightOf(captionLines(c)) + 2 * CAPTION_PAD.y : 0
+export const hasPicture = (c: Card) => !!c.picture && (c.type === 'image' || c.type === 'file')
 
 /** Whether a card is as tall as its words. */
 export const isWords = (c: Card) =>

@@ -13,15 +13,25 @@ export function Button({
   label,
   children,
   main,
+  shortcut,
   ...rest
 }: {
   icon?: IconName
   label?: string
   main?: boolean
+  /** The key that does the same, for who rests on it. */
+  shortcut?: string
   children?: ReactNode
 } & ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
-    <button type="button" className={`button${main ? ' main' : ''}`} aria-label={label} title={label} {...rest}>
+    <button
+      type="button"
+      className={`button${main ? ' main' : ''}`}
+      aria-label={label}
+      aria-keyshortcuts={shortcut}
+      title={[label, shortcut].filter(Boolean).join(' · ') || undefined}
+      {...rest}
+    >
       {icon && <Icon name={icon} />}
       {children && <span className="label">{children}</span>}
     </button>

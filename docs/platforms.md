@@ -11,6 +11,14 @@ reaches.
 **OpenTodo and Read on the same machine.** Set `OTW_ALLOW_PRIVATE` to `true`, then connect them in Account with the address of the
 machine, such as `http://192.168.1.10:8400`, not `localhost`.
 
+| You have | Use |
+| --- | --- |
+| A home server | [Unraid](#unraid), [Home Assistant](#home-assistant), [CasaOS and ZimaOS](#casaos-and-zimaos), [Umbrel](#umbrel), [TrueNAS](#truenas), [Synology](#synology), [Runtipi](#runtipi), [Cosmos](#cosmos) |
+| A server with a panel | [Portainer](#portainer), [Coolify](#coolify), [Dokploy](#dokploy), [Easypanel](#easypanel), [CapRover](#caprover) |
+| A cloud account | [Render](#render), [Railway](#railway), [Fly.io](#flyio), [any host that runs an image](#any-host-that-runs-an-image) |
+| Kubernetes or Podman | [Kubernetes](#kubernetes), [Podman](#podman) |
+| No Docker | [Linux packages](#linux-packages), [Homebrew](#homebrew), [Windows](#windows), [Uberspace](#uberspace), [the program alone](#without-any-of-these) |
+
 Not in the list, or something is wrong? [Tell us](https://github.com/OpenTodoApp/OpenTodoWall/issues).
 [The table](../deploy/README.md) says which were tried, and how.
 
@@ -110,8 +118,10 @@ It prints how to read the setup code. The address comes from `ingress.host`.
 
 ## Render
 
-**New → Blueprint** with a repository of your own that has [`render/render.yaml`](../deploy/render/render.yaml) at its top. A disk needs a paid
-instance. Render makes the setup code: it is under Environment.
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/OpenTodoApp/OpenTodoWall&path=deploy/render/render.yaml)
+
+It needs a paid instance, because the free ones cannot keep data. Render makes the setup code: it is `OTW_SETUP_CODE` under
+**Environment**. To update: **Manual Deploy → Deploy latest reference**.
 
 ## Fly.io
 
@@ -121,6 +131,27 @@ fly launch --copy-config --no-deploy
 fly secrets set OTW_SETUP_CODE=choose-a-long-code
 fly deploy --ha=false
 ```
+
+## Any host that runs an image
+
+On Caliber Node (**Bring your own app**), Floo and others that run a container for you: the image
+`ghcr.io/opentodoapp/opentodowall:latest`, port 8080, a volume that stays on `/data`, `/healthz` as the health check, and one copy only.
+Set `OTW_SETUP_CODE`, and `OTW_PUBLIC_URL` once you know the address.
+
+## Linux packages
+
+For Debian, Ubuntu, Fedora and their relatives with systemd 247 or later. Take the `.deb` or `.rpm` of your processor from the
+[latest release](https://github.com/OpenTodoApp/OpenTodoWall/releases/latest):
+
+```sh
+sudo apt install ./opentodowall_*_amd64.deb   # or: sudo dnf install ./opentodowall_*_amd64.rpm
+sudo systemctl enable --now opentodowall
+sudo journalctl -u opentodowall | grep code=
+```
+
+Open port 8080. Settings are in `/etc/opentodowall.env` (then `sudo systemctl restart opentodowall`), data in
+`/var/lib/opentodowall`. The service has a user of its own and can write nowhere else. `otw` comes with it. Installing a newer
+package updates and restarts it; removing it leaves the data.
 
 ## Homebrew
 
@@ -145,6 +176,23 @@ opentodowall
 ```
 
 Open http://localhost:8080. The code is in the window, and Wall runs while it is open. `otw` comes with it.
+
+## Uberspace
+
+On an Uberspace 8, over SSH:
+
+```sh
+mkdir -p ~/wall/data && cd ~/wall
+curl -fL -o opentodowall https://github.com/OpenTodoApp/OpenTodoWall/releases/latest/download/opentodowall-linux-amd64
+chmod +x opentodowall
+uberspace service add wall "$HOME/wall/opentodowall" --workdir "$HOME/wall" \
+  --env OTW_DATA_DIR="$HOME/wall/data" --env OTW_ADDR=:8083 --env OTW_PUBLIC_URL="https://$USER.uber.space"
+uberspace web backend add / port 8083 --force
+journalctl --user -u wall | grep code=
+```
+
+`--force` replaces what your address serves now. To update, stop it (`systemctl --user stop wall`), run the `curl` and `chmod`
+lines again, and start it.
 
 ## Without any of these
 
