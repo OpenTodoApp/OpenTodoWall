@@ -91,6 +91,7 @@ try {
   await has(other, 'after the backup')
   await sent(page)
   await page.goto('about:blank')
+  await other.goto('about:blank') // or it gives back what was lost before anyone looks
   await app.stop()
   for (const end of ['-wal', '-shm']) rmSync(`${app.data}/wall.db${end}`, { force: true })
   const day = new Date().toISOString().slice(0, 10)

@@ -884,9 +884,9 @@ export class Board {
 
   // Changing the wall
 
-  /** Shows a change of places as a movement. */
+  /** Shows a change of places as a movement, or at once to who wants less of it. */
   private glide(change: () => void, ms = 480) {
-    if (still()) return change()
+    const long = still() ? 0 : ms
     const [was, shown] = [this.near.byId, new Map(this.shown)]
     this.letGo()
     change()
@@ -900,7 +900,7 @@ export class Board {
     const start = performance.now()
     const step = (now: number) => {
       if (run !== this.tween) return
-      const p = clamp((now - start) / ms, 0, 1)
+      const p = long ? clamp((now - start) / long, 0, 1) : 1
       const e = 1 - (1 - p) ** 4
       const mix = (a: number, b: number) => a + (b - a) * e
       this.shown.clear()
