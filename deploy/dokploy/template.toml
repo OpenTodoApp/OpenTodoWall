@@ -13,6 +13,6 @@ host = "${main_domain}"
 
 [config.env]
 OTW_SETUP_CODE = "${setup_code}"
-OTW_PUBLIC_URL = "https://${main_domain}"
+OTW_PUBLIC_URL = ""
 OTW_ALLOW_PRIVATE = "false"
 TZ = "UTC"

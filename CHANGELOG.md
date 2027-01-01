@@ -6,6 +6,7 @@ until 1.0, a new 0.x may need a step, and it is written here.
 ## Unreleased
 
 - **Packages for Debian, Ubuntu and Fedora,** with a service, and a button that deploys to Render.
+- **Dokploy's template** works on the address Dokploy gives it, which has no https until you turn it on.
 
 ## 0.1.0 - 2026-12-31
 
