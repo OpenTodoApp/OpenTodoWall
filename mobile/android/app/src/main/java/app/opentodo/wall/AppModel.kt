@@ -292,7 +292,7 @@ class Session private constructor(
             all[wall] = Destination.Place(wall, title, path)
             for (card in store.cardsOf(wall)) if (card.type == Kinds.wall) put(card.to, path + title)
         }
-        for (w in store.tops()) put(w.id, emptyList())
+        for ((w, _) in store.recent()) put(w.id, emptyList())
         return all.values.toList()
     }
 

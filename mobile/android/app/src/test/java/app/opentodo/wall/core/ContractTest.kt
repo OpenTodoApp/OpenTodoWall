@@ -20,6 +20,13 @@ class ContractTest {
     private fun int(v: Any?) = (v as Double).toInt()
     private fun box(v: Any?) = (v as List<Double>).let { Box(it[0], it[1], it[2], it[3]) }
     private fun card(v: Any?) = map(v).let { Card.of(it - "id", it["id"] as String) }
+    private fun cards(v: Any?) = (v as List<Any?>).map(::card)
+    private fun runs(v: Any?) = (v as List<List<String>>).map { (t, l, u) -> Run(t, 'b' in l, 'i' in l, 's' in l, u.ifEmpty { null }) }
+    private fun check(want: Any?, got: List<Card>, what: String) {
+        want as List<List<Any?>>
+        assertEquals(what, want.map { it[0] }, got.map { it.id })
+        for ((c, w) in got.zip(want)) same(w.drop(1), listOf(c.x, c.y, c.w, c.h), "$what ${c.id}")
+    }
     private fun same(want: Any?, got: List<Double>, what: String = "") {
         want as List<Double>
         assertEquals(what, want.size, got.size)
@@ -29,7 +36,7 @@ class ContractTest {
     @Test fun words() {
         for (c in list(all["words"])) {
             val want = (c["lines"] as List<List<Any?>>).map {
-                TextLine(it[0] as String, Style.valueOf(it[1] as String), it[2] as Boolean, int(it[3]), number(it[4]), number(it[5]))
+                TextLine(it[0] as String, emptyList(), Style.valueOf(it[1] as String), it[2] as Boolean, int(it[3]), number(it[4]), number(it[5])).copy(runs = runs(it[6]))
             }
             assertEquals("${c["text"]}", want, linesOf(c["text"] as String, number(c["width"]), c["size"] as String))
         }
@@ -48,6 +55,74 @@ class ContractTest {
             assertEquals(c["rest"], rest)
             assertEquals(list(c["tasks"]).map { it["text"] to it["done"] }, tasks)
         }
+    }
+
+    @Test fun marks() {
+        val m = map(all["marks"])
+        for (c in list(m["runs"])) {
+            val line = c["line"] as String
+            assertEquals(line, runs(c["runs"]), runsOf(line))
+            assertEquals(c["bare"], bare(line))
+            assertEquals(c["literal"], literal(line))
+        }
+        fun read(c: Map<String, Any?>) = Selected(c["text"] as String, int(c["from"]), int(c["to"]))
+        for ((name, act) in mapOf<String, (Selected, Map<String, Any?>) -> Selected>(
+            "marked" to { s, c -> s.marked(c["mark"] as String) }, "links" to { s, c -> s.linked(c["url"] as String) },
+            "begun" to { s, c -> s.begun(c["as"] as String) },
+        )) for (c in list(m[name])) assertEquals("$name $c", read(map(c["next"])), act(read(c), c))
+    }
+
+    @Test fun columns() {
+        val c = map(all["columns"])
+        list(c["steps"]).forEachIndexed { i, step -> check(step["settled"], settled(cards(c["cards"]), cards(step["after"])), "step $i") }
+    }
+
+    @Test fun arranging() {
+        val a = map(all["arranging"])
+        val all = cards(a["cards"])
+        for ((how, want) in map(a["to"])) {
+            val got = aligned(all, all.filter { it.id in a["chosen"] as List<String> }, Align.valueOf(how))
+            want as List<List<Any?>>
+            assertEquals(how, want.map { it[0] }.toSet(), got.keys)
+            for (w in want) same(w.drop(1), got[w[0]]!!.let { listOf(it.x, it.y) }, how)
+        }
+    }
+
+    @Test fun drawing() {
+        val d = map(all["drawing"])
+        assertEquals(d["thinned"], thinned((0 until 7).map { Point((it * it).toDouble(), it.toDouble()) }, 6.0).map { listOf(it.x, it.y) })
+        for (c in list(d["passes"])) {
+            val (x, y, reach) = c["at"] as List<Double>
+            assertEquals("${c["at"]}", c["yes"], card(d["card"]).passes(Point(x, y), reach))
+        }
+    }
+
+    @Test fun crops() {
+        val c = map(all["crops"])
+        for (o in list(c["of"])) same(o["part"], Card("c", crop = o["crop"] as String).part.let { listOf(it.x, it.y, it.w, it.h) }, "${o["crop"]}")
+        for (o in list(c["to"])) {
+            val got = Card("c").cropped(Box(5.0, 6.0, 300.0, 200.0), box(o["part"]))
+            val want = map(o["card"])
+            same(listOf("x", "y", "w", "h").map { want[it] }, listOf(got.x, got.y, got.w, got.h))
+            assertEquals(want["crop"], got.crop)
+        }
+    }
+
+    @Test fun together() {
+        for (c in list(all["together"])) {
+            assertEquals("$c", c["both"], merge(c["before"] as String, c["mine"] as String, c["theirs"] as String))
+        }
+    }
+
+    @Test fun recent() = kotlinx.coroutines.test.runTest {
+        val r = map(all["recent"])
+        val store = Store(MemoryKept(), Clock("dev"), this, kotlinx.coroutines.test.StandardTestDispatcher(testScheduler))
+        store.take(list(r["changes"]).map(Change::of))
+        assertEquals(r["tops"], store.tops().map { it.id })
+        for ((inner, want) in mapOf(false to r["outer"], true to r["inner"])) {
+            assertEquals(want, store.recent(inner).map { (w, at) -> listOf(w.id, at.toDouble()) })
+        }
+        assertEquals((r["found"] as List<Any?>).toSet(), store.find("CAFFE").map { listOf(it.card.id, it.text) }.toSet())
     }
 
     @Test fun tables() {
@@ -104,9 +179,7 @@ class ContractTest {
                 "reading" to tidy(cards, emptyList(), Order.reading), "colour" to tidy(cards, emptyList(), Order.colour),
                 "some" to tidy(cards, cards.subList(n - 9, n - 3), Order.reading), "first" to tidy(cards, listOf(cards[0]), Order.reading),
             )) {
-                val want = tidied[name] as List<List<Any?>>
-                assertEquals(name, want.map { it[0] }, got.map { it.id })
-                for ((c, w) in got.zip(want)) same(w.drop(1), listOf(c.x, c.y, c.w, c.h), "$name ${c.id}")
+                check(tidied[name], got, name)
             }
             val page = partsOf(cards)
             assertEquals(list(o["page"]).map { it["zone"] }, page.map { it.zone?.id })

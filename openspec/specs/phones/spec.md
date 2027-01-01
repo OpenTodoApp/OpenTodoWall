@@ -42,6 +42,11 @@ Everything that was on the phone SHALL open and change without a network, and me
 - **WHEN** the person moves a card without a network, and the network is back later
 - **THEN** the card is there on every device
 
+#### Scenario: No room on the phone
+
+- **WHEN** the phone cannot keep a change because its storage is full
+- **THEN** the app says so, sends the change straight to the server, and tries to keep it again by itself
+
 ### Requirement: By touch
 
 One finger SHALL move the wall, two fingers bring it closer or further, a tap choose, a second tap open or write, and a long press lift a card. Some of the wall SHALL stay on the screen. Everything a card can do by a gesture SHALL also be possible with a button and with a screen reader.
@@ -55,6 +60,29 @@ One finger SHALL move the wall, two fingers bring it closer or further, a tap ch
 
 - **WHEN** a screen reader goes over a wall
 - **THEN** it says each card in the order of the page, with what can be done with it
+
+### Requirement: All a wall can do
+
+What the web app can do with a card, the app SHALL do by touch: columns that make room while a card is held over them, marks and links in words, captions and crops, lining up, putting in front or behind, and locking. The walls SHALL be in the same order as on the web, the pinned ones first. With a column or one of its cards chosen, one button SHALL add a note to it.
+
+#### Scenario: A card held over a column
+
+- **WHEN** the person holds a card over a column
+- **THEN** its cards make room, and the card takes the place that is free when it is let go
+
+#### Scenario: One picture after another
+
+- **WHEN** a picture is open and the person swipes sideways
+- **THEN** the next picture of the wall is there, in the order of the page
+
+### Requirement: Drawing
+
+The person SHALL draw with a finger or a pen, in the colours and widths of the web app, and take drawings away with a rubber. Once a pen was used, a finger SHALL move the wall while the person draws. A touch of the pen SHALL leave a dot. When the person is done, what they drew SHALL be chosen.
+
+#### Scenario: A hand on the screen
+
+- **WHEN** the person draws with a pen and a finger touches the wall
+- **THEN** the wall moves, and nothing is drawn by the finger
 
 ### Requirement: Keep something
 

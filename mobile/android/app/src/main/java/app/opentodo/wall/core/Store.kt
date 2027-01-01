@@ -1,9 +1,11 @@
 package app.opentodo.wall.core
 
 import java.text.Normalizer
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -38,9 +40,14 @@ class Store(val kept: Kept, val clock: Clock, private val scope: CoroutineScope,
         private set
     var onChange: () -> Unit = {}
 
-    /** Set when the device could not keep a change: its storage is full. */
+    /** Set while the device cannot keep a change: its storage is full. */
     var broken = false
         private set
+
+    /** What was done here and the device does not keep yet: for a moment, or for as long as it cannot. */
+    var unkept: List<Change> = emptyList()
+        private set
+    private var retry: Job? = null
 
     /** Told after this device wrote something. */
     var onWrite: () -> Unit = {}
@@ -96,7 +103,7 @@ class Store(val kept: Kept, val clock: Clock, private val scope: CoroutineScope,
      * last step: a note and its first words are written, and undone, as one.
      */
     fun edit(join: Boolean = false, make: (Draft) -> Unit) {
-        val writes = Draft().also(make).writes
+        val writes = Draft().also(make).also(::settle).writes
         val last = HashMap<Pair<String, String>, Int>()
         writes.forEachIndexed { i, w -> last[w.place] = i }
         fun now(w: Write) = state.thing(w.kind, w.entity)
@@ -125,6 +132,16 @@ class Store(val kept: Kept, val clock: Clock, private val scope: CoroutineScope,
         write(after, step.id)
     }
 
+    /** Keeps the columns in order: adds to a step the places of what is in them. */
+    private fun settle(d: Draft) {
+        val after = LinkedHashMap<String, Card>()
+        for (w in d.writes) if (w.kind == Kind.card) after[w.entity] = (after[w.entity] ?: state.cards[w.entity] ?: Card(w.entity)).take(w.field, w.value)
+        for (wall in after.values.flatMap { listOfNotNull(it.wall, state.cards[it.id]?.wall) }.toSet()) {
+            val here = after.values.mapNotNull { if (it.wall == wall) it else if (state.cards[it.id]?.wall == wall) it.copy(gone = true) else null }
+            for (c in settled(cardsOf(wall), here)) d.card(c.id, "x" to c.x, "y" to c.y, "w" to c.w, "h" to c.h)
+        }
+    }
+
     fun undo() {
         val step = undos.removeLastOrNull() ?: return
         redos.add(step)
@@ -141,17 +158,43 @@ class Store(val kept: Kept, val clock: Clock, private val scope: CoroutineScope,
         val changes = writes.map { Change(newId(), it.kind.name, it.entity, it.field, it.value, clock.stamp(), step) }
         for (c in changes) state.apply(c)
         tell()
+        unkept = unkept + changes
+        keep()
+    }
+
+    private fun keep() {
+        retry?.cancel()
         val before = saving
         saving = scope.launch {
             before?.join()
+            val now = unkept
+            if (now.isEmpty()) return@launch
             try {
-                withContext(disk) { kept.keep(changes, mine = true) }
-                onWrite()
+                withContext(disk) { kept.keep(now, mine = true) }
+                keeps(now)
+            } catch (e: CancellationException) {
+                throw e
             } catch (_: Exception) {
-                broken = true
-                tell()
+                if (!broken) {
+                    broken = true
+                    tell()
+                }
+                retry = scope.launch {
+                    delay(10_000)
+                    scope.launch { keep() }
+                }
             }
+            onWrite()
         }
+    }
+
+    /** These changes are safe: on the device, or with the server when the device has no room (Sync). */
+    fun keeps(changes: List<Change>) {
+        val ids = changes.mapTo(HashSet()) { it.id }
+        unkept = unkept.filter { it.id !in ids }
+        if (unkept.isNotEmpty() || !broken) return
+        broken = false
+        tell()
     }
 
     /** Ends once everything done so far is kept on the device. */
@@ -216,19 +259,32 @@ class Store(val kept: Kept, val clock: Clock, private val scope: CoroutineScope,
     /** Whether a wall can be opened: it is there, and so are the walls it is in. */
     fun isOpen(wall: String): Boolean = trail(wall).all { state.walls[it]?.gone == false }
 
-    /** The walls in no other wall, oldest first. */
+    /** The walls in no other wall: the pinned ones, then the oldest first. */
     fun tops(): List<Wall> = state.walls.values.filter { !it.gone && door(it.id) == null }
-        .sortedWith(compareBy({ state.at(it.id, "gone") ?: "" }, { it.id }))
+        .sortedWith(compareBy({ !it.pinned }, { state.at(it.id, "gone") ?: "" }, { it.id }))
+
+    private var workedAt = -1
+    private val worked = HashMap<String, Long>()
+
+    /**
+     * The walls in no other wall, or with `inner` all that can be opened: the pinned ones, then the last ones worked on, each with when
+     * that was. Work on a wall is work on the walls around it.
+     */
+    fun recent(inner: Boolean = false): List<Pair<Wall, Long>> {
+        if (workedAt != version) {
+            workedAt = version
+            worked.clear()
+            fun on(wall: String, at: Long) { if (wall.isNotEmpty()) worked[wall] = maxOf(worked[wall] ?: 0, at) }
+            for ((id, stamp) in state.latest()) on(if (id in state.walls) id else state.cards[id]?.wall ?: state.lines[id]?.wall ?: "", timeOf(stamp))
+            for ((id, at) in worked.toMap()) for (up in trail(id)) on(up, at)
+        }
+        return (if (inner) state.walls.values.filter { isOpen(it.id) } else tops()).map { it to (worked[it.id] ?: 0) }
+            .sortedWith(compareBy({ !it.first.pinned }, { -it.second }, { it.first.id }))
+    }
 
     /** The walls that were deleted, the last one first. */
     fun deleted(): List<Wall> = state.walls.values.filter { it.gone && it.title.isNotEmpty() && door(it.id) == null }
         .sortedByDescending { state.at(it.id, "gone") ?: "" }
-
-    /** When something on a wall last changed, in milliseconds. */
-    fun touched(wall: String): Long = cardsOf(wall).fold(timeOf(state.at(wall, "title") ?: "")) { most, c ->
-        seenFields.fold(most) { m, f -> maxOf(m, timeOf(state.at(c.id, f) ?: "")) }
-    }
-    private val seenFields = listOf("text", "x", "gone", "done", "picture")
 
     class Found(val card: Card, val text: String) {
         /** The words alone, without the marks of headings and lists. */
@@ -243,7 +299,7 @@ class Store(val kept: Kept, val clock: Clock, private val scope: CoroutineScope,
         val open = HashMap<String, Boolean>()
         return state.cards.values.filter { !it.gone && open.getOrPut(it.wall) { isOpen(it.wall) } }
             .sortedWith(compareBy({ it.wall }, { it.y }, { it.x }, { it.id })).mapNotNull { card ->
-                val text = if (card.type == Type.wall) title(card.to) else card.text.replace("\t", "  ")
+                val text = if (card.type == Type.wall) title(card.to) else bare(listOf(card.text, card.caption).filter { it.isNotEmpty() }.joinToString("\n")).replace("\t", "  ")
                 if (wanted != null && Colour.isNear(card.colors, wanted)) return@mapNotNull Found(card, text)
                 if (color != null || words.isEmpty()) return@mapNotNull null
                 val all = plain("$text ${card.url} ${if (card.type == Type.palette) card.colors.joinToString(" ") else ""}")

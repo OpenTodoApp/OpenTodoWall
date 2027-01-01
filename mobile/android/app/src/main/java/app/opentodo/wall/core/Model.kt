@@ -47,12 +47,17 @@ interface Thing {
     operator fun get(field: String): Any?
 }
 
-data class Wall(override val id: String, val title: String = "", override val gone: Boolean = false, override val more: Map<String, Any?> = emptyMap()) : Thing {
-    override fun get(field: String): Any? = when (field) { "title" -> title "gone" -> gone else -> more[field] }
+data class Wall(
+    override val id: String, val title: String = "",
+    /** Kept before the others. */
+    val pinned: Boolean = false, override val gone: Boolean = false, override val more: Map<String, Any?> = emptyMap(),
+) : Thing {
+    override fun get(field: String): Any? = when (field) { "title" -> title "pinned" -> pinned "gone" -> gone else -> more[field] }
 
     /** With a value, unless it has the wrong shape. */
     fun take(field: String, v: Any?): Wall = when (field) {
         "title" -> if (v is String) copy(title = v) else this
+        "pinned" -> if (v is Boolean) copy(pinned = v) else this
         "gone" -> if (v is Boolean) copy(gone = v) else this
         else -> copy(more = more + (field to v))
     }
@@ -61,17 +66,25 @@ data class Wall(override val id: String, val title: String = "", override val go
 data class Card(
     override val id: String = "", val wall: String = "", val type: String = Type.note, val x: Double = 0.0, val y: Double = 0.0, val w: Double = 260.0,
     /** 0 for a card as tall as its text. */
-    val h: Double = 0.0, val z: Double = 0.0, override val gone: Boolean = false, val text: String = "",
-    /** The paper of a note: "", yellow, blue, green or pink. */
+    val h: Double = 0.0, val z: Double = 0.0,
+    /** Stays where it is, and as it is. */
+    val locked: Boolean = false, override val gone: Boolean = false, val text: String = "",
+    /** The paper of a note: "", yellow, blue, green or pink. The colour of a drawing: Ink.colours. */
     val color: String = "",
     /** The hash of the picture's file. */
     val picture: String = "",
     /** What stands out in a picture, or a palette: #rrggbb. */
-    val colors: List<String> = emptyList(), val url: String = "",
+    val colors: List<String> = emptyList(),
+    /** The part of the picture that shows, as "x y w h" in parts of the whole, or "" for all of it. `h` is as tall as it. */
+    val crop: String = "",
+    /** The words under a picture. */
+    val caption: String = "", val url: String = "",
     /** The wall a wall's card opens. */
     val to: String = "",
     /** A drawing, as an SVG path in a box of `size`. */
     val path: String = "",
+    /** What a drawing was made with: "", fine, broad or marker. */
+    val stroke: String = "",
     /** The hash of a file that is not a picture. `text` is its name. */
     val file: String = "",
     /** "big" for a headline; the box of a drawing, as "w h"; the bytes and the kind of a file, as "2400000 pdf". */
@@ -91,11 +104,15 @@ data class Card(
         "w" -> w
         "h" -> h
         "z" -> z
+        "locked" -> locked
         "gone" -> gone
         "text" -> text
         "color" -> color
         "picture" -> picture
         "colors" -> colors
+        "crop" -> crop
+        "caption" -> caption
+        "stroke" -> stroke
         "url" -> url
         "to" -> to
         "path" -> path
@@ -115,12 +132,16 @@ data class Card(
         "z" -> if (v is Number) copy(z = v.toDouble()) else this
         "gone" -> if (v is Boolean) copy(gone = v) else this
         "done" -> if (v is Boolean) copy(done = v) else this
+        "locked" -> if (v is Boolean) copy(locked = v) else this
         "colors" -> if (v is List<*> && v.all { it is String && isColor.matches(it) }) copy(colors = v.map { it as String }) else this
         "wall" -> if (v is String) copy(wall = v) else this
         "type" -> if (v is String) copy(type = v) else this
         "text" -> if (v is String) copy(text = v) else this
         "color" -> if (v is String) copy(color = v) else this
         "picture" -> if (v is String) copy(picture = v) else this
+        "crop" -> if (v is String) copy(crop = v) else this
+        "caption" -> if (v is String) copy(caption = v) else this
+        "stroke" -> if (v is String) copy(stroke = v) else this
         "url" -> if (v is String) copy(url = v) else this
         "to" -> if (v is String) copy(to = v) else this
         "path" -> if (v is String) copy(path = v) else this
@@ -136,8 +157,8 @@ data class Card(
 
     companion object {
         val names = listOf(
-            "wall", "type", "x", "y", "w", "h", "z", "gone", "text", "color", "picture", "colors", "url", "to", "path", "file", "size", "task",
-            "done", "due",
+            "wall", "type", "x", "y", "w", "h", "z", "locked", "gone", "text", "color", "picture", "colors", "crop", "caption", "url", "to", "path",
+            "stroke", "file", "size", "task", "done", "due",
         )
         private val isColor = Regex("#[0-9a-f]{6}")
 
@@ -228,6 +249,9 @@ class Merged {
 
     /** Gives changes that already hold a new stamp (Sync.restamp). */
     fun restamp(changes: List<Change>) { for (c in changes) stamps.getOrPut(c.entity) { HashMap() }[c.field] = c.at }
+
+    /** When each thing was last changed: the stamp. To pin a wall is no work on it. */
+    fun latest(): Map<String, String> = stamps.mapValues { (_, all) -> all.entries.maxOfOrNull { if (it.key == "pinned") "" else it.value } ?: "" }
 
     fun at(entity: String, field: String): String? = stamps[entity]?.get(field)
 

@@ -16,6 +16,7 @@ import app.opentodo.wall.core.Box
 import app.opentodo.wall.core.Card
 import app.opentodo.wall.core.Colour
 import app.opentodo.wall.core.Curve
+import app.opentodo.wall.core.Ink
 import app.opentodo.wall.core.Lens
 import app.opentodo.wall.core.Line
 import app.opentodo.wall.core.Look
@@ -25,10 +26,15 @@ import app.opentodo.wall.core.Metrics
 import app.opentodo.wall.core.Store
 import app.opentodo.wall.core.Style
 import app.opentodo.wall.core.TableText
+import app.opentodo.wall.core.TextLine
 import app.opentodo.wall.core.Type as Kinds
 import app.opentodo.wall.core.about
 import app.opentodo.wall.core.bounds
 import app.opentodo.wall.core.box
+import app.opentodo.wall.core.captionHeight
+import app.opentodo.wall.core.captionLines
+import app.opentodo.wall.core.hasPicture
+import app.opentodo.wall.core.part
 import app.opentodo.wall.core.headline
 import app.opentodo.wall.core.linesOf
 import app.opentodo.wall.core.words
@@ -97,19 +103,15 @@ class Painter(
     private enum class Side { left, middle, right }
 
     /** Writes a line with its middle at y. Returns how wide it is. */
-    private fun write(text: String, x: Double, y: Double, look: Look, color: Int, side: Side = Side.left, links: Boolean = false): Double {
+    private fun write(text: String, x: Double, y: Double, look: Look, color: Int, side: Side = Side.left, leans: Boolean = false): Double {
         val p = paint(look, color)
-        val isLink = links && "://" in text
-        val w = if (side != Side.left || isLink) p.measureText(text).toDouble() else 0.0
+        val w = p.measureText(text).toDouble()
         val from = (when (side) { Side.left -> x; Side.right -> x - w; Side.middle -> x - w / 2 }).toFloat()
         // Half the height of a capital of Inter under the middle.
         val base = (y + look.size * 0.3638).toFloat()
+        // The typeface has no italics: its letters lean, and are as wide.
+        p.textSkewX = if (leans) -0.2f else 0f
         g.drawText(text, from, base, p)
-        if (isLink) for (m in address.findAll(text)) {
-            val at = p.measureText(text, 0, m.range.first)
-            p.color = colours.accentText
-            g.drawText(text, m.range.first, m.range.last + 1, from + at, base, p)
-        }
         return w
     }
 
@@ -180,7 +182,6 @@ class Painter(
         if (c.type == Kinds.zone) return zone(c, r)
         if (c.type == Kinds.ink) return ink(c, r)
         val bare = c.size == "big"
-        val hasPicture = c.picture.isNotEmpty() && (c.type == Kinds.image || c.type == Kinds.file)
         if (!bare && c.type != Kinds.palette) {
             val paper = when {
                 c.type == Kinds.image -> c.colors.firstOrNull()?.let(::hex) ?: colours.line
@@ -189,7 +190,7 @@ class Painter(
             }
             round(r, 10.0, filled(paper))
         }
-        if (hasPicture) return picture(c, r)
+        if (c.hasPicture) return picture(c, r)
         if (c.type == Kinds.palette) return palette(c, r)
         if (!bare) round(r, 10.0, stroked(colours.line, 1.0))
         if (c.type == Kinds.wall) return door(c, r, depth)
@@ -199,18 +200,28 @@ class Painter(
         text(c, r)
     }
 
-    private fun picture(c: Card, r: Box) {
-        val image = pictures.image(c.picture, r.w * scale) ?: return
-        // It covers the card, and what is too much is cut off.
-        val k = maxOf(r.w / image.width, r.h / image.height)
+    private fun picture(c: Card, all: Box) {
+        val r = Box(all.x, all.y, all.w, all.h - c.captionHeight)
+        val k = if (scale > 0.15) 10.0 else 0.0
+        if (c.caption.isNotEmpty()) {
+            round(all, 10.0, filled(colours.surface))
+            runs(c.captionLines, "caption", all.x + Metrics.CAPTION_X, r.bottom + Metrics.CAPTION_Y, c.w - 2 * Metrics.CAPTION_X)
+        }
+        val part = c.part
+        val image = pictures.image(c.picture, r.w * scale / part.w) ?: return
+        // The part that shows covers the card, and what is too much is cut off.
+        val m = maxOf(r.w / (image.width * part.w), r.h / (image.height * part.h))
         val shade = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         shade.shader = BitmapShader(image, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
             setLocalMatrix(Matrix().apply {
-                setScale(k.toFloat(), k.toFloat())
-                postTranslate((r.x + (r.w - image.width * k) / 2).toFloat(), (r.y + (r.h - image.height * k) / 2).toFloat())
+                setScale(m.toFloat(), m.toFloat())
+                postTranslate((r.middle.x - part.middle.x * image.width * m).toFloat(), (r.middle.y - part.middle.y * image.height * m).toFloat())
             })
         }
-        round(r, if (scale > 0.15) 10.0 else 0.0, shade)
+        if (c.caption.isEmpty()) round(r, k, shade) else {
+            val (a, b) = k.toFloat() to 0f
+            g.drawPath(Path().apply { addRoundRect(r.rect, floatArrayOf(a, a, a, a, b, b, b, b), Path.Direction.CW) }, shade)
+        }
         if (c.type != Kinds.file) return
         if (c.about.isFilm) {
             val m = r.middle
@@ -248,7 +259,7 @@ class Painter(
         g.save()
         g.translate(r.x.toFloat(), r.y.toFloat())
         if (box.size == 2 && box[0] > 0 && box[1] > 0) g.scale((r.w / box[0]).toFloat(), (r.h / box[1]).toFloat())
-        g.drawPath(pathOf(c.path), stroked(colours.text, 4.0))
+        g.drawPath(pathOf(c.path), stroked(colours.ink(c.color, c.stroke), Ink.width(c.stroke)))
         g.restore()
     }
 
@@ -267,7 +278,7 @@ class Painter(
                     val room = column.w - 2 * TableText.CELL_X
                     if (look.size * scale < 4) bar(x, y, minOf(room, text.length * 7.5), 6.0)
                     else if (column.number && n > 0) write(text, x + room, y, look, colours.text, Side.right)
-                    else write(text, x, y, look, colours.text, links = true)
+                    else write(text, x, y, look, colours.text)
                 }
             }
         }
@@ -275,24 +286,28 @@ class Painter(
 
     private fun bar(x: Double, y: Double, w: Double, h: Double) = rect(Box(x, y - h / 2, w, h), colours.muted and 0xffffff or (0x73 shl 24))
 
-    private fun text(c: Card, r: Box) {
-        val top = r.y + c.wordsTop
-        val left = r.x + Metrics.PAD_X
-        val big = c.size == "big"
-        for (l in linesOf(c.words(Day::short), c.w - 2 * Metrics.PAD_X, c.size)) {
-            val look = Looks.of(l.style, big)
+    private fun text(c: Card, r: Box) =
+        runs(linesOf(c.words(Day::short), c.w - 2 * Metrics.PAD_X, c.size), c.size, r.x + Metrics.PAD_X, r.y + c.wordsTop, c.w - 2 * Metrics.PAD_X)
+
+    private fun runs(lines: List<TextLine>, size: String, left: Double, top: Double, width: Double) {
+        for (l in lines) {
+            val look = Looks.of(l.style, size)
             val x = left + look.indent
             val y = top + l.y + l.height / 2
             if (look.size * scale < 4) {
-                if (l.text.isNotEmpty()) bar(x, y, minOf(c.w - 2 * Metrics.PAD_X - look.indent, l.text.length * look.size * 0.5), look.size * 0.44)
+                if (l.text.isNotEmpty()) bar(x, y, minOf(width - look.indent, l.text.length * look.size * 0.5), look.size * 0.44)
                 continue
             }
-            val isPale = l.style == Style.done || l.style == Style.small || (big && l.style == Style.text)
+            val isPale = l.style == Style.done || l.style == Style.small || (size.isNotEmpty() && l.style == Style.text)
             if (l.first && l.style == Style.item) g.drawCircle((left + 6).toFloat(), y.toFloat(), 2.4f, filled(colours.text))
             if (l.first && (l.style == Style.todo || l.style == Style.done)) tick(left + 9, y, l.style == Style.done)
-            if (l.text.isEmpty()) continue
-            write(l.text, x, y, look, if (isPale) colours.muted else colours.text, links = true)
-            if (l.style == Style.done) rect(Box(x, y, paint(look, colours.muted).measureText(l.text).toDouble(), 1.2), colours.muted)
+            var at = x
+            for (run in l.runs) {
+                val color = if (run.url != null) colours.accentText else if (isPale) colours.muted else colours.text
+                val w = write(run.text, at, y, if (run.bold) look.bold else look, color, leans = run.italic)
+                if (run.strike || l.style == Style.done) rect(Box(at, y, w, 1.2), color)
+                at += w
+            }
         }
     }
 
@@ -341,7 +356,6 @@ class Painter(
     }
 
     companion object {
-        private val address = Regex("https?://[^\\s<>\"]+")
         private const val SHADE = 0x8c000000.toInt()
         private const val WHITE = -1
         private val paths = Memory<String, Path>(500)

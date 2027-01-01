@@ -128,6 +128,12 @@ class Sync(private val store: Store, val api: Api, private val files: FileStore,
     }
 
     private suspend fun pushChanges() {
+        // No room on the device: what was done goes straight to the server.
+        while (store.broken && store.unkept.isNotEmpty()) {
+            val batch = store.unkept.take(BATCH)
+            api.send(batch)
+            store.keeps(batch)
+        }
         var most = BATCH
         while (true) {
             val batch = store.onDisk { kept ->
@@ -140,13 +146,13 @@ class Sync(private val store: Store, val api: Api, private val files: FileStore,
             try {
                 api.send(batch.map { it.change })
                 store.onDisk { it.sent(batch.map { b -> b.n }) }
-                most = BATCH
+                most = minOf(BATCH, most * 2)
             } catch (e: Refusal) {
                 when {
                     e.code == "clock" -> restamp()
                     !e.isFinal -> throw e
-                    // One change the server cannot read must not hold back the others: they go one by one, without it.
-                    batch.size > 1 -> most = 1
+                    // One change the server does not take must not hold back the others: it is looked for by halves.
+                    batch.size > 1 -> most = (batch.size + 1) / 2
                     else -> store.onDisk { it.sent(batch.map { b -> b.n }) }
                 }
             }

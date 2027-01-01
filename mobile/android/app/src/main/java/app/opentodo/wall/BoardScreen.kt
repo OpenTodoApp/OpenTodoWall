@@ -7,15 +7,18 @@ import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
@@ -24,8 +27,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -48,20 +53,31 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import app.opentodo.wall.core.Align
+import app.opentodo.wall.core.Ink
+import app.opentodo.wall.core.Mark
 import app.opentodo.wall.core.Onlooker
 import app.opentodo.wall.core.Order
+import app.opentodo.wall.core.Selected
 import app.opentodo.wall.core.Sync
 import app.opentodo.wall.core.Type as Kinds
+import app.opentodo.wall.core.bare
+import app.opentodo.wall.core.hasPicture
+import app.opentodo.wall.core.isColumn
+import app.opentodo.wall.core.links
 import app.opentodo.wall.core.placeWall
 import app.opentodo.wall.core.placeZone
 import app.opentodo.wall.core.tasksIn
@@ -88,14 +104,17 @@ fun BoardScreen(session: Session, place: Asked.Wall, home: () -> Unit) {
     var showsSaid by remember { mutableStateOf(false) }
 
     fun stopFinding() { isFinding = false; query = ""; desk.show(null) }
+    fun up() {
+        desk.board?.finish()
+        if (isPage) store.door(desk.wall)?.let { desk.went(it.wall) } ?: home() else if (desk.board?.leave() != true) home()
+    }
     fun back() {
         when {
             desk.writing != null -> desk.board?.finish()
             isFinding -> stopFinding()
             desk.pen -> desk.draw(false)
             desk.selected.isNotEmpty() || desk.line != null -> desk.select(emptySet())
-            isPage -> store.door(desk.wall)?.let { desk.went(it.wall) } ?: home()
-            desk.board?.leave() != true -> home()
+            else -> up()
         }
     }
     BackHandler(onBack = ::back)
@@ -147,23 +166,13 @@ fun BoardScreen(session: Session, place: Asked.Wall, home: () -> Unit) {
                     desk.board?.finish()
                     desk.select(emptySet())
                     isPage = it
-                }, { isFinding = true }, { showsSaid = true }, { isDeleting = true }, ::back)
+                }, { isFinding = true }, { showsSaid = true }, { isDeleting = true }, ::up)
             }
             val below = if (isPage || isFinding) 0 else if (desk.writing != null) 1 else if (desk.pen) 2 else if (desk.line != null) 3 else if (desk.selected.isNotEmpty()) 4 else 5
             AnimatedContent(below, Modifier.align(Alignment.BottomCenter), contentAlignment = Alignment.BottomCenter, label = "below") { now ->
                 when (now) {
-                    1 -> if (store.card(desk.writing?.id ?: "")?.type != Kinds.link) Floating(Modifier.imePadding()) {
-                        if (store.card(desk.writing?.id ?: "")?.type == Kinds.note) {
-                            Key(R.drawable.ic_list, R.string.to_do) { desk.board?.written?.mark("[ ] ") }
-                            Key(R.drawable.ic_bullets, R.string.list) { desk.board?.written?.mark("- ") }
-                            Key(R.drawable.ic_heading, R.string.heading) { desk.board?.written?.mark("# ") }
-                        }
-                        Key(R.drawable.ic_check, R.string.done, tint = colours.accentText.color) { desk.board?.finish() }
-                    }
-                    2 -> Floating {
-                        Text(stringResource(R.string.draw_with_a_finger), Modifier.padding(start = 18.dp), colours.muted.color)
-                        TextButton({ desk.draw(false) }) { Text(stringResource(R.string.done)) }
-                    }
+                    1 -> Writing(desk, store.card(desk.writing?.id ?: "")?.type)
+                    2 -> Pens(desk)
                     3 -> Floating {
                         Key(R.drawable.ic_pencil, R.string.words_on_the_line) { desk.line?.let { desk.naming = Desk.Naming.OfLine(it) } }
                         Key(R.drawable.ic_trash, R.string.delete) { desk.remove() }
@@ -179,7 +188,8 @@ fun BoardScreen(session: Session, place: Asked.Wall, home: () -> Unit) {
     desk.table?.let { TableScreen(it, store) { desk.table = null } }
     desk.talking?.let { TalkSheet(session, desk.wall, it) { desk.talking = null } }
     if (showsSaid) TalkSheet(session, desk.wall, null, { desk.board?.visit(desk.wall, it) }) { showsSaid = false }
-    desk.open?.let { Viewer(session, it) { desk.open = null } }
+    desk.open?.let { Viewer(session, it, store.cardsOf(desk.wall)) { desk.open = null } }
+    desk.cropping?.let { c -> Cropper(session.pictures, c, { desk.cropping = null }) { desk.crop(c, it) } }
     if (isMoving) Chooser(session, desk.chosen.filter { it.type == Kinds.wall }.map { it.to }.toSet(), desk.wall, { isMoving = false }) { desk.move(it) }
     if (isDeleting) AskFirst(stringResource(R.string.delete_this_wall_ask), stringResource(R.string.it_stays_in_account), stringResource(R.string.delete), { isDeleting = false }) {
         store.edit { it.wall(desk.wall, "gone" to true) }
@@ -199,6 +209,7 @@ private fun Names(desk: Desk, asked: Desk.Naming) {
         Desk.Naming.Here -> R.string.name_of_the_wall to store.title(desk.wall)
         Desk.Naming.NewWall -> R.string.new_wall to ""
         Desk.Naming.NewZone -> R.string.new_section to ""
+        Desk.Naming.NewColumn -> R.string.new_column to ""
         Desk.Naming.NewLink -> R.string.address_of_the_page to ""
     }
     fun show(id: String) {
@@ -213,6 +224,7 @@ private fun Names(desk: Desk, asked: Desk.Naming) {
             Desk.Naming.Here -> store.edit { it.wall(desk.wall, "title" to words) }
             Desk.Naming.NewWall -> show(store.placeWall(words, desk.wall, near))
             Desk.Naming.NewZone -> show(store.placeZone(words, desk.chosen, desk.wall, near))
+            Desk.Naming.NewColumn -> desk.newColumn(words)
             Desk.Naming.NewLink -> if (words.isNotEmpty()) desk.put(listOf(mapOf("type" to Kinds.link, "url" to if ("://" in words) words else "https://$words")))
         }
     }
@@ -299,10 +311,70 @@ private fun Tools(desk: Desk, capture: (Way) -> Unit) {
                 Choice(R.string.task, R.drawable.ic_task, act = pick { desk.write(Desk.New.task) })
                 HorizontalDivider()
                 Choice(R.string.section, R.drawable.ic_zone, act = pick { desk.naming = Desk.Naming.NewZone })
+                Choice(R.string.column, R.drawable.ic_stack, act = pick { desk.naming = Desk.Naming.NewColumn })
                 Choice(R.string.wall, R.drawable.ic_wall, act = pick { desk.naming = Desk.Naming.NewWall })
             }
         }
     }
+}
+
+/** What a phone's keyboard hides: a box, a bullet, a heading, and how words look. */
+@Composable
+private fun Writing(desk: Desk, type: String?) = Floating(Modifier.imePadding()) {
+    val context = LocalContext.current
+    fun change(how: (Selected) -> Selected) { desk.board?.written?.change(how) }
+    if (type == Kinds.note) Row(Modifier.weight(1f, fill = false).horizontalScroll(rememberScrollState())) {
+        Key(R.drawable.ic_list, R.string.to_do) { change { it.begun("[ ] ") } }
+        Key(R.drawable.ic_bullets, R.string.list) { change { it.begun("- ") } }
+        Key(R.drawable.ic_heading, R.string.heading) { change { it.begun("# ") } }
+        Key(R.drawable.ic_bold, R.string.bold) { change { it.marked(Mark.BOLD) } }
+        Key(R.drawable.ic_italic, R.string.italic) { change { it.marked(Mark.ITALIC) } }
+        Key(R.drawable.ic_strike, R.string.strikethrough) { change { it.marked(Mark.STRIKE) } }
+        Key(R.drawable.ic_link, R.string.link) {
+            // Words selected go to the address that was copied, if there is one.
+            change { s ->
+                val copied = if (s.from == s.to) null else context.getSystemService(ClipboardManager::class.java).primaryClip?.getItemAt(0)?.text?.toString()?.trim()
+                s.linked(copied?.takeIf { (it.startsWith("https://") || it.startsWith("http://")) && it.none(Char::isWhitespace) } ?: "")
+            }
+        }
+    }
+    Key(R.drawable.ic_check, R.string.done, tint = colours.accentText.color) { desk.board?.finish() }
+}
+
+/** The colours, the lines and the rubber. */
+@Composable
+private fun Pens(desk: Desk) = Floating(Modifier.widthIn(max = 440.dp).testTag("pens")) {
+    var lines by remember { mutableStateOf(false) }
+    val ink = desk.ink
+    for (color in Ink.colours) {
+        val name = stringResource(Names.ink(color))
+        val isOn = ink.color == color && !ink.rubs
+        Box(
+            Modifier.weight(1f).height(48.dp).clip(CircleShape).clickable(role = Role.RadioButton) { desk.ink = ink.copy(color = color, rubs = false) }
+                .semantics { contentDescription = name; selected = isOn },
+            Alignment.Center,
+        ) {
+            Box(
+                Modifier.then(if (isOn) Modifier.border(2.dp, colours.text.color, CircleShape) else Modifier).padding(4.dp).size(22.dp)
+                    .background(colours.ink(color, "").color, CircleShape),
+            )
+        }
+    }
+    Box {
+        Key(if (ink.stroke == "marker") R.drawable.ic_marker else R.drawable.ic_line, R.string.line, tint = (if (ink.rubs) colours.text else colours.accentText).color) { lines = true }
+        DropdownMenu(lines, { lines = false }) {
+            for (stroke in Ink.strokes) DropdownMenuItem(
+                { Text(stringResource(Names.stroke(stroke)), style = MaterialTheme.typography.bodyLarge) }, { lines = false; desk.ink = ink.copy(stroke = stroke, rubs = false) },
+                leadingIcon = {
+                    val color = colours.ink(ink.color, stroke).color
+                    Canvas(Modifier.size(28.dp)) { drawLine(color, Offset(size.height * 0.2f, size.height / 2), Offset(size.width * 0.8f, size.height / 2), (Ink.width(stroke) * 0.6).dp.toPx(), StrokeCap.Round) }
+                },
+                trailingIcon = { if (ink.stroke == stroke) Symbol(R.drawable.ic_check, size = 18.dp, tint = colours.accentText.color) },
+            )
+        }
+    }
+    Key(R.drawable.ic_rubber, R.string.eraser, tint = (if (ink.rubs) colours.accentText else colours.text).color) { desk.ink = ink.copy(rubs = !ink.rubs) }
+    Key(R.drawable.ic_check, R.string.done, tint = colours.accentText.color) { desk.draw(false) }
 }
 
 @Composable
@@ -311,7 +383,8 @@ private fun Chosen(desk: Desk, move: () -> Unit) {
     desk.session.version
     val cards = desk.chosen
     val one = cards.singleOrNull()
-    var papers by remember { mutableStateOf(false) }
+    val isLocked = cards.isNotEmpty() && cards.all { it.locked }
+    var arranging by remember { mutableStateOf(false) }
     var more by remember { mutableStateOf(false) }
     Floating {
         if (one != null) {
@@ -319,45 +392,96 @@ private fun Chosen(desk: Desk, move: () -> Unit) {
                 Kinds.wall -> Key(R.drawable.ic_open, R.string.open) { desk.enter(one) }
                 Kinds.image, Kinds.file -> Key(R.drawable.ic_eye, R.string.open) { desk.enter(one) }
                 Kinds.link -> Key(R.drawable.ic_globe, R.string.open_its_page) { browse(context, one.url) }
-                Kinds.note, Kinds.task, Kinds.table, Kinds.zone -> Key(R.drawable.ic_pencil, R.string.edit) { desk.enter(one) }
+                Kinds.note, Kinds.task, Kinds.table, Kinds.zone -> Key(R.drawable.ic_pencil, R.string.edit, enabled = !one.locked) { desk.enter(one) }
             }
             if (one.type != Kinds.zone) Key(R.drawable.ic_comment, R.string.comment) { desk.talking = one }
         } else {
             Text("${cards.size}", Modifier.padding(horizontal = 14.dp), style = MaterialTheme.typography.titleMedium)
             Key(R.drawable.ic_tidy, R.string.tidy_up) { desk.tidy() }
         }
-        if (cards.any { it.type == Kinds.note && it.size != "big" }) Box {
-            Key(R.drawable.ic_drop, R.string.colour) { papers = true }
-            DropdownMenu(papers, { papers = false }) {
-                Row(Modifier.padding(horizontal = 8.dp)) {
-                    for ((color, name) in listOf("" to R.string.white, "yellow" to R.string.yellow, "blue" to R.string.blue, "green" to R.string.green, "pink" to R.string.pink)) {
-                        val said = stringResource(name)
-                        Box(
-                            Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button) { papers = false; desk.paper(color) }.semantics { contentDescription = said }.padding(9.dp)
-                                .background((colours.papers[color] ?: colours.surface).color, CircleShape).border(1.dp, colours.muted.color.copy(alpha = 0.5f), CircleShape),
-                        )
-                    }
-                }
-            }
-        }
-        Key(R.drawable.ic_copy, R.string.duplicate) { desk.duplicate() }
+        if (cards.any { it.type == Kinds.note && it.size != "big" && !it.locked }) Paints(Names.papers, { colours.papers[it] ?: colours.surface }) { desk.colour(Kinds.note, it) }
+        else if (cards.any { it.type == Kinds.ink && !it.locked }) Paints(Ink.colours.map { it to Names.ink(it) }, { colours.ink(it, "") }) { desk.colour(Kinds.ink, it) }
+        val inColumn = desk.column != null
+        if (inColumn) Key(R.drawable.ic_plus, R.string.add_a_note, Modifier.testTag("add here")) { desk.write(Desk.New.note) }
+        else Key(R.drawable.ic_copy, R.string.duplicate) { desk.duplicate() }
         Box {
             Key(R.drawable.ic_more, R.string.more) { more = true }
             fun pick(act: () -> Unit): () -> Unit = { more = false; act() }
+            DropdownMenu(arranging, { arranging = false }) {
+                for (row in Names.aligned.chunked(4)) Row(Modifier.padding(horizontal = 8.dp)) { for ((how, icon, name) in row) Key(icon, name) { desk.align(how) } }
+            }
             DropdownMenu(more, { more = false }) {
-                Choice(R.string.to_another_wall, R.drawable.ic_send, act = pick(move))
-                Choice(R.string.section_around_it, R.drawable.ic_zone, act = pick { desk.naming = Desk.Naming.NewZone })
+                if (inColumn) Choice(R.string.duplicate, R.drawable.ic_copy, act = pick { desk.duplicate() })
+                if (!isLocked) {
+                    if (cards.size > 1) Choice(R.string.arrange, R.drawable.ic_left, act = pick { arranging = true })
+                    Choice(R.string.to_the_front, R.drawable.ic_front, act = pick { desk.layer(front = true) })
+                    Choice(R.string.to_the_back, R.drawable.ic_behind, act = pick { desk.layer(front = false) })
+                }
+                Choice(if (isLocked) R.string.unlock else R.string.lock, R.drawable.ic_lock, act = pick { desk.lock() })
+                HorizontalDivider()
+                if (!isLocked) Choice(R.string.to_another_wall, R.drawable.ic_send, act = pick(move))
+                if (one?.type != Kinds.zone) {
+                    Choice(R.string.section_around_it, R.drawable.ic_zone, act = pick { desk.naming = Desk.Naming.NewZone })
+                    Choice(R.string.column_of_it, R.drawable.ic_stack, act = pick { desk.naming = Desk.Naming.NewColumn })
+                }
                 if (one != null) {
+                    if (one.type == Kinds.zone && !one.locked) {
+                        if (one.isColumn) Choice(R.string.make_it_a_section, R.drawable.ic_zone, act = pick { desk.turn() })
+                        else Choice(R.string.make_it_a_column, R.drawable.ic_stack, act = pick { desk.turn() })
+                    }
+                    if (one.hasPicture && !one.locked) Choice(R.string.caption, R.drawable.ic_caption, act = pick { desk.begin(one.id, fresh = false) })
+                    if (one.type == Kinds.image && !one.locked) Choice(R.string.crop, R.drawable.ic_crop, act = pick { desk.cropping = one })
+                    for (link in one.links.take(5)) {
+                        DropdownMenuItem({ Text(Uri.parse(link).host ?: link, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge) }, pick { browse(context, link) }, leadingIcon = { Symbol(R.drawable.ic_globe) })
+                    }
                     if (one.type == Kinds.wall) Choice(R.string.rename, R.drawable.ic_pencil, act = pick { desk.naming = Desk.Naming.OfCard(one.id) })
-                    if (one.type == Kinds.link) Choice(R.string.edit, R.drawable.ic_pencil, act = pick { desk.enter(one) })
+                    if (one.type == Kinds.link && !one.locked) Choice(R.string.edit, R.drawable.ic_pencil, act = pick { desk.enter(one) })
                     if (one.type == Kinds.image && one.colors.isNotEmpty()) Choice(R.string.take_its_colours, R.drawable.ic_drop, act = pick { desk.palette() })
                     if (one.type == Kinds.note && tasksIn(one.text).first.isNotEmpty()) Choice(R.string.make_tasks, R.drawable.ic_task, act = pick { desk.makeTasks() })
-                    if (one.text.isNotEmpty()) Choice(R.string.copy_the_words, R.drawable.ic_copy, act = pick { copy(context, one.text) })
+                    if (one.text.isNotEmpty()) Choice(R.string.copy_the_words, R.drawable.ic_copy, act = pick { copy(context, bare(one.text)) })
                 }
             }
         }
-        Key(R.drawable.ic_trash, R.string.delete, Modifier.testTag("delete")) { desk.remove() }
+        Key(R.drawable.ic_trash, R.string.delete, Modifier.testTag("delete"), enabled = !isLocked) { desk.remove() }
     }
+}
+
+/** The colours something can have. */
+@Composable
+private fun Paints(all: List<Pair<String, Int>>, paint: @Composable (String) -> Int, choose: (String) -> Unit) = Box {
+    var isOpen by remember { mutableStateOf(false) }
+    Key(R.drawable.ic_drop, R.string.colour) { isOpen = true }
+    DropdownMenu(isOpen, { isOpen = false }) {
+        Row(Modifier.padding(horizontal = 8.dp)) {
+            for ((color, name) in all) {
+                val said = stringResource(name)
+                Box(
+                    Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button) { isOpen = false; choose(color) }.semantics { contentDescription = said }.padding(8.dp)
+                        .background(paint(color).color, CircleShape).border(1.dp, colours.muted.color.copy(alpha = 0.5f), CircleShape),
+                )
+            }
+        }
+    }
+}
+
+/** What the papers, the inks, the lines and the ways to arrange are called. */
+private object Names {
+    val papers = listOf("" to R.string.white, "yellow" to R.string.yellow, "blue" to R.string.blue, "green" to R.string.green, "pink" to R.string.pink)
+    fun ink(color: String) = when (color) {
+        "red" -> R.string.red
+        "orange" -> R.string.orange
+        "green" -> R.string.green
+        "blue" -> R.string.blue
+        "purple" -> R.string.purple
+        else -> R.string.ink
+    }
+    fun stroke(stroke: String) = when (stroke) { "fine" -> R.string.fine "broad" -> R.string.broad "marker" -> R.string.highlighter else -> R.string.medium }
+    val aligned = listOf(
+        Triple(Align.left, R.drawable.ic_left, R.string.align_left), Triple(Align.centre, R.drawable.ic_centre, R.string.align_centres),
+        Triple(Align.right, R.drawable.ic_right, R.string.align_right), Triple(Align.across, R.drawable.ic_across, R.string.same_room_across),
+        Triple(Align.top, R.drawable.ic_top, R.string.align_top), Triple(Align.middle, R.drawable.ic_middle, R.string.align_middles),
+        Triple(Align.bottom, R.drawable.ic_bottom, R.string.align_bottom), Triple(Align.down, R.drawable.ic_even, R.string.same_room_down),
+    )
 }
 
 /** Another wall to put things on. */

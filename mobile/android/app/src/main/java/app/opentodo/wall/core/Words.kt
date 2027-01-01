@@ -7,17 +7,21 @@ enum class Style { text, heading, item, todo, done, small }
 
 /**
  * `first` is the first line of what the person wrote as one, where a bullet or a box goes; `source` is that line's number. `y` is
- * from the top of the text to the top of this line.
+ * from the top of the text to the top of this line. `runs` are the same words, in parts that look the same.
  */
-data class TextLine(val text: String, val style: Style, val first: Boolean, val source: Int, val y: Double, val height: Double)
+data class TextLine(val text: String, val runs: List<Run>, val style: Style, val first: Boolean, val source: Int, val y: Double, val height: Double)
 
 /** `above` is room above, but not at the top. */
 data class Look(
     val size: Double, val weight: Double, val height: Double, val indent: Double = 0.0, val above: Double = 0.0, val spacing: Double = 0.0,
-)
+) {
+    /** The same look for words in bold. */
+    val bold: Look get() = copy(weight = if (weight < 600) 680.0 else minOf(900.0, weight + 170))
+}
 
 object Looks {
     val text = Look(15.0, 400.0, 22.0)
+    private val caption = Look(13.0, 400.0, 19.0)
     private val bigText = Look(20.0, 400.0, 30.0, above = 4.0)
     private val heading = Look(19.0, 650.0, 25.0, above = 6.0, spacing = -0.3)
     private val bigHeading = Look(72.0, 720.0, 72.0, above = 12.0, spacing = -3.4)
@@ -25,9 +29,10 @@ object Looks {
     private val todo = Look(15.0, 400.0, 24.0, indent = 28.0, above = 2.0)
     private val small = Look(13.0, 400.0, 20.0, indent = 28.0)
 
-    fun of(style: Style, big: Boolean = false): Look = when (style) {
-        Style.text -> if (big) bigText else text
-        Style.heading -> if (big) bigHeading else heading
+    /** `size` is that of a card, or "caption" for the words under a picture. */
+    fun of(style: Style, size: String = ""): Look = when (style) {
+        Style.text -> if (size == "big") bigText else if (size == "caption") caption else text
+        Style.heading -> if (size == "big") bigHeading else heading
         Style.item -> item
         Style.todo, Style.done -> todo
         Style.small -> small
@@ -49,7 +54,7 @@ object Measure {
 /** Before a line the app adds to what was written, such as the day of a task. Nobody types it. */
 const val SMALL = "\u001f"
 
-private fun isSpace(c: Int): Boolean = when (c) {
+fun isSpace(c: Int): Boolean = when (c) {
     9, 10, 11, 12, 13, 32, 0xa0, 0x1680, in 0x2000..0x200a, 0x2028, 0x2029, 0x202f, 0x205f, 0x3000, 0xfeff -> true
     else -> false
 }
@@ -57,9 +62,9 @@ private fun isSpace(c: Int): Boolean = when (c) {
 /** The scripts that break between any two characters. */
 private fun isAlone(c: Int): Boolean = when (c) { in 0x3040..0x30ff, in 0x3400..0x9fff, in 0xac00..0xd7af, in 0xff00..0xffef -> true else -> false }
 
-/** Words, spaces, and single characters of the scripts above. */
-private fun pieces(s: String): List<String> {
-    val all = ArrayList<String>()
+/** Where words, spaces, and single characters of the scripts above end. */
+private fun pieces(s: String): List<IntRange> {
+    val all = ArrayList<IntRange>()
     var i = 0
     while (i < s.length) {
         val start = i
@@ -74,14 +79,14 @@ private fun pieces(s: String): List<String> {
                 i += Character.charCount(n)
             }
         }
-        all.add(s.substring(start, i))
+        all.add(start until i)
     }
     return all
 }
 
 fun trimEnd(s: String): String = s.dropLastWhile { isSpace(it.code) }
 fun trim(s: String): String = trimEnd(s).dropWhile { isSpace(it.code) }
-fun wordsOf(s: String): List<String> = pieces(s).let { _ -> s.split(blank).filter { it.isNotEmpty() } }
+fun wordsOf(s: String): List<String> = s.split(blank).filter { it.isNotEmpty() }
 private val blank = Regex("[\\s\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]+")
 fun squeezed(s: String): String = trim(s).replace(blank, " ")
 
@@ -109,42 +114,64 @@ fun breakLines(text: String, width: Double, looks: (Style) -> Look): List<TextLi
         val (style, words) = styleOf(line)
         val look = looks(style)
         val room = maxOf(20.0, width - look.indent)
+        val runs = if (style == Style.small) listOf(Run(words)) else runsOf(words)
+        val all = if (runs.size == 1) runs[0].text else runs.joinToString("") { it.text }
+        val isPlain = runs.size == 1 && !runs[0].bold
+        /** The runs from one letter to another. */
+        fun cut(a: Int, b: Int): List<Run> {
+            var at = 0
+            return runs.mapNotNull { r ->
+                val from = maxOf(0, a - at)
+                val to = minOf(r.text.length, b - at)
+                at += r.text.length
+                if (from < to) r.copy(text = r.text.substring(from, to)) else null
+            }
+        }
+        fun wide(a: Int, b: Int) =
+            if (isPlain) Measure.of(all.substring(a, b), look) else cut(a, b).sumOf { Measure.of(it.text, if (it.bold) look.bold else look) }
         var first = true
-        val now = StringBuilder()
+        // The line so far: its letters, and how wide they are.
+        var from = 0
+        var to = 0
         var used = 0.0
         if (lines.isNotEmpty()) y += look.above
         fun end() {
-            lines.add(TextLine(trimEnd(now.toString()), style, first, source, y, look.height))
+            val said = trimEnd(all.substring(from, to))
+            lines.add(TextLine(said, cut(from, from + said.length), style, first, source, y, look.height))
             y += look.height
             first = false
-            now.clear()
+            from = to
             used = 0.0
         }
-        for (p in pieces(words)) {
-            var piece = p
-            val blank = isSpace(piece.codePointAt(0))
-            if (blank && now.isEmpty() && !first) continue // a line does not start with the space it was broken at
-            var w = Measure.of(piece, look)
-            if (!blank && used + w > room && now.isNotEmpty()) end()
+        for (piece in pieces(all)) {
+            var at = piece.first
+            val till = piece.last + 1
+            val blank = isSpace(all.codePointAt(at))
+            if (blank && from == to && !first) { // a line does not start with the space it was broken at
+                from = till
+                to = till
+                continue
+            }
+            var w = wide(at, till)
+            if (!blank && used + w > room && to > from) end()
             // A word longer than a line breaks where the line ends.
             while (!blank && w > room) {
-                var n = Character.charCount(piece.codePointAt(0))
-                while (n < piece.length) {
-                    val more = n + Character.charCount(piece.codePointAt(n))
-                    if (Measure.of(piece.substring(0, more), look) > room) break
-                    n = more
+                var next = at + Character.charCount(all.codePointAt(at))
+                while (next < till) {
+                    val more = next + Character.charCount(all.codePointAt(next))
+                    if (wide(at, more) > room) break
+                    next = more
                 }
-                if (n >= piece.length) break
-                now.clear()
-                now.append(piece, 0, n)
+                if (next >= till) break
+                to = next
                 end()
-                piece = piece.substring(n)
-                w = Measure.of(piece, look)
+                at = to
+                w = wide(at, till)
             }
-            now.append(piece)
+            to = till
             used += w
         }
-        if (now.isNotEmpty() || first) end()
+        if (to > from || first) end()
     }
     return lines
 }
@@ -163,14 +190,12 @@ class Memory<K, V>(private val most: Int) {
     }
 }
 
-private data class Asked(val text: String, val width: Double, val big: Boolean)
+private data class Asked(val text: String, val width: Double, val size: String)
 private val laid = Memory<Asked, List<TextLine>>(5000)
 
 /** The lines of a text in a width, remembered. */
-fun linesOf(text: String, width: Double, size: String = ""): List<TextLine> {
-    val big = size == "big"
-    return laid.of(Asked(text, width, big)) { breakLines(text, width) { Looks.of(it, big) } }
-}
+fun linesOf(text: String, width: Double, size: String = ""): List<TextLine> =
+    laid.of(Asked(text, width, size)) { breakLines(text, width) { Looks.of(it, size) } }
 
 fun heightOf(lines: List<TextLine>): Double = lines.lastOrNull()?.let { it.y + it.height } ?: 0.0
 

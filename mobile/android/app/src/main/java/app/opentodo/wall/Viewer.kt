@@ -26,6 +26,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -34,18 +36,22 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -56,31 +62,25 @@ import app.opentodo.wall.core.Card
 import app.opentodo.wall.core.Refusal
 import app.opentodo.wall.core.Type as Kinds
 import app.opentodo.wall.core.about
+import app.opentodo.wall.core.bare
+import app.opentodo.wall.core.partsOf
 import java.io.File
 import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** A picture, a film or a file, close up. */
+/** A picture, a film or a file, close up. From one picture one goes to the others of the wall. */
 @Composable
-fun Viewer(session: Session, card: Card, close: () -> Unit) {
+fun Viewer(session: Session, card: Card, others: List<Card>, close: () -> Unit) {
     val context = LocalContext.current
-    val isPicture = card.type == Kinds.image
-    var file by remember { mutableStateOf<File?>(null) }
-    var image by remember { mutableStateOf<Bitmap?>(null) }
-    var problem by remember { mutableIntStateOf(0) }
-    LaunchedEffect(Unit) {
-        try {
-            if (isPicture) image = session.pictures.image(card.picture, 500.0) // what there is, until the whole one has come
-            val whole = session.files.whole(if (isPicture) card.picture else card.file, isPicture)
-            file = withContext(Dispatchers.IO) { named(context, card, whole) }
-            if (isPicture) image = withContext(Dispatchers.IO) { PictureFile.reduced(whole, 4096) } ?: image
-        } catch (e: Refusal) {
-            problem = if (e.code == "offline") R.string.not_here_yet else Words.refusal(e)
-        }
+    val cards = remember {
+        val all = if (card.type == Kinds.image) partsOf(others).flatMap { it.blocks.flatten() }.filter { it.type == Kinds.image && it.picture.isNotEmpty() } else emptyList()
+        if (all.any { it.id == card.id }) all else listOf(card)
     }
+    val at = rememberPagerState(cards.indexOfFirst { it.id == card.id }) { cards.size }
+    val files = remember { mutableStateMapOf<String, File>() }
     fun hand(action: String) {
-        val uri = Incoming.uri(context, file ?: return)
+        val uri = Incoming.uri(context, files[cards[at.currentPage].id] ?: return)
         val type = context.contentResolver.getType(uri) ?: "*/*"
         val i = Intent(action).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         if (action == Intent.ACTION_SEND) i.setType(type).putExtra(Intent.EXTRA_STREAM, uri).clipData = ClipData.newRawUri("", uri) else i.setDataAndType(uri, type)
@@ -88,25 +88,53 @@ fun Viewer(session: Session, card: Card, close: () -> Unit) {
     }
 
     Dialog(close, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        Box(Modifier.fillMaxSize().background(Color.Black)) {
-            val (found, here) = image to file
-            when {
-                isPicture && found != null -> Zoomable(found, Words.spoken(context, card, session.store), close)
-                problem != 0 -> Centred { Text(stringResource(problem), Modifier.padding(32.dp), Color.White, textAlign = TextAlign.Center) }
-                here == null || isPicture -> Centred { CircularProgressIndicator(color = Color.White) }
-                card.about.isFilm -> Film(here)
-                else -> Centred {
-                    Column(Modifier.widthIn(max = 320.dp).padding(24.dp), Arrangement.spacedBy(16.dp), Alignment.CenterHorizontally) {
-                        Symbol(R.drawable.ic_file, size = 56.dp, tint = Color.White)
-                        Text(here.name, color = Color.White, textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium)
-                        Text(card.about.line, color = Color.White.copy(alpha = 0.7f))
-                        Wide(stringResource(R.string.open)) { hand(Intent.ACTION_VIEW) }
-                    }
-                }
+        Box(Modifier.fillMaxSize().background(Color.Black).testTag("viewer")) {
+            // The ones beside it are brought before one goes there.
+            HorizontalPager(at, Modifier.fillMaxSize(), beyondViewportPageCount = 1, pageSpacing = 16.dp, key = { cards[it].id }) { i ->
+                One(session, cards[i], i == at.settledPage, files[cards[i].id], { files[cards[i].id] = it }, { hand(Intent.ACTION_VIEW) }, close)
             }
             Row(Modifier.fillMaxWidth().safeDrawingPadding().padding(6.dp), Arrangement.SpaceBetween) {
                 Key(R.drawable.ic_close, R.string.close, tint = Color.White, act = close)
-                if (here != null) Key(R.drawable.ic_export, R.string.share, tint = Color.White) { hand(Intent.ACTION_SEND) }
+                if (cards[at.currentPage].id in files) Key(R.drawable.ic_export, R.string.share, tint = Color.White) { hand(Intent.ACTION_SEND) }
+            }
+            val caption = cards[at.currentPage].caption
+            if (caption.isNotEmpty()) {
+                Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.7f)))).safeDrawingPadding(), Alignment.Center) {
+                    Text(bare(caption), Modifier.padding(24.dp, 28.dp, 24.dp, 16.dp), Color.White, textAlign = TextAlign.Center)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun One(session: Session, card: Card, isSeen: Boolean, file: File?, have: (File) -> Unit, open: () -> Unit, close: () -> Unit) = Box(Modifier.fillMaxSize()) {
+    val context = LocalContext.current
+    val isPicture = card.type == Kinds.image
+    var image by remember { mutableStateOf<Bitmap?>(null) }
+    var problem by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) {
+        try {
+            if (isPicture) image = session.pictures.image(card.picture, 500.0) // what there is, until the whole one has come
+            val whole = session.files.whole(if (isPicture) card.picture else card.file, isPicture)
+            have(withContext(Dispatchers.IO) { named(context, card, whole) })
+            if (isPicture) image = withContext(Dispatchers.IO) { PictureFile.reduced(whole, 4096) } ?: image
+        } catch (e: Refusal) {
+            problem = if (e.code == "offline") R.string.not_here_yet else Words.refusal(e)
+        }
+    }
+    val found = image
+    when {
+        isPicture && found != null -> Zoomable(found, Words.spoken(context, card, session.store), isSeen, close)
+        problem != 0 -> Centred { Text(stringResource(problem), Modifier.padding(32.dp), Color.White, textAlign = TextAlign.Center) }
+        file == null || isPicture -> Centred { CircularProgressIndicator(color = Color.White) }
+        card.about.isFilm -> Film(file)
+        else -> Centred {
+            Column(Modifier.widthIn(max = 320.dp).padding(24.dp), Arrangement.spacedBy(16.dp), Alignment.CenterHorizontally) {
+                Symbol(R.drawable.ic_file, size = 56.dp, tint = Color.White)
+                Text(file.name, color = Color.White, textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium)
+                Text(card.about.line, color = Color.White.copy(alpha = 0.7f))
+                Wide(stringResource(R.string.open), act = open)
             }
         }
     }
@@ -123,9 +151,10 @@ private fun named(c: android.content.Context, card: Card, whole: File): File {
 }
 
 @Composable
-private fun Zoomable(image: Bitmap, name: String, close: () -> Unit) {
+private fun Zoomable(image: Bitmap, name: String, isSeen: Boolean, close: () -> Unit) {
     var scale by remember { mutableFloatStateOf(1f) }
     var at by remember { mutableStateOf(Offset.Zero) }
+    LaunchedEffect(isSeen) { if (!isSeen) { scale = 1f; at = Offset.Zero } }
     Image(
         image.asImageBitmap(), name,
         Modifier.fillMaxSize()
@@ -140,17 +169,24 @@ private fun Zoomable(image: Bitmap, name: String, close: () -> Unit) {
             .pointerInput(Unit) {
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false)
-                    do {
+                    // A finger that goes sideways over a whole picture goes to the next one.
+                    var mine = scale > 1f
+                    var gone = Offset.Zero
+                    while (true) {
                         val e = awaitPointerEvent()
+                        if (e.changes.none { it.pressed }) break
                         val (zoom, pan) = e.calculateZoom() to e.calculatePan()
+                        gone += pan
+                        if (e.changes.count { it.pressed } > 1 || (abs(gone.y) > viewConfiguration.touchSlop && abs(gone.y) > abs(gone.x))) mine = true
+                        else if (!mine && abs(gone.x) > viewConfiguration.touchSlop) return@awaitEachGesture
                         val middle = e.calculateCentroid()
-                        if (middle != Offset.Unspecified) {
-                            val next = (scale * zoom).coerceIn(1f, 12f)
-                            val from = middle - Offset(size.width / 2f, size.height / 2f)
-                            at = from - (from - at) * (next / scale) + pan
-                            scale = next
-                        }
-                    } while (e.changes.any { it.pressed })
+                        if (!mine || middle == Offset.Unspecified) continue
+                        val next = (scale * zoom).coerceIn(1f, 12f)
+                        val from = middle - Offset(size.width / 2f, size.height / 2f)
+                        at = from - (from - at) * (next / scale) + pan
+                        scale = next
+                        for (c in e.changes) if (c.positionChanged()) c.consume()
+                    }
                     // Pulled away far enough, it closes.
                     if (scale == 1f && abs(at.y) > size.height / 7f) close()
                     if (scale == 1f) at = Offset.Zero

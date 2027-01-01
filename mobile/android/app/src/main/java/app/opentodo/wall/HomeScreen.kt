@@ -45,6 +45,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -73,6 +74,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -146,7 +148,7 @@ private fun Walls(model: AppModel, session: Session, open: (Asked.Wall) -> Unit,
                 if (query.isNotBlank() || color != null || isFinding) {
                     Results(session, query, color, { color = if (color == it) null else it }, open)
                 } else {
-                    val walls = store.tops()
+                    val walls = store.recent()
                     LazyVerticalGrid(
                         GridCells.Adaptive(if (LocalConfiguration.current.screenWidthDp < 700) 158.dp else 230.dp), Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 100.dp),
                         horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(20.dp),
@@ -159,8 +161,8 @@ private fun Walls(model: AppModel, session: Session, open: (Asked.Wall) -> Unit,
                                 Box(Modifier.widthIn(max = 260.dp)) { Wide(stringResource(R.string.new_wall)) { isNew = true } }
                             }
                         }
-                        items(walls, { it.id }) { w ->
-                            Tile(session, w, { open(Asked.Wall(w.id)) }, { renaming = w }, {
+                        items(walls, { it.first.id }) { (w, at) ->
+                            Tile(session, w, at, Modifier.animateItem(), { open(Asked.Wall(w.id)) }, { renaming = w }, {
                                 store.edit { d -> store.copyWall(d, w.id, if (w.title.isEmpty()) "" else context.getString(R.string.a_copy, w.title)) }
                             }, { deleting = w })
                         }
@@ -221,22 +223,26 @@ private fun Notices(model: AppModel, session: Session) = Column(verticalArrangem
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun Tile(session: Session, w: Wall, open: () -> Unit, rename: () -> Unit, duplicate: () -> Unit, delete: () -> Unit) {
+private fun Tile(session: Session, w: Wall, at: Long, modifier: Modifier, open: () -> Unit, rename: () -> Unit, duplicate: () -> Unit, delete: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val shape = RoundedCornerShape(16.dp)
-    Box {
+    Box(modifier) {
         Column(
             Modifier.clip(shape).combinedClickable(onLongClickLabel = stringResource(R.string.more), onLongClick = { menu = true }, onClick = open),
             Arrangement.spacedBy(8.dp),
         ) {
             WallPicture(session, w.id, Modifier.fillMaxWidth().aspectRatio(1.18f).clip(shape).border(1.dp, colours.line.color, shape))
             Column(Modifier.padding(start = 4.dp, bottom = 4.dp)) {
-                Text(Words.title(context, w.title), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
-                Text(Words.ago(context, session.store.touched(w.id)), maxLines = 1, color = colours.muted.color, style = MaterialTheme.typography.bodySmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (w.pinned) Icon(painterResource(R.drawable.ic_star), stringResource(R.string.pinned), Modifier.size(14.dp), colours.muted.color)
+                    Text(Words.title(context, w.title), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
+                }
+                Text(Words.ago(context, at), maxLines = 1, color = colours.muted.color, style = MaterialTheme.typography.bodySmall)
             }
         }
         DropdownMenu(menu, { menu = false }) {
+            Choice(if (w.pinned) R.string.unpin else R.string.pin, R.drawable.ic_star) { menu = false; session.store.edit { it.wall(w.id, "pinned" to !w.pinned) } }
             Choice(R.string.rename, R.drawable.ic_pencil) { menu = false; rename() }
             Choice(R.string.duplicate, R.drawable.ic_copy) { menu = false; duplicate() }
             Choice(R.string.delete, R.drawable.ic_trash, isDanger = true) { menu = false; delete() }

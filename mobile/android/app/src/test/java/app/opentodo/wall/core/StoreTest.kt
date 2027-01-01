@@ -103,15 +103,16 @@ class StoreTest {
         assertEquals(listOf(6, 1), listOf(all().size, s.linesOf(wall).size))
         // Let go on another card, it lies on top of it.
         val below = s.card(ids[4])!!
-        s.drop(mapOf(ids[0] to below.box), wall)
+        val moved = s.card(ids[0])!!
+        s.drop(s.held(listOf(moved), below.x - moved.x, below.y - moved.y, below.box.middle, wall), wall)
         assertTrue(s.card(ids[0])!!.z > below.z)
-        s.wrote(s.card(ids[2])!!, "To buy\n[ ] milk\n[x] eggs\n", fresh = false)
+        s.wrote(ids[2], "To buy\n[ ] milk\n[x] eggs\n", s.card(ids[2])!!.text, fresh = false)
         val tasks = s.makeTasks(s.card(ids[2])!!)
         assertEquals(listOf("milk", "eggs"), tasks.map { s.card(it)?.text })
         assertEquals("To buy", s.card(ids[2])?.text)
         s.tick(s.card(tasks[0])!!, 0)
         assertEquals(true, s.card(tasks[0])?.done)
-        s.wrote(s.card(ids[3])!!, "- ", fresh = false)
+        s.wrote(ids[3], "- ", s.card(ids[3])!!.text, fresh = false)
         assertNull(s.card(ids[3]))
         val ink = s.draw(listOf(Point(5.0, 5.0), Point(30.0, 9.0), Point(60.0, 45.0)), wall)!!
         assertEquals("55 40", s.card(ink)?.size)
@@ -121,6 +122,39 @@ class StoreTest {
         assertEquals(n + 2, all().size) // the section, and the one still in it
         s.remove(listOf(s.card(ink)!!))
         assertEquals(n + 1, all().size)
+    }
+
+    @Test fun columns() = with { s ->
+        var wall = ""
+        s.edit { wall = it.newWall("K") }
+        val note = mapOf("type" to "note", "text" to "one")
+        val ids = s.place(listOf(note, note, note), wall, Point(0.0, 0.0))
+        val column = s.placeColumn("To do", ids.mapNotNull(s::card), wall, Point(0.0, 0.0))
+        fun order() = inside(s.card(column)!!, s.cardsOf(wall)).sortedBy { it.y }.map { it.id }
+        assertEquals(ids, order())
+        assertEquals(setOf(270.0), ids.map { s.card(it)!!.w }.toSet())
+        // The last one goes up, between the others.
+        val last = s.card(ids[2])!!
+        val by = s.card(ids[1])!!.y - last.y - 5
+        s.drop(s.held(listOf(last), 30.0, by, Point(last.x + 40, last.y + by + 10), wall), wall)
+        assertEquals(listOf(ids[0], ids[2], ids[1]), order())
+        s.undo()
+        assertEquals(ids, order())
+        // A new one goes after the first.
+        val new = s.place(listOf(note), wall, Point(0.0, 0.0), column = s.card(column), after = s.card(ids[0]))[0]
+        assertEquals(listOf(ids[0], new, ids[1], ids[2]), order())
+        // One that is written longer makes room, and what someone else wrote meanwhile stays.
+        val was = s.card(column)!!.h
+        s.edit { it.card(ids[0], "text" to "one\nfour") }
+        s.wrote(ids[0], "zero\none", "one", fresh = false)
+        assertEquals("zero\none\nfour", s.card(ids[0])?.text)
+        assertTrue(s.card(column)!!.h > was)
+        // What is locked stays.
+        s.lock(listOf(s.card(new)!!))
+        s.remove(listOf(s.card(new)!!, s.card(ids[1])!!))
+        assertEquals(listOf(ids[0], new, ids[2]), order())
+        s.turn(s.card(column)!!)
+        assertEquals(false, s.card(column)?.isColumn)
     }
 
     @Test fun finds() = with { s ->

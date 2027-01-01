@@ -15,8 +15,13 @@ fun Store.carried(cards: List<Card>, wall: String): List<Card> {
     return all.filter { it.id in ids }
 }
 
-/** Puts new cards on a wall where there is room, nearest to a point, and returns their ids. */
-fun Store.place(cards: List<Map<String, Any?>>, wall: String, near: Point, exactly: Boolean = false): List<String> {
+/**
+ * Puts new cards on a wall where there is room, nearest to a point, and returns their ids. In a column they go to its end, or after one
+ * of its cards.
+ */
+fun Store.place(
+    cards: List<Map<String, Any?>>, wall: String, near: Point, exactly: Boolean = false, column: Card? = null, after: Card? = null,
+): List<String> {
     if (cards.isEmpty()) return emptyList()
     val made = cards.map { Card.of(it) }
     // A few come side by side; the person tidies them, or leaves them.
@@ -31,6 +36,21 @@ fun Store.place(cards: List<Map<String, Any?>>, wall: String, near: Point, exact
     val corner = if (exactly) Point(near.x - all.w / 2, near.y - minOf(all.h / 2, 200.0)) else freeSpot(all.w, maxOf(all.h, 100.0), near, cardsOf(wall))
     val z = top(wall)
     val ids = ArrayList<String>()
+    val into = column ?: if (exactly) columnAt(cardsOf(wall), near) else null
+    if (into != null) {
+        val end = if (exactly) near.y else minOf(into.box.bottom, after?.box?.bottom ?: Double.MAX_VALUE) - 1
+        edit { d ->
+            made.forEachIndexed { i, c ->
+                // Just above where they go: the column puts them in order.
+                val next = c.wide(into.w - 2 * Column.EDGE)
+                ids += d.add(Kind.card, cards[i] + mapOf(
+                    "wall" to wall, "gone" to false, "z" to z + 1 + i, "w" to next.w, "h" to next.h, "x" to into.x + Column.EDGE,
+                    "y" to end - next.height / 2 + (i - made.size) / 100.0,
+                ))
+            }
+        }
+        return ids
+    }
     edit { d ->
         cards.forEachIndexed { i, fields ->
             ids += d.add(
@@ -72,26 +92,81 @@ fun Store.placeZone(title: String, around: List<Card>, wall: String, near: Point
     return id
 }
 
+/** A column of some cards, or an empty one. */
+fun Store.placeColumn(title: String, of: List<Card>, wall: String, near: Point): String {
+    val cards = of.filter { it.type != Type.zone }.ordered(reading(60.0))
+    val at = if (cards.isEmpty()) freeSpot(Column.WIDTH, Column.LEAST, near, cardsOf(wall))
+    else bounds(cards.map { it.box }).let { Point(it.x - Column.EDGE, it.y - Column.TITLE) }
+    val zone = Card(
+        newId(), wall, Type.zone, rounded(at.x), rounded(at.y), Column.WIDTH, Column.LEAST, text = title, size = Column.SIZE,
+    )
+    edit { d ->
+        d.add(Kind.card, zone.fields, zone.id)
+        stacked(zone, cards).drop(1).forEachIndexed { i, c ->
+            d.card(c.id, "x" to c.x, "w" to c.w, "h" to c.h, "y" to zone.y + Column.TITLE + i / 100.0 - c.height / 2)
+        }
+    }
+    return zone.id
+}
+
+/** Makes a column of a section, or a section of a column. */
+fun Store.turn(zone: Card) = edit { d ->
+    if (zone.isColumn) d.card(zone.id, "size" to "") else d.card(zone.id, "size" to Column.SIZE, "w" to if (zone.w > 460) Column.WIDTH else zone.w)
+}
+
+/** Cards that are held, as they would be if they were let go: over a column they are as wide as it. */
+fun Store.held(cards: List<Card>, dx: Double, dy: Double, at: Point, wall: String): List<Card> {
+    val into = if (cards.any { it.type == Type.zone }) null else columnAt(cardsOf(wall), at)
+    return cards.map { c ->
+        val now = c.copy(x = c.x + dx, y = c.y + dy)
+        if (into == null) return@map now
+        val mid = now.box.middle.y.coerceIn(into.y + 1, into.y + into.h - 1)
+        now.wide(into.w - 2 * Column.EDGE).let { it.copy(x = into.x + Column.EDGE, y = mid - it.height / 2) }
+    }
+}
+
 /** Leaves cards where they were let go. What is put on another card lies on top of it. */
-fun Store.drop(moved: Map<String, Box>, wall: String) {
-    val all = cardsOf(wall)
-    val rest = all.filter { it.id !in moved && it.type != Type.zone }
+fun Store.drop(lands: List<Card>, wall: String) {
+    val ids = lands.mapTo(HashSet()) { it.id }
+    val rest = cardsOf(wall).filter { it.id !in ids && it.type != Type.zone }
     val z = top(wall) + 1
     edit { d ->
-        for (c in all) {
-            val r = moved[c.id] ?: continue
-            d.card(c.id, "x" to rounded(r.x), "y" to rounded(r.y))
+        for (c in lands) {
+            val r = c.box
+            d.card(c.id, "x" to rounded(r.x), "y" to rounded(r.y), "w" to c.w, "h" to c.h)
             if (c.type != Type.zone && rest.any { it.z >= c.z && it.box.meets(r) }) d.card(c.id, "z" to z)
         }
     }
 }
+
+// Arranging
+
+/** Lines cards up, or spreads them evenly. */
+fun Store.align(cards: List<Card>, how: Align, wall: String) =
+    edit { d -> for ((id, p) in aligned(cardsOf(wall), cards, how)) d.card(id, "x" to p.x, "y" to p.y) }
+
+/** Puts cards on top of the others, or under them. */
+fun Store.layer(cards: List<Card>, front: Boolean, wall: String) {
+    val z = if (front) top(wall) + 1 else cardsOf(wall).fold(0.0) { z, c -> minOf(z, c.z) } - cards.size
+    edit { d -> cards.sortedBy { it.z }.forEachIndexed { i, c -> d.card(c.id, "z" to z + i) } }
+}
+
+/** Keeps cards where they are, or lets them go. */
+fun Store.lock(cards: List<Card>) {
+    val locked = !cards.all { it.locked }
+    edit { d -> for (c in cards) d.card(c.id, "locked" to locked) }
+}
+
+/** The paper of notes, or the colour of drawings. */
+fun Store.colour(cards: List<Card>, type: String, color: String) =
+    edit { d -> for (c in cards) if (c.type == type && !c.locked) d.card(c.id, "color" to color) }
 
 /** How a card is when its corner is pulled: pictures and drawings keep their shape; text finds its own height. */
 fun resized(c: Card, dx: Double, dy: Double): Box {
     val r = c.box
     val w = maxOf(if (c.type == Type.ink) 16.0 else 90.0, r.w + dx)
     val h = when {
-        c.type == Type.image || c.type == Type.ink || (c.type == Type.file && c.picture.isNotEmpty()) -> c.height * w / c.w
+        c.type == Type.image || c.type == Type.ink || c.hasPicture -> c.copy(w = w, h = (if (c.h == 0.0) 120.0 else c.h) * w / c.w).height
         c.h == 0.0 || c.isWords -> c.copy(w = rounded(w)).height
         else -> maxOf(if (c.type == Type.wall) Metrics.HEAD + 60 else 70.0, r.h + dy)
     }
@@ -100,7 +175,7 @@ fun resized(c: Card, dx: Double, dy: Double): Box {
 
 fun Store.resize(c: Card, r: Box) = edit { d ->
     d.card(c.id, "w" to rounded(r.w))
-    if (c.h != 0.0) d.card(c.id, "h" to rounded(r.h))
+    if (c.h != 0.0) d.card(c.id, "h" to rounded(if (c.hasPicture) c.h * r.w / c.w else r.h))
 }
 
 fun Store.connect(a: String, b: String, wall: String) {
@@ -111,6 +186,7 @@ fun Store.connect(a: String, b: String, wall: String) {
 /** Takes cards and a line away; the wall behind a wall's card goes with it. */
 fun Store.remove(cards: List<Card>, line: String? = null) = edit { d ->
     for (c in cards) {
+        if (c.locked) continue
         d.card(c.id, "gone" to true)
         if (c.type == Type.wall) d.wall(c.to, "gone" to true)
     }
@@ -155,12 +231,18 @@ fun Store.move(chosen: List<Card>, from: String, to: String) {
 
 /** Puts a wall, or what is chosen on it, in order. */
 fun Store.tidyUp(wall: String, chosen: List<Card> = emptyList(), order: Order = Order.reading) {
-    val next = tidy(cardsOf(wall), chosen, order)
+    val next = tidy(cardsOf(wall).filter { !it.locked }, chosen.filter { !it.locked }, order)
     edit { d -> for (c in next) d.card(c.id, "x" to c.x, "y" to c.y, "w" to c.w, "h" to c.h) }
 }
 
+/** Shows another part of a picture: a box in the whole one, as large as that is on the wall. */
+fun Store.crop(c: Card, part: Box) {
+    val n = c.cropped(c.whole, part)
+    edit { it.card(c.id, "x" to n.x, "y" to n.y, "w" to n.w, "h" to n.h, "crop" to n.crop) }
+}
+
 /** Draws a line of a pen, as a card of its own. */
-fun Store.draw(points: List<Point>, wall: String): String? {
+fun Store.draw(points: List<Point>, wall: String, color: String = "", stroke: String = ""): String? {
     if (points.size < 3) return null
     val r = bounds(points.map { Box(it.x, it.y, 0.0, 0.0) })
     val w = maxOf(8.0, rounded(r.w))
@@ -169,7 +251,7 @@ fun Store.draw(points: List<Point>, wall: String): String? {
     var id: String? = null
     edit { d ->
         id = d.add(Kind.card, mapOf(
-            "type" to Type.ink, "wall" to wall, "gone" to false, "x" to rounded(r.x), "y" to rounded(r.y), "w" to w, "h" to h,
+            "type" to Type.ink, "color" to color, "stroke" to stroke, "wall" to wall, "gone" to false, "x" to rounded(r.x), "y" to rounded(r.y), "w" to w, "h" to h,
             "size" to "${w.toLong()} ${h.toLong()}", "z" to z, "path" to smooth(points.map { Point(it.x - r.x, it.y - r.y) }),
         ))
     }
@@ -181,16 +263,26 @@ fun Store.tick(c: Card, source: Int) = edit { d ->
     d.card(c.id, if (c.type == Type.task) "done" to !c.done else "text" to toggleLine(c.text, source))
 }
 
-/** Keeps what was written on a card; a note left empty goes away. `fresh` when it was just made: one undo takes it back. */
-fun Store.wrote(c: Card, written: String, fresh: Boolean) {
+/** What is written on a card: its name, the words under a picture, or its words. */
+fun Store.words(c: Card) = if (c.type == Type.wall) title(c.to) else if (c.hasPicture) c.caption else c.text
+
+/**
+ * Keeps what was written on a card, which said `before`; a note left empty goes away. What someone else wrote meanwhile stays. `fresh`
+ * when it was just made: one undo takes it back.
+ */
+fun Store.wrote(id: String, written: String, before: String, fresh: Boolean) {
+    val c = card(id) ?: return
     val text = trimEnd(written).take(100_000)
     val isEmpty = trim(markOf(text)?.let { text.substring(it.length) } ?: if (text in listOf("-", "#", "*", "[ ]")) "" else text).isEmpty()
+    if (text == trimEnd(before) && !isEmpty) return
     edit(join = fresh) { d ->
         when {
-            isEmpty -> if (c.type == Type.note || c.type == Type.table || (c.type == Type.task && c.task.isEmpty())) d.card(c.id, "gone" to true)
+            c.hasPicture -> d.card(id, "caption" to trim(text).take(2000))
+            isEmpty -> if (c.type == Type.note || c.type == Type.table || (c.type == Type.task && c.task.isEmpty())) d.card(id, "gone" to true)
             c.type == Type.wall -> d.wall(c.to, "title" to trim(text))
-            c.type == Type.task -> d.card(c.id, "text" to squeezed(text).take(500))
-            else -> d.card(c.id, "text" to text)
+            c.type == Type.task -> d.card(id, "text" to squeezed(text).take(500))
+            c.type == Type.note || c.type == Type.table -> d.card(id, "text" to merge(trimEnd(before), text, trimEnd(c.text)))
+            else -> d.card(id, "text" to text)
         }
     }
 }
@@ -222,7 +314,7 @@ fun Store.palette(c: Card): String? {
     var id: String? = null
     edit { d ->
         id = d.add(Kind.card, mapOf(
-            "type" to Type.palette, "wall" to c.wall, "colors" to c.colors, "gone" to false, "z" to z, "x" to c.x, "y" to c.y + c.h + 14, "w" to c.w,
+            "type" to Type.palette, "wall" to c.wall, "colors" to c.colors, "gone" to false, "z" to z, "x" to c.x, "y" to c.y + c.height + 14, "w" to c.w,
             "h" to 100.0,
         ))
     }

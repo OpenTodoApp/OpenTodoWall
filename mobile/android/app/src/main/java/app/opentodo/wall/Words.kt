@@ -7,7 +7,9 @@ import app.opentodo.wall.core.Refusal
 import app.opentodo.wall.core.Store
 import app.opentodo.wall.core.Sync
 import app.opentodo.wall.core.Type as Kinds
+import app.opentodo.wall.core.bare
 import app.opentodo.wall.core.headline
+import app.opentodo.wall.core.isColumn
 
 /** What is said in more than one place. */
 object Words {
@@ -32,10 +34,10 @@ object Words {
         val words = when (card.type) {
             Kinds.wall -> title(c, store.title(card.to))
             Kinds.link -> "${card.text} ${card.headline ?: ""}"
-            else -> card.text
+            else -> bare(listOf(card.text, card.caption).filter { it.isNotEmpty() }.joinToString(", "))
         }
         val done = if (card.type == Kinds.task && card.done) c.getString(R.string.done) else ""
-        return listOf(c.getString(name(card.type)), done, words.replace("\t", ", ").take(400)).filter { it.isNotEmpty() }.joinToString(", ")
+        return listOf(c.getString(if (card.isColumn) R.string.column else name(card.type)), done, words.replace("\t", ", ").take(400)).filter { it.isNotEmpty() }.joinToString(", ")
     }
 
     fun refusal(e: Refusal): Int = when (e.code) {

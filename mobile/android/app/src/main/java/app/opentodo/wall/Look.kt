@@ -5,6 +5,7 @@ import android.content.res.AssetManager
 import android.content.res.Configuration
 import android.graphics.Paint
 import android.graphics.Typeface
+import app.opentodo.wall.core.Ink
 import app.opentodo.wall.core.Look
 import app.opentodo.wall.core.Measure
 import java.util.concurrent.ConcurrentHashMap
@@ -29,6 +30,14 @@ class Colours private constructor(val isDark: Boolean) {
         "yellow" to pair(0xfffcf0b6, 0xff4a3f1b), "blue" to pair(0xffd3e5fa, 0xff213956),
         "green" to pair(0xffd2efdb, 0xff204633), "pink" to pair(0xfffddde0, 0xff59333a),
     )
+
+    /** What a pen leaves. */
+    val inks = mapOf(
+        "" to text, "red" to pair(0xffd33b36, 0xfff66d67), "orange" to pair(0xffe38305, 0xfff7a73b), "green" to pair(0xff249057, 0xff44ca89),
+        "blue" to pair(0xff2570cc, 0xff64a9f3), "purple" to pair(0xff8254c4, 0xffb692f2),
+    )
+    fun ink(color: String, stroke: String): Int =
+        (inks[color] ?: text).let { if (stroke == "marker") it and 0xffffff or ((255 * Ink.MARKER).toInt() shl 24) else it }
 
     companion object {
         val light = Colours(false)

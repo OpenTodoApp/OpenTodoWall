@@ -45,6 +45,12 @@ private fun areaOf(cards: List<Card>) = cards.sumOf { (it.w + GAP) * (it.height 
  */
 fun tidy(all: List<Card>, chosen: List<Card>, order: Order): List<Card> {
     fun fill(zone: Card, cards: List<Card>, x: Double, y: Double, w: Double): List<Card> {
+        if (zone.isColumn) {
+            // By colour the order is another; as one reads, it is the one it has.
+            val one = if (order == Order.colour) pack(cards, order, x + SIDE, y + TITLE, COLUMN).first
+            else cards.map { it.copy(x = it.x + x - zone.x, y = it.y + y - zone.y) }
+            return settled(emptyList(), listOf(zone.copy(x = x, y = y)) + one)
+        }
         val (placed, bottom) = pack(cards, order, x + SIDE, y + TITLE, w - 2 * SIDE)
         return listOf(zone.copy(x = x, y = y, w = w, h = maxOf(140.0, bottom - y + SIDE))) + placed
     }
@@ -70,7 +76,9 @@ fun tidy(all: List<Card>, chosen: List<Card>, order: Order): List<Card> {
     }
     // The zones stand side by side, each as wide as what is in it asks for, in rows as long as the wall is wide.
     val at = bounds(rows.map { it.box })
-    val wide = lots.map { lot -> ceil(sqrt(lot.size.toDouble())).coerceIn(1.0, 6.0).let { it * COLUMN + (it - 1) * GAP + 2 * SIDE } }
+    val wide = rows.zip(lots).map { (zone, lot) ->
+        if (zone.isColumn) zone.w else ceil(sqrt(lot.size.toDouble())).coerceIn(1.0, 6.0).let { it * COLUMN + (it - 1) * GAP + 2 * SIDE }
+    }
     val room = lots.zip(wide).sumOf { (lot, w) -> maxOf(w * 200, areaOf(lot) * 1.3) }
     val most = maxOf(wide.max(), sqrt(room * 1.7))
     val done = ArrayList<Card>()

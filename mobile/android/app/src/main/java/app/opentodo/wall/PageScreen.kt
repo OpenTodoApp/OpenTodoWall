@@ -38,11 +38,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.opentodo.wall.core.Card
 import app.opentodo.wall.core.Metrics
+import app.opentodo.wall.core.Point
 import app.opentodo.wall.core.Style
 import app.opentodo.wall.core.Type as Kinds
+import app.opentodo.wall.core.bare
 import app.opentodo.wall.core.box
 import app.opentodo.wall.core.height
 import app.opentodo.wall.core.linesOf
+import app.opentodo.wall.core.link
 import app.opentodo.wall.core.partsOf
 import app.opentodo.wall.core.tick
 import app.opentodo.wall.core.words
@@ -89,6 +92,7 @@ private fun One(session: Session, desk: Desk, c: Card, width: Double, show: (Car
     val wide = c.copy(x = 0.0, y = 0.0, w = width, h = if (c.h > 0) c.h * width / c.w else 0.0)
     var menu by remember { mutableStateOf(false) }
     fun tapped(at: Offset?) {
+        at?.let { wide.link(Point(it.x.toDouble(), it.y.toDouble())) }?.let { return browse(context, it) }
         when (c.type) {
             Kinds.wall -> desk.went(c.to)
             Kinds.image, Kinds.file -> desk.open = c
@@ -111,7 +115,7 @@ private fun One(session: Session, desk: Desk, c: Card, width: Double, show: (Car
         DropdownMenu(menu, { menu = false }) {
             Choice(R.string.show_on_the_wall, R.drawable.ic_wall) { menu = false; show(c) }
             Choice(R.string.comment, R.drawable.ic_comment) { menu = false; desk.talking = c }
-            if (c.text.isNotEmpty()) Choice(R.string.copy_the_words, R.drawable.ic_copy) { menu = false; copy(context, c.text) }
+            if (c.text.isNotEmpty()) Choice(R.string.copy_the_words, R.drawable.ic_copy) { menu = false; copy(context, bare(c.text)) }
         }
     }
 }

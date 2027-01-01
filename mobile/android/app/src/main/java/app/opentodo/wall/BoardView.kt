@@ -23,6 +23,7 @@ import app.opentodo.wall.core.Box
 import app.opentodo.wall.core.Card
 import app.opentodo.wall.core.Curve
 import app.opentodo.wall.core.Guide
+import app.opentodo.wall.core.Ink
 import app.opentodo.wall.core.Kind
 import app.opentodo.wall.core.Lens
 import app.opentodo.wall.core.Metrics
@@ -31,19 +32,30 @@ import app.opentodo.wall.core.Style
 import app.opentodo.wall.core.Type as Kinds
 import app.opentodo.wall.core.bounds
 import app.opentodo.wall.core.box
+import app.opentodo.wall.core.captionHeight
 import app.opentodo.wall.core.carried
+import app.opentodo.wall.core.columnAt
+import app.opentodo.wall.core.columnOf
 import app.opentodo.wall.core.connect
 import app.opentodo.wall.core.draw
 import app.opentodo.wall.core.drop
+import app.opentodo.wall.core.hasPicture
+import app.opentodo.wall.core.held
+import app.opentodo.wall.core.inside
+import app.opentodo.wall.core.isColumn
 import app.opentodo.wall.core.lineAt
 import app.opentodo.wall.core.linesOf
+import app.opentodo.wall.core.link
 import app.opentodo.wall.core.move
+import app.opentodo.wall.core.passes
 import app.opentodo.wall.core.place
+import app.opentodo.wall.core.remove
 import app.opentodo.wall.core.resize
 import app.opentodo.wall.core.resized
 import app.opentodo.wall.core.rounded
-import app.opentodo.wall.core.smooth
+import app.opentodo.wall.core.settled
 import app.opentodo.wall.core.snap
+import app.opentodo.wall.core.thinned
 import app.opentodo.wall.core.tick
 import app.opentodo.wall.core.words
 import app.opentodo.wall.core.wordsTop
@@ -111,11 +123,25 @@ class BoardView(context: Context, val desk: Desk) : FrameLayout(context) {
         class Wire(val from: Card, var to: Point, var over: Card?) : Drag()
         class Lasso(val from: Point, var box: Box) : Drag()
         class Pen(val points: ArrayList<Point>) : Drag()
+        class Rub(val ids: HashSet<String>) : Drag()
     }
     private var drag: Drag? = null
 
     /** Where cards are shown while they move, instead of where they are. */
     private val shown = HashMap<String, Box>()
+
+    /** Where the cards of a column are on their way to, to make room for the one that is held or written, and are now. */
+    private var aims: Map<String, Box> = emptyMap()
+    private val around = HashMap<String, Box>()
+
+    /** The places in a column for what is held over it. */
+    private var slots: List<Box> = emptyList()
+
+    /** What is held, as it would be if it were let go. */
+    private var lands: List<Card> = emptyList()
+
+    /** A pen was seen: from then on, a finger moves the wall while one draws. */
+    private var hasPen = false
 
     /** The cards that are drawn by themselves, from the bottom to the top, and each one's size when it was. */
     private class Lifted(val card: Card, val box: Box, val recording: Recording)
@@ -129,7 +155,7 @@ class BoardView(context: Context, val desk: Desk) : FrameLayout(context) {
     private sealed class Motion {
         class Glide(var vx: Double, var vy: Double) : Motion()
         class Flight(val from: app.opentodo.wall.Camera, val to: app.opentodo.wall.Camera, val start: Long, val lasts: Double, val then: () -> Unit) : Motion()
-        class Cards(val moves: List<Triple<String, Box, Box>>, val start: Long) : Motion()
+        class Cards(val moves: List<Triple<String, Box, Box>>, val start: Long, val lasts: Double) : Motion()
     }
     private var motion: Motion? = null
     private var ticking = false
@@ -197,7 +223,7 @@ class BoardView(context: Context, val desk: Desk) : FrameLayout(context) {
     // What is there
 
     private val cards get() = store.cardsOf(desk.wall)
-    private fun box(c: Card) = shown[c.id] ?: c.box
+    private fun box(c: Card) = shown[c.id] ?: around[c.id] ?: c.box
     private val content get() = bounds(cards.map { it.box })
 
     private fun sightNow(): Sight {
@@ -248,14 +274,16 @@ class BoardView(context: Context, val desk: Desk) : FrameLayout(context) {
         val z = cam.z
         val now = sightNow()
         val wall = desk.wall
-        val hidden = shown.keys.toMutableSet().apply { fieldCard?.let { add(it.id) } }
-        val (found, line, colours, pictures) = Look4(desk.found, desk.line, colours, desk.session.pictures)
+        val hidden = shown.keys.toMutableSet().apply { fieldCard?.let { if (!it.hasPicture) add(it.id) } }
+        val seenAs = Seen(
+            hidden, fieldCard?.id, HashMap(around), slots, (drag as? Drag.Rub)?.let { HashSet(it.ids) } ?: emptySet(), desk.found, desk.line, colours, desk.session.pictures,
+        )
         val era = era
         val onChip = isHardwareAccelerated
         val scale = z * density
         fun make() = Recording(seen.w.toInt() + 1, seen.h.toInt() + 1, onChip) { g ->
             g.translate(-seen.x.toFloat(), -seen.y.toFloat())
-            paint(g, now, wall, seen, scale, hidden, found, line, colours, pictures)
+            paint(g, now, wall, seen, scale, seenAs)
         }
         fun have(r: Recording) {
             painting = false
@@ -263,7 +291,7 @@ class BoardView(context: Context, val desk: Desk) : FrameLayout(context) {
                 sheet = Sheet(seen, z, r)
                 // What was lifted is part of the wall again.
                 if (shown.isEmpty() && hidden.isEmpty()) lifted = emptyList()
-                if (fieldCard?.id !in hidden) leaving?.let { removeView(it); leaving = null }
+                if (fieldCard?.id == seenAs.written) leaving?.let { removeView(it); leaving = null }
                 invalidate()
             } else {
                 dirty = true
@@ -276,14 +304,20 @@ class BoardView(context: Context, val desk: Desk) : FrameLayout(context) {
             main.post { have(r) }
         }
     }
-    private data class Look4(val found: Set<String>?, val line: String?, val colours: Colours, val pictures: Pictures)
+    private class Seen(
+        /** The cards drawn elsewhere for now: moved, or written. */
+        val hidden: Set<String>,
+        /** The picture of which the caption is written, and not drawn. */
+        val written: String?,
+        /** Those that make room, and the room. */
+        val around: Map<String, Box>, val slots: List<Box>,
+        /** The drawings that the rubber touched. */
+        val rubbed: Set<String>, val found: Set<String>?, val line: String?, val colours: Colours, val pictures: Pictures,
+    )
 
-    private fun paint(
-        g: Canvas, sight: Sight, wall: String, seen: Box, scale: Double, hidden: Set<String>, found: Set<String>?, line: String?, colours: Colours,
-        pictures: Pictures,
-    ) {
+    private fun paint(g: Canvas, sight: Sight, wall: String, seen: Box, scale: Double, by: Seen) {
         val sheet = sight.sheets[wall] ?: return
-        val p = Painter(g, scale, colours, pictures, sight)
+        val p = Painter(g, scale, by.colours, by.pictures, sight)
         fun dimmed(on: Boolean, r: Box, draw: () -> Unit) {
             if (on) return draw()
             val a = r.grown(20.0).rect
@@ -291,24 +325,26 @@ class BoardView(context: Context, val desk: Desk) : FrameLayout(context) {
             draw()
             g.restore()
         }
-        fun isFound(id: String) = found == null || id in found
+        fun isFound(id: String) = (by.found == null || id in by.found) && id !in by.rubbed
         val boxes = HashMap<String, Box>()
-        sheet.cards.forEachIndexed { i, c -> boxes[c.id] = sheet.boxes[i] }
+        sheet.cards.forEachIndexed { i, c -> boxes[c.id] = by.around[c.id] ?: sheet.boxes[i] }
         for (c in sheet.cards) {
             val r = boxes.getValue(c.id)
-            if (c.type == Kinds.zone && c.id !in hidden && r.meets(seen)) dimmed(isFound(c.id), r) { p.zone(c, r) }
+            if (c.type == Kinds.zone && c.id !in by.hidden && r.meets(seen)) dimmed(isFound(c.id), r) { p.zone(c, r) }
         }
+        val room = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = by.colours.accentText and 0xffffff or (0x24 shl 24) }
+        for (r in by.slots) g.drawRoundRect(r.rect, 10f, 10f, room)
         for (l in sheet.lines) {
-            if (l.a in hidden || l.b in hidden) continue
+            if (l.a in by.hidden || l.b in by.hidden) continue
             val (a, b) = (boxes[l.a] ?: continue) to (boxes[l.b] ?: continue)
             val r = bounds(listOf(a, b))
-            if (r.meets(seen)) dimmed(isFound(l.a) && isFound(l.b), r) { p.line(l.text, a, b, l.id == line) }
+            if (r.meets(seen)) dimmed(isFound(l.a) && isFound(l.b), r) { p.line(l.text, a, b, l.id == by.line) }
         }
         for (c in sheet.cards) {
             val r = boxes.getValue(c.id)
-            if (c.type == Kinds.zone || c.id in hidden || !r.meets(seen)) continue
+            if (c.type == Kinds.zone || c.id in by.hidden || !r.meets(seen)) continue
             dimmed(isFound(c.id), r) {
-                p.card(c, r)
+                if (c.id == by.written) p.card(c.copy(caption = ""), Box(r.x, r.y, r.w, r.h - c.captionHeight)) else p.card(c, r)
                 sight.said[c.id]?.let { p.said(it, r) }
             }
         }
@@ -397,8 +433,13 @@ class BoardView(context: Context, val desk: Desk) : FrameLayout(context) {
             }
             is Drag.Pen -> {
                 val path = Path()
-                d.points.map(cam::screen).forEachIndexed { i, p -> if (i == 0) path.moveTo(p.x, p.y) else path.lineTo(p.x, p.y) }
-                g.drawPath(path, line(colours.text, 4 * cam.z))
+                // Round, as it will be once it is let go.
+                val all = d.points.map(cam::screen)
+                all.forEachIndexed { i, p ->
+                    if (i == 0) path.moveTo(p.x, p.y) else all[i - 1].let { a -> path.quadTo(a.x.toFloat(), a.y.toFloat(), ((a.x + p.x) / 2).toFloat(), ((a.y + p.y) / 2).toFloat()) }
+                }
+                all.last().let { path.lineTo(it.x, it.y) }
+                g.drawPath(path, line(colours.ink(desk.ink.color, desk.ink.stroke), Ink.width(desk.ink.stroke) * cam.z))
             }
             else -> {}
         }
@@ -416,7 +457,7 @@ class BoardView(context: Context, val desk: Desk) : FrameLayout(context) {
 
     /** Where the handles of the one chosen card are: of its size, and of a new line. */
     private fun handles(chosen: List<Card> = desk.chosen): Triple<Card, Point, Point>? {
-        val c = chosen.singleOrNull()?.takeIf { field == null && desk.found == null && drag !is Drag.Move } ?: return null
+        val c = chosen.singleOrNull()?.takeIf { field == null && !it.locked && desk.found == null && drag !is Drag.Move } ?: return null
         val r = cam.screen(box(c))
         return Triple(c, Point(r.right, r.bottom), Point(r.right + 14, r.middle.y))
     }
@@ -515,7 +556,7 @@ class BoardView(context: Context, val desk: Desk) : FrameLayout(context) {
         drag = null
         motion = null
         lastEmptyTap = 0L to lastEmptyTap.second
-        shown.clear()
+        letGo()
         era++
         sheet = kept
         desk.went(wall)
@@ -582,26 +623,78 @@ class BoardView(context: Context, val desk: Desk) : FrameLayout(context) {
     }
 
     /** Shows a change of places as a movement. */
-    fun glide(change: () -> Unit) {
-        if (isCalm || !isAttachedToWindow) return change()
-        val was = cards.associate { it.id to it.box }
+    fun glide(lasts: Double = 0.48, change: () -> Unit) {
+        val was = cards.associate { it.id to box(it) }
         change()
+        letGo()
         val seen = window_.grown(200 / cam.z)
-        val moves = cards.mapNotNull { c ->
-            val from = was[c.id] ?: return@mapNotNull null
-            if (from == c.box || !(from.meets(seen) || c.box.meets(seen))) null else c to from
-        }
+        val all = cards
+        val moved = all.filter { c -> was[c.id].let { it != null && it != c.box } }.map { it.id }.toSet()
+        // What is in a section that moves is drawn above it, also when it stays.
+        val within = all.filter { it.type == Kinds.zone && it.id in moved }.flatMap { z -> inside(z, all).map { it.id } }.toSet()
+        val moves = all.mapNotNull { c -> was[c.id]?.takeIf { (c.id in moved || c.id in within) && (it.meets(seen) || c.box.meets(seen)) }?.let { c to it } }
         // More than this take longer to lift than the movement lasts.
-        if (moves.isEmpty() || moves.size > 220) return ask()
+        if (moves.isEmpty() || moves.size > 220 || isCalm || !isAttachedToWindow) return ask()
         lift(moves.map { it.first }, up = false)
         for ((c, from) in moves) shown[c.id] = from
-        move(Motion.Cards(moves.map { (c, from) -> Triple(c.id, from, c.box) }, System.nanoTime()))
+        move(Motion.Cards(moves.map { (c, from) -> Triple(c.id, from, c.box) }, System.nanoTime(), lasts))
         ask()
+    }
+
+    /** What was held or made room is where the wall says. */
+    private fun letGo() {
+        shown.clear()
+        around.clear()
+        aims = emptyMap()
+        slots = emptyList()
+        lands = emptyList()
+    }
+
+    /** Shows what the columns would be if these cards were as given: the others go there, and a place waits for these. */
+    private fun makeRoom(now: List<Card>, atOnce: Boolean = false) {
+        val all = cards
+        if (all.none { it.isColumn }) return
+        val room = ArrayList<Box>()
+        val held = now.map { it.id }.toSet()
+        val isWhole = now.any { it.type == Kinds.zone }
+        val next = HashMap<String, Box>()
+        for (c in settled(all, now)) {
+            if (c.id !in held) next[c.id] = c.box else if (atOnce) around[c.id] = c.box else if (!isWhole && field == null) room += c.box
+        }
+        // Those that made room before, and need not any more, go back.
+        for (c in all) if (c.id in aims && c.id !in next && c.id !in held) next[c.id] = c.box
+        val same = next == aims && room == slots
+        aims = next
+        slots = room
+        if (atOnce) around.putAll(next)
+        if (same && !atOnce) return
+        run()
+        ask()
+    }
+
+    /** One frame of the way there. Says if something is still on it. */
+    private fun approach(dt: Double): Boolean {
+        val k = if (isCalm) 1.0 else 1 - exp(-minOf(0.034, dt) / 0.055)
+        fun mix(a: Double, b: Double) = if (abs(b - a) < 0.4) b else a + (b - a) * k
+        var isMoving = false
+        for ((id, to) in aims) {
+            val from = around[id] ?: store.card(id)?.box ?: continue
+            if (from == to) continue
+            around[id] = Box(mix(from.x, to.x), mix(from.y, to.y), mix(from.w, to.w), mix(from.h, to.h))
+            isMoving = true
+        }
+        if (isMoving) ask()
+        return isMoving
     }
 
     private fun move(m: Motion?) {
         if (motion is Motion.Cards) settle()
         motion = m
+        run()
+    }
+
+    /** Has `step` called at every frame, until nothing moves. */
+    private fun run() {
         if (ticking) return
         ticking = true
         lastFrame = System.nanoTime()
@@ -623,7 +716,7 @@ class BoardView(context: Context, val desk: Desk) : FrameLayout(context) {
 
     /** What moved is where it is. */
     private fun settle() {
-        shown.clear()
+        letGo()
         ask()
     }
 
@@ -660,7 +753,7 @@ class BoardView(context: Context, val desk: Desk) : FrameLayout(context) {
                 }
             }
             is Motion.Cards -> {
-                val p = ((now - m.start) / 1e9 / 0.48).coerceIn(0.0, 1.0)
+                val p = ((now - m.start) / 1e9 / m.lasts).coerceIn(0.0, 1.0)
                 val e = 1 - (1 - p).pow(4)
                 fun mix(a: Double, b: Double) = a + (b - a) * e
                 for ((id, a, b) in m.moves) shown[id] = Box(mix(a.x, b.x), mix(a.y, b.y), mix(a.w, b.w), mix(a.h, b.h))
@@ -670,11 +763,12 @@ class BoardView(context: Context, val desk: Desk) : FrameLayout(context) {
                 }
                 invalidate()
             }
-            null -> if (drag == null || drag is Drag.Camera) {
-                ticking = false
-                return ask() // all rests: what is seen is drawn for this size
-            } else {
-                edge(dt)
+            null -> {
+                val isMoving = approach(dt)
+                if (!edge(dt) && !isMoving) {
+                    ticking = false
+                    return if (drag == null || drag is Drag.Camera) ask() else Unit // all rests: what is seen is drawn for this size
+                }
             }
         }
         Choreographer.getInstance().postFrameCallback(::step)
@@ -684,6 +778,8 @@ class BoardView(context: Context, val desk: Desk) : FrameLayout(context) {
 
     private var down = Point(0.0, 0.0)
     private var isWaiting = false
+    private var isPen = false
+    private var penRubs = false
     private var isPressed_ = false
     private var span = 0.0
     private var middle = Point(0.0, 0.0)
@@ -711,13 +807,16 @@ class BoardView(context: Context, val desk: Desk) : FrameLayout(context) {
                 finger = down
                 isWaiting = true
                 isPressed_ = false
-                // A pen draws, wherever it is put down.
-                if (e.getToolType(0) == MotionEvent.TOOL_TYPE_STYLUS && e.buttonState == 0) {
-                    finish()
-                    isWaiting = false
-                    drag = Drag.Pen(arrayListOf(cam.wall(down)))
-                } else if (!desk.pen) {
-                    postDelayed(press, 300)
+                // A pen draws, wherever it is put down; its other end, or its button, rubs.
+                val tool = e.getToolType(0)
+                if (tool == MotionEvent.TOOL_TYPE_STYLUS || tool == MotionEvent.TOOL_TYPE_ERASER) {
+                    hasPen = true
+                    penRubs = tool == MotionEvent.TOOL_TYPE_ERASER || e.buttonState and MotionEvent.BUTTON_STYLUS_PRIMARY != 0
+                    isPen = true
+                    if (desk.pen || penRubs) draw(down)
+                } else {
+                    isPen = false
+                    if (!desk.pen) postDelayed(press, 300)
                 }
             }
             MotionEvent.ACTION_POINTER_DOWN -> {
@@ -749,7 +848,7 @@ class BoardView(context: Context, val desk: Desk) : FrameLayout(context) {
                     }
                     drag != null -> {
                         finger = e.at()
-                        if (drag !is Drag.Pen) carry()
+                        if (drag !is Drag.Pen && drag !is Drag.Rub) carry()
                         release()
                     }
                 }
@@ -782,12 +881,12 @@ class BoardView(context: Context, val desk: Desk) : FrameLayout(context) {
         }
         val p = e.at()
         if (isWaiting) {
-            if (p.distance(down) < 9) return
+            if (p.distance(down) < if (isPen) 3 else 9) return
             isWaiting = false
             removeCallbacks(press)
             if (drag == null) {
                 if (field != null) finish()
-                drag = begin(down)
+                if (isPen) draw(down) else drag = begin(down)
                 if (drag !is Drag.Camera) move(null)
             }
             finger = if (drag is Drag.Camera) p else finger
@@ -802,12 +901,36 @@ class BoardView(context: Context, val desk: Desk) : FrameLayout(context) {
                 pen(d, p)
                 invalidate()
             }
+            is Drag.Rub -> {
+                val had = d.ids.size
+                for (i in 0 until e.historySize) rub(d, cam.wall(Point(e.getHistoricalX(i) / density, e.getHistoricalY(i) / density)))
+                rub(d, cam.wall(p))
+                if (d.ids.size > had) {
+                    feel(Feel.tick)
+                    ask()
+                }
+            }
             null -> {}
             else -> {
                 finger = p
                 carry()
             }
         }
+    }
+
+    private fun draw(p: Point) {
+        finish()
+        isWaiting = false
+        removeCallbacks(press)
+        desk.draw(true)
+        drag = stroke(cam.wall(p))
+        if (drag is Drag.Rub) ask()
+    }
+    private fun stroke(w: Point) = if (desk.ink.rubs || (isPen && penRubs)) Drag.Rub(HashSet()).also { rub(it, w) } else Drag.Pen(arrayListOf(w))
+
+    /** The drawings at a point go. */
+    private fun rub(d: Drag.Rub, w: Point) {
+        for (c in cards) if (c.type == Kinds.ink && !c.locked && c.id !in d.ids && c.box.grown(12.0).holds(w) && c.passes(w, 11 / cam.z)) d.ids += c.id
     }
 
     private fun pen(d: Drag.Pen, p: Point) = cam.wall(p).let { if (d.points.last().distance(it) > 1 / cam.z) d.points.add(it) }
@@ -828,7 +951,12 @@ class BoardView(context: Context, val desk: Desk) : FrameLayout(context) {
     /** The card under a point. A zone is taken by its title, or anywhere once it is chosen. */
     private fun cardAt(p: Point): Card? = cards.lastOrNull { c ->
         val r = box(c)
-        r.holds(p) && (c.type != Kinds.zone || p.y < r.y + Metrics.ZONE_TITLE || c.id in desk.selected)
+        r.holds(p) && when {
+            c.id in desk.selected -> true
+            // What a drawing goes around can be pressed.
+            c.type == Kinds.ink -> c.passes(p, 14 / cam.z)
+            else -> c.type != Kinds.zone || p.y < r.y + Metrics.ZONE_TITLE
+        }
     }
 
     private fun tapped(p: Point) {
@@ -853,7 +981,10 @@ class BoardView(context: Context, val desk: Desk) : FrameLayout(context) {
             store.tick(c, it)
             return feel(Feel.tick)
         }
-        if (desk.selected == setOf(c.id)) return desk.enter(c)
+        if (desk.selected == setOf(c.id)) {
+            val r = box(c)
+            return c.link(Point(w.x - r.x, w.y - r.y))?.let { browse(context, it) } ?: desk.enter(c)
+        }
         feel(Feel.select)
         desk.select(setOf(c.id))
     }
@@ -871,17 +1002,17 @@ class BoardView(context: Context, val desk: Desk) : FrameLayout(context) {
 
     private fun begin(p: Point): Drag {
         val w = cam.wall(p)
-        if (desk.pen) return Drag.Pen(arrayListOf(w))
+        if (desk.pen) return if (hasPen) Drag.Camera else stroke(w)
         handles()?.let { (c, sizer, wirer) ->
             if (c.isKnown && sizer.distance(p) < 24) return Drag.Size(c, w)
             if (c.type != Kinds.zone && wirer.distance(p) < 24) return Drag.Wire(c, w, null)
         }
         // A finger moves the wall, and the cards it has chosen.
-        return if (cardAt(w)?.id in desk.selected) take(w) else Drag.Camera
+        return if (cardAt(w)?.let { it.id in desk.selected && !it.locked } == true) take(w) else Drag.Camera
     }
 
     private fun take(w: Point): Drag {
-        val mine = store.carried(desk.chosen, desk.wall).filter { it.isKnown }
+        val mine = store.carried(desk.free, desk.wall).filter { it.isKnown }
         val ids = mine.map { it.id }.toSet()
         val seen = window_
         for (c in mine) shown[c.id] = c.box
@@ -899,6 +1030,7 @@ class BoardView(context: Context, val desk: Desk) : FrameLayout(context) {
         val c = cardAt(w)
         if (c != null) {
             if (c.id !in desk.selected) desk.select(setOf(c.id))
+            if (c.locked) return
             drag = take(w)
         } else {
             desk.select(emptySet())
@@ -908,26 +1040,34 @@ class BoardView(context: Context, val desk: Desk) : FrameLayout(context) {
         invalidate()
     }
 
-    /** Near the edge of the screen, what is carried takes the wall along. */
-    private fun edge(dt: Double) {
-        if (drag !is Drag.Move && drag !is Drag.Wire && drag !is Drag.Lasso) return
-        fun push(v: Double, from: Double, to: Double) = if (v < from) minOf(1.0, (from - v) / 40) else if (v > to) -minOf(1.0, (v - to) / 40) else 0.0
-        val dx = push(finger.x, 36.0, wide - 36)
-        val dy = push(finger.y, room.top - 30, high - room.bottom + 50)
-        if (dx == 0.0 && dy == 0.0) return
+    /** Near the edge of the screen, what is carried takes the wall along. Says if it does. */
+    private fun edge(dt: Double): Boolean {
+        val (dx, dy) = push()
+        if (dx == 0.0 && dy == 0.0) return false
         look(Camera(cam.x + dx * 620 * dt, cam.y + dy * 620 * dt, cam.z))
         carry()
+        return true
+    }
+    private fun push(): Pair<Double, Double> {
+        if (drag !is Drag.Move && drag !is Drag.Wire && drag !is Drag.Lasso) return 0.0 to 0.0
+        fun push(v: Double, from: Double, to: Double) = if (v < from) minOf(1.0, (from - v) / 40) else if (v > to) -minOf(1.0, (v - to) / 40) else 0.0
+        return push(finger.x, 36.0, wide - 36) to push(finger.y, room.top - 30, high - room.bottom + 50)
     }
 
     private fun carry() {
         val w = cam.wall(finger)
         when (val d = drag) {
             is Drag.Move -> hold(d, w.x - d.from.x, w.y - d.from.y, w)
-            is Drag.Size -> {
+            is Drag.Size -> if (d.card.type == Kinds.zone) {
+                val r = resized(d.card, w.x - d.from.x, w.y - d.from.y)
+                around[d.card.id] = r
+                if (d.card.isColumn) makeRoom(listOf(d.card.copy(w = rounded(r.w), h = r.h)), atOnce = true)
+                ask()
+            } else {
                 val r = resized(d.card, w.x - d.from.x, w.y - d.from.y)
                 val isNew = d.card.id !in shown
                 shown[d.card.id] = r
-                lift(listOf(d.card.copy(w = maxOf(1.0, rounded(r.w)), h = if (d.card.h == 0.0) 0.0 else r.h)), up = false)
+                lift(listOf(d.card.copy(w = maxOf(1.0, rounded(r.w)), h = if (d.card.h == 0.0) 0.0 else if (d.card.hasPicture) d.card.h * r.w / d.card.w else r.h)), up = false)
                 if (isNew) ask()
             }
             is Drag.Wire -> {
@@ -939,7 +1079,7 @@ class BoardView(context: Context, val desk: Desk) : FrameLayout(context) {
             }
             is Drag.Lasso -> {
                 d.box = Box(minOf(d.from.x, w.x), minOf(d.from.y, w.y), abs(d.from.x - w.x), abs(d.from.y - w.y))
-                val now = cards.filter { if (it.type == Kinds.zone) d.box.holds(it.box) else d.box.meets(it.box) }.map { it.id }.toSet()
+                val now = cards.filter { !it.locked && if (it.type == Kinds.zone) d.box.holds(it.box) else d.box.meets(it.box) }.map { it.id }.toSet()
                 if (now != desk.selected) {
                     feel(Feel.select)
                     desk.select(now)
@@ -948,6 +1088,7 @@ class BoardView(context: Context, val desk: Desk) : FrameLayout(context) {
             else -> {}
         }
         invalidate()
+        if (push() != 0.0 to 0.0) run()
     }
 
     private fun hold(d: Drag.Move, x: Double, y: Double, w: Point) {
@@ -960,7 +1101,9 @@ class BoardView(context: Context, val desk: Desk) : FrameLayout(context) {
         }
         var (dx, dy) = x to y
         guides = emptyList()
-        if (door == null && cam.z > 0.2) {
+        // Over a column they get a place in it.
+        val into = if (door != null || d.cards.any { it.type == Kinds.zone }) null else columnAt(cards, w)
+        if (door == null && into == null && cam.z > 0.2) {
             val s = snap(bounds(d.cards.map { it.box }).moved(x, y), d.others, 7 / cam.z)
             dx += s.dx
             dy += s.dy
@@ -970,6 +1113,10 @@ class BoardView(context: Context, val desk: Desk) : FrameLayout(context) {
             snapped = now
         }
         for (c in d.cards) shown[c.id] = c.box.moved(dx, dy)
+        lands = store.held(d.cards, dx, dy, w, desk.wall)
+        val had = slots.isNotEmpty()
+        makeRoom(if (door == null) lands else emptyList())
+        if (had != slots.isNotEmpty()) feel(Feel.select)
     }
 
     private fun clean() {
@@ -982,14 +1129,15 @@ class BoardView(context: Context, val desk: Desk) : FrameLayout(context) {
 
     private fun cancel() {
         clean()
-        shown.clear()
+        letGo()
         lifted = emptyList()
         ask()
     }
 
     private fun release() {
         val was = drag
-        val moved = HashMap(shown)
+        val moved = around + shown
+        val lands = lands
         val door = target
         clean()
         when (was) {
@@ -999,7 +1147,7 @@ class BoardView(context: Context, val desk: Desk) : FrameLayout(context) {
                 lifted = emptyList()
                 feel(Feel.done)
             } else if (was.cards.any { moved[it.id] != it.box }) {
-                store.drop(moved, desk.wall)
+                return glide(0.22) { store.drop(lands, desk.wall) }
             }
             is Drag.Size -> moved[was.card.id]?.let { if (it != was.card.box) store.resize(was.card, it) }
             is Drag.Wire -> {
@@ -1011,14 +1159,18 @@ class BoardView(context: Context, val desk: Desk) : FrameLayout(context) {
                     // Let go over the wall, a new note is at the end of the line.
                     val id = store.place(listOf(mapOf("type" to Kinds.note)), desk.wall, Point(was.to.x + 130, was.to.y), exactly = true).first()
                     store.edit(join = true) { it.add(Kind.line, mapOf("wall" to desk.wall, "a" to was.from.id, "b" to id, "gone" to false)) }
-                    shown.clear()
+                    letGo()
                     return desk.begin(id, fresh = true)
                 }
             }
-            is Drag.Pen -> store.draw(was.points, desk.wall)
+            is Drag.Pen -> store.draw(
+                // A touch is a dot.
+                thinned(was.points, 1.5 / cam.z).takeIf { it.size > 2 } ?: was.points[0].let { p -> List(3) { Point(p.x + it * 0.4, p.y) } },
+                desk.wall, desk.ink.color, desk.ink.stroke)?.let(desk::drew)
+            is Drag.Rub -> if (was.ids.isNotEmpty()) store.remove(was.ids.mapNotNull(store::card))
             else -> {}
         }
-        shown.clear()
+        letGo()
         ask()
     }
 
@@ -1028,7 +1180,7 @@ class BoardView(context: Context, val desk: Desk) : FrameLayout(context) {
         val c = store.card(id) ?: return
         closeField()
         halt()
-        val f = Field(context, c, colours) { finish() }
+        val f = Field(context, c, store.words(c), colours) { finish() }
         field = f
         fieldCard = c
         addView(f, LayoutParams(1, WRAP_CONTENT))
@@ -1036,8 +1188,16 @@ class BoardView(context: Context, val desk: Desk) : FrameLayout(context) {
         before = if (cam.z < 0.6) cam else null
         val z = if (c.size == "big") ((wide - 40) / c.w).coerceIn(0.3, 1.0) else cam.z.coerceIn(1.0, maxOf(1.0, minOf(1.25, (wide - 24) / c.w)))
         placeField()
-        fly(Camera(maxOf(12.0, (wide - c.w * z) / 2) - c.x * z, room.top + 12 - c.y * z, z), 0.3)
-        f.onChange = ::placeField
+        // Of a picture, one sees the end, where its words go.
+        val top = if (c.hasPicture) maxOf(c.y, c.y + c.h - 180 / z) else c.y
+        fly(Camera(maxOf(12.0, (wide - c.w * z) / 2) - c.x * z, room.top + 12 - top * z, z), 0.3)
+        f.onChange = {
+            placeField()
+            // In a column, the cards under it make room.
+            fieldCard?.let { now ->
+                if (columnOf(cards, now) != null) f.text.toString().let { makeRoom(listOf(if (now.hasPicture) now.copy(caption = it) else now.copy(text = it))) }
+            }
+        }
         f.requestFocus()
         f.post { f.context.getSystemService(InputMethodManager::class.java).showSoftInput(f, 0) }
         ask()
@@ -1049,9 +1209,10 @@ class BoardView(context: Context, val desk: Desk) : FrameLayout(context) {
         val r = cam.screen(c.box)
         f.sized(cam.z * density)
         f.translationX = (r.x * density).toFloat()
-        f.translationY = (r.y * density).toFloat()
+        val y = r.y + if (c.hasPicture) c.h * cam.z else 0.0
+        f.translationY = (y * density).toFloat()
         // Longer than what is free above the keyboard, it scrolls.
-        val most = (maxOf(120.0, high - keyboard - r.y - 12) * density).toInt()
+        val most = (maxOf(120.0, high - keyboard - y - 12) * density).toInt()
         if (f.maxHeight != most) f.maxHeight = most
         val w = (r.w * density).toInt()
         if (f.layoutParams.width != w) f.layoutParams = f.layoutParams.apply { width = w }
@@ -1063,6 +1224,7 @@ class BoardView(context: Context, val desk: Desk) : FrameLayout(context) {
     fun finish() {
         val text = field?.text?.toString() ?: return
         closeField()
+        letGo()
         desk.wrote(text)
         before?.let { fly(it, 0.3) }
         before = null

@@ -33,6 +33,10 @@ object Metrics {
 
     /** A section is taken by this much of its top. */
     const val ZONE_TITLE = 56.0
+
+    /** Around the words under a picture. */
+    const val CAPTION_X = 12.0
+    const val CAPTION_Y = 9.0
 }
 
 /** Whether it is as tall as its words. */
@@ -59,13 +63,39 @@ fun Card.words(day: (String) -> String = { it }): String = when (type) {
 val Card.height: Double
     get() {
         if (type == Type.table) return TableText.layOut(text, w).height
-        if (!isWords) return if (h == 0.0) 120.0 else h
+        if (!isWords) return (if (h == 0.0) 120.0 else h) + captionHeight
         return heightOf(linesOf(words(), w - 2 * Metrics.PAD_X, size)) + 2 * Metrics.PAD_Y + if (headline == null) 0.0 else Metrics.LINK_TOP - Metrics.PAD_Y
     }
+val Card.hasPicture get() = picture.isNotEmpty() && (type == Type.image || type == Type.file)
+val Card.captionLines get() = linesOf(caption, w - 2 * Metrics.CAPTION_X, "caption")
+
+/** How much taller a picture's card is than the picture. */
+val Card.captionHeight get() = if (caption.isEmpty() || !hasPicture) 0.0 else heightOf(captionLines) + 2 * Metrics.CAPTION_Y
+
 val Card.box get() = Box(x, y, w, height)
 
 /** Where its words begin, from its top. */
 val Card.wordsTop get() = if (headline == null) Metrics.PAD_Y else Metrics.LINK_TOP
+
+/** The address of the words at a point, from the top left of the card. */
+fun Card.link(p: Point): String? {
+    val isNote = type == Type.note
+    val lines = if (hasPicture) captionLines else if (isNote) linesOf(text, w - 2 * Metrics.PAD_X, size) else return null
+    val top = if (isNote) wordsTop else height - captionHeight + Metrics.CAPTION_Y
+    val l = lines.firstOrNull { p.y >= top + it.y && p.y < top + it.y + it.height } ?: return null
+    val look = Looks.of(l.style, if (isNote) size else "caption")
+    var at = (if (isNote) Metrics.PAD_X else Metrics.CAPTION_X) + look.indent
+    for (r in l.runs) {
+        val w = Measure.of(r.text, if (r.bold) look.bold else look)
+        if (p.x >= at && p.x < at + w) return r.url
+        at += w
+    }
+    return null
+}
+
+/** The addresses in its words. */
+val Card.links: List<String>
+    get() = (if (hasPicture) caption else if (type == Type.note) text else "").split('\n').flatMap { l -> runsOf(l).mapNotNull { it.url } }.distinct()
 
 fun bounds(boxes: List<Box>): Box {
     if (boxes.isEmpty()) return Box(0.0, 0.0, 900.0, 600.0)

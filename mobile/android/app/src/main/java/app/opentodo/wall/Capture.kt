@@ -103,7 +103,7 @@ fun CaptureSheet(session: Session, way: Way, wall: String?, put: ((List<Map<Stri
     var coming by remember { mutableIntStateOf(0) }
     var isChoosing by remember { mutableStateOf(false) }
     var isAdding by remember { mutableStateOf(false) }
-    var chosen by rememberSaveable { mutableStateOf(wall ?: Destination.now(context)?.last?.takeIf(store::isOpen) ?: store.tops().firstOrNull()?.id) }
+    var chosen by rememberSaveable { mutableStateOf(wall ?: Destination.now(context)?.last?.takeIf(store::isOpen) ?: store.recent().firstOrNull()?.first?.id) }
     var shot by rememberSaveable { mutableStateOf<String?>(null) }
     val voice = remember { Voice(context) }
     val focus = remember { FocusRequester() }

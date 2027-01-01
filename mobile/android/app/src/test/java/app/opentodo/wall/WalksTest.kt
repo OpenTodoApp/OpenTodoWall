@@ -29,6 +29,8 @@ import androidx.compose.ui.test.pinch
 import androidx.compose.ui.test.swipe
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
+import app.opentodo.wall.core.box
+import app.opentodo.wall.core.part
 import java.io.File
 import java.time.Duration
 import javax.crypto.KeyGenerator
@@ -153,8 +155,13 @@ class WalksTest {
         shot("05-moved")
 
         press(hasTestTag("note"))
-        board().written!!.append("# From my phone\nA note written in the app")
+        board().written!!.append("# From my phone\nA note written in the app, see https://open-todo.app")
         idle(300)
+        board().written!!.setSelection(18, 24)
+        press(named(R.string.bold))
+        press(named(R.string.bold))
+        board().written!!.setSelection(18, 22)
+        press(named(R.string.bold))
         shot("06-writing")
         press(named(R.string.done))
         idle(900)
@@ -190,6 +197,115 @@ class WalksTest {
         press(hasTestTag("account"))
         idle(900)
         shot("15-account")
+    }
+
+    /** A column, a pen and its rubber, a picture cut and read up close. */
+    @Test fun arranging() {
+        val server = System.getenv("WALL_TEST_DEMO")
+        assumeNotNull(server)
+        begin(server!!)
+        press(text(R.string.go_on))
+        press(hasTestTag("new wall"))
+        rule.onNode(androidx.compose.ui.test.hasSetTextAction()).performTextInput("Trip")
+        press(text(R.string.create))
+        see(hasTestTag("note"))
+        val store = board().desk.store
+        val wall = board().desk.wall
+        press(hasTestTag("add"))
+        press(text(R.string.column))
+        rule.onNode(androidx.compose.ui.test.hasSetTextAction()).performTextInput("To do")
+        press(text(R.string.save))
+        for (words in listOf("**Book** the train", "[ ] tent\n[ ] *dry* towel", "Ask ~~Ugo~~ Ada, https://example.com/boat")) {
+            press(hasTestTag("add here"))
+            board().written!!.append(words)
+            press(named(R.string.done))
+        }
+        fun cards() = store.cardsOf(wall)
+        fun order() = cards().filter { it.type == "note" }.sortedBy { it.y }.map { it.text.take(5) }
+        assertEquals(listOf("**Boo", "[ ] t", "Ask ~"), order())
+        board().desk.select(emptySet())
+        board().fit()
+        idle(900)
+        shot("40-column")
+
+        // The last one is held, and goes above the others.
+        val all = rule.onAllNodes(isRoot())[0]
+        fun on(c: app.opentodo.wall.core.Card) = board().let { b -> val d = b.resources.displayMetrics.density; b.cam.screen(c.box.middle).let { Offset((it.x * d).toFloat(), (it.y * d).toFloat()) } }
+        val last = on(cards().first { it.text.startsWith("Ask") })
+        val first = on(cards().first { it.text.startsWith("**") })
+        all.performTouchInput { down(last) }
+        idle(500)
+        for (i in 1..8) { all.performTouchInput { moveTo(last + Offset(40f, (first.y - last.y - 60) * i / 8)) }; idle(50) }
+        idle(400)
+        shot("41-held")
+        all.performTouchInput { up() }
+        idle(600)
+        assertEquals(listOf("Ask ~", "**Boo", "[ ] t"), order())
+        shot("42-dropped")
+
+        board().desk.select(emptySet())
+        press(named(R.string.draw))
+        press(named(R.string.blue))
+        fun line(y: Float) = all.performTouchInput { swipe(Offset(width * 0.2f, height * y), Offset(width * 0.7f, height * (y + 0.05f)), 200) }
+        line(0.2f)
+        press(named(R.string.line))
+        shot("43-lines")
+        press(text(R.string.highlighter))
+        line(0.3f)
+        idle(500)
+        shot("44-pens")
+        assertEquals(listOf("blue", "blue marker"), cards().filter { it.type == "ink" }.map { "${it.color} ${it.stroke}".trim() })
+        press(named(R.string.eraser))
+        all.performTouchInput { swipe(Offset(width * 0.45f, height * 0.18f), Offset(width * 0.45f, height * 0.26f), 200) }
+        idle(500)
+        assertEquals(listOf("marker"), cards().filter { it.type == "ink" }.map { it.stroke })
+        press(named(R.string.done))
+        press(named(R.string.more))
+        shot("45-more")
+        press(text(R.string.lock))
+        assertEquals(true, cards().first { it.type == "ink" }.locked)
+        press(named(R.string.undo))
+        pictures()
+    }
+
+    /** A picture of the demo: some words under it, a part of it, and up close. In the same demo, as one address gets three. */
+    private fun pictures() {
+        press(hasTestTag("back"))
+        press(hasText("Festival Marea"))
+        idle(6000)
+        val desk = board().desk
+        val card = desk.store.cardsOf(desk.wall).first { it.type == "image" && it.caption.isEmpty() }
+        board().visit(desk.wall, card.id)
+        idle(1500)
+        press(named(R.string.more))
+        press(text(R.string.caption))
+        board().written!!.append("The pier, *early*")
+        idle(400)
+        shot("50-caption")
+        press(named(R.string.done))
+        idle(600)
+        press(named(R.string.more))
+        press(text(R.string.crop))
+        idle(1500)
+        rule.onNode(hasTestTag("crop")).performTouchInput { swipe(center, center, 50) }
+        rule.onNode(hasTestTag("crop")).performTouchInput {
+            val frame = desk.store.card(card.id)!!.let { c -> val k = minOf((width - 48 * density) / c.w, (height - 48 * density) / c.h); Offset((c.w * k / 2).toFloat(), (c.h * k / 2).toFloat()) }
+            swipe(center + frame, center + frame * 0.4f, 300)
+        }
+        idle(300)
+        shot("51-crop")
+        press(text(R.string.done))
+        idle(900)
+        shot("52-cropped")
+        assertEquals("The pier, *early*", desk.store.card(card.id)!!.caption)
+        check(desk.store.card(card.id)!!.part.w < 0.8) { desk.store.card(card.id)!!.crop }
+        press(named(R.string.open))
+        idle(2500)
+        shot("53-close")
+        rule.onNode(hasTestTag("viewer")).performTouchInput { swipe(Offset(width * 0.9f, centerY), Offset(width * 0.1f, centerY), 150) }
+        idle(2500)
+        shot("54-next")
+        press(named(R.string.close))
     }
 
     /** Another app shares some words; the widgets show a wall. */
@@ -231,7 +347,7 @@ class WalksTest {
         val (w, h) = (320 * d).toInt() to (320 * d).toInt()
         screen.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY))
         screen.layout(0, 0, w, h)
-        assertEquals("Festival Marea", wall.findViewById<TextView>(R.id.name).text.toString())
+        assertEquals("House by the sea", wall.findViewById<TextView>(R.id.name).text.toString())
         shots?.let { folder ->
             val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
             screen.draw(android.graphics.Canvas(b))

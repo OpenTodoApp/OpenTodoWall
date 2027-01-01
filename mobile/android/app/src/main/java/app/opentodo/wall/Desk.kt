@@ -3,6 +3,7 @@ package app.opentodo.wall
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import app.opentodo.wall.core.Align
 import app.opentodo.wall.core.Box
 import app.opentodo.wall.core.Card
 import app.opentodo.wall.core.Kind
@@ -10,14 +11,23 @@ import app.opentodo.wall.core.Order
 import app.opentodo.wall.core.Point
 import app.opentodo.wall.core.Store
 import app.opentodo.wall.core.Type as Kinds
+import app.opentodo.wall.core.align
 import app.opentodo.wall.core.carried
+import app.opentodo.wall.core.colour
+import app.opentodo.wall.core.columnOf
+import app.opentodo.wall.core.crop
 import app.opentodo.wall.core.duplicate
+import app.opentodo.wall.core.layer
+import app.opentodo.wall.core.lock
 import app.opentodo.wall.core.makeTasks
 import app.opentodo.wall.core.move
 import app.opentodo.wall.core.palette
 import app.opentodo.wall.core.place
+import app.opentodo.wall.core.placeColumn
 import app.opentodo.wall.core.remove
 import app.opentodo.wall.core.tidyUp
+import app.opentodo.wall.core.turn
+import app.opentodo.wall.core.words
 import app.opentodo.wall.core.wrote
 
 /**
@@ -35,6 +45,12 @@ class Desk(val session: Session, wall: String) {
     var pen by mutableStateOf(false)
         private set
 
+    /** What one draws with; `rubs` takes drawings away. */
+    data class Pen(val color: String = "", val stroke: String = "", val rubs: Boolean = false)
+    var ink by mutableStateOf(Pen())
+    private val lately = ArrayList<String>()
+    fun drew(id: String) { lately += id }
+
     /** The card being written in place, what it said, and whether it was just made. */
     class Writing(val id: String, val was: String, val fresh: Boolean)
     var writing by mutableStateOf<Writing?>(null)
@@ -47,13 +63,15 @@ class Desk(val session: Session, wall: String) {
         object Here : Naming()
         object NewWall : Naming()
         object NewZone : Naming()
+        object NewColumn : Naming()
         object NewLink : Naming()
     }
     var naming by mutableStateOf<Naming?>(null)
 
-    /** The table open to be written, the picture or file open, and the card whose comments are read. */
+    /** The table open to be written, the picture or file open, the picture of which a part is chosen, and the card whose comments are read. */
     var table by mutableStateOf<Card?>(null)
     var open by mutableStateOf<Card?>(null)
+    var cropping by mutableStateOf<Card?>(null)
     var talking by mutableStateOf<Card?>(null)
 
     /** The cards found by a search; the others step back. */
@@ -64,6 +82,13 @@ class Desk(val session: Session, wall: String) {
 
     val chosen: List<Card> get() = selected.let { some -> if (some.isEmpty()) emptyList() else store.cardsOf(wall).filter { it.id in some } }
 
+    /** What of it may be moved and changed. */
+    val free: List<Card> get() = chosen.filter { !it.locked }
+
+    /** The column that what is added goes to: the one chosen, or that of the card chosen. */
+    val column: Card? get() = chosen.singleOrNull()?.let { columnOf(store.cardsOf(wall), it) }
+    private val last get() = chosen.firstOrNull { it.type != Kinds.zone }
+
     fun select(ids: Set<String>, line: String? = null) {
         if (ids == selected && line == this.line) return
         selected = ids
@@ -71,8 +96,12 @@ class Desk(val session: Session, wall: String) {
         board?.invalidate()
     }
     fun draw(on: Boolean) {
+        if (on == pen) return
         pen = on
-        if (on) select(emptySet())
+        ink = ink.copy(rubs = false)
+        // What was drawn is one thing to move.
+        select(if (on) emptySet() else lately.filter { store.card(it) != null }.toSet())
+        lately.clear()
     }
     fun show(ids: Set<String>?) {
         if (ids == found) return
@@ -97,6 +126,9 @@ class Desk(val session: Session, wall: String) {
         if (writing != null && writing?.id !in here) board?.finish()
     }
 
+    /** Changes places as a movement, where there is a board to show it. */
+    private fun glide(lasts: Double = 0.48, change: () -> Unit) { board?.glide(lasts, change) ?: change() }
+
     private val near get() = board?.centre ?: Point(0.0, 0.0)
 
     enum class New { note, todo, heading, task }
@@ -107,36 +139,38 @@ class Desk(val session: Session, wall: String) {
             New.heading -> mapOf("type" to Kinds.note, "w" to 640.0, "text" to "# ", "size" to "big")
             New.task -> mapOf("type" to Kinds.task, "w" to 280.0)
         }
-        store.place(listOf(card), wall, at?.let { Point(it.x + 130, it.y + 20) } ?: near, exactly = at != null).firstOrNull()?.let { begin(it, fresh = true) }
+        store.place(listOf(card), wall, at?.let { Point(it.x + 130, it.y + 20) } ?: near, at != null, if (at == null) column else null, last).firstOrNull()?.let { begin(it, fresh = true) }
     }
 
     fun put(cards: List<Map<String, Any?>>, at: Point? = null) {
         if (cards.isEmpty()) return
-        val ids = store.place(cards, wall, at ?: near, exactly = at != null)
+        var ids = emptyList<String>()
+        glide(0.26) { ids = store.place(cards, wall, at ?: near, at != null, if (at == null) column else null, last) }
         select(ids.toSet())
         board?.reveal(ids)
         board?.feel(Feel.done)
     }
 
     fun newTable() {
-        val ids = store.place(listOf(mapOf("type" to Kinds.table, "text" to "\t\t\n\t\t\n\t\t", "w" to 480.0)), wall, near)
+        val ids = store.place(listOf(mapOf("type" to Kinds.table, "text" to "\t\t\n\t\t\n\t\t", "w" to 480.0)), wall, near, column = column, after = last)
         select(ids.toSet())
         table = ids.firstOrNull()?.let(store::card)
     }
 
     /** Opens a card: its words, the wall behind it, the picture up close. */
     fun enter(c: Card) {
-        when (c.type) {
-            Kinds.wall -> board?.visit(c.to)
-            Kinds.image, Kinds.file -> open = c
-            Kinds.zone -> naming = Naming.OfCard(c.id)
-            Kinds.table -> table = c
-            Kinds.note, Kinds.task, Kinds.link -> begin(c.id, fresh = false)
+        when {
+            c.type == Kinds.wall -> board?.visit(c.to)
+            c.type == Kinds.image || c.type == Kinds.file -> open = c
+            c.locked -> {}
+            c.type == Kinds.zone -> naming = Naming.OfCard(c.id)
+            c.type == Kinds.table -> table = c
+            c.type == Kinds.note || c.type == Kinds.task || c.type == Kinds.link -> begin(c.id, fresh = false)
         }
     }
 
     fun begin(id: String, fresh: Boolean) {
-        writing = Writing(id, store.card(id)?.text ?: "", fresh)
+        writing = Writing(id, store.card(id)?.let(store::words) ?: "", fresh)
         select(setOf(id))
         board?.write(id)
     }
@@ -146,12 +180,14 @@ class Desk(val session: Session, wall: String) {
         val w = writing ?: return
         writing = null
         // Opened and left as it was, it takes back nothing another device wrote meanwhile.
-        store.card(w.id)?.let { if (w.fresh || text != w.was) store.wrote(it, text, w.fresh) }
+        store.wrote(w.id, text, w.was, w.fresh)
         changed()
     }
 
     fun remove() {
-        store.remove(chosen, line)
+        val cards = free
+        if (cards.isEmpty() && line == null) return
+        glide(0.26) { store.remove(cards, line) }
         select(emptySet())
         board?.feel(Feel.tick)
     }
@@ -160,13 +196,30 @@ class Desk(val session: Session, wall: String) {
         select(ids.toSet())
         board?.reveal(ids)
     }
-    fun paper(color: String) {
-        val some = chosen
-        store.edit { d -> for (c in some) if (c.type == Kinds.note) d.card(c.id, "color" to color) }
+    fun colour(type: String, color: String) = store.colour(chosen, type, color)
+    fun align(how: Align) {
+        glide(0.3) { store.align(free, how, wall) }
+        board?.feel(Feel.tick)
     }
+    fun layer(front: Boolean) {
+        store.layer(free, front, wall)
+        board?.feel(Feel.tick)
+    }
+    fun lock() {
+        store.lock(chosen)
+        board?.feel(Feel.tick)
+    }
+    fun turn() { free.firstOrNull()?.let { c -> glide { store.turn(c) } } }
+    fun newColumn(title: String) {
+        var id = ""
+        glide { id = store.placeColumn(title, free, wall, near) }
+        select(setOf(id))
+        board?.reveal(listOf(id))
+    }
+    fun crop(c: Card, part: Box) = glide(0.3) { store.crop(c, part) }
     fun tidy(order: Order = Order.reading) {
         val some = chosen
-        board?.glide { store.tidyUp(wall, some, order) }
+        glide { store.tidyUp(wall, some, order) }
         if (some.isEmpty()) board?.fit()
         board?.feel(Feel.done)
     }
@@ -174,7 +227,7 @@ class Desk(val session: Session, wall: String) {
     fun redo() = back { store.redo() }
     private fun back(what: () -> Unit) {
         board?.finish()
-        board?.glide(what) ?: what()
+        glide(change = what)
         board?.feel(Feel.tick)
     }
     fun makeTasks() { chosen.firstOrNull()?.let { select(store.makeTasks(it).toSet()) } }
@@ -184,7 +237,7 @@ class Desk(val session: Session, wall: String) {
         board?.reveal(listOf(id))
     }
     fun move(to: String) {
-        store.move(chosen, wall, to)
+        glide(0.26) { store.move(free, wall, to) }
         select(emptySet())
         board?.feel(Feel.done)
     }
