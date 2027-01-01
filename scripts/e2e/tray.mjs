@@ -19,6 +19,9 @@ try {
   const shot = async (p, name) => shots && (await p.waitForTimeout(500), await p.screenshot({ path: `${shots}/${name}.png` }))
   const on = () => page.evaluate(() => window.store.cardsOf(window.board.wall))
   const beside = () => page.evaluate(() => window.store.asideOf(window.board.wall))
+  // A browser may answer before it has heard the last key: how many are on the wall, and beside it.
+  const settled = (onIt, besideIt) =>
+    page.waitForFunction(([a, b]) => window.store.cardsOf(window.board.wall).length === a && window.store.asideOf(window.board.wall).length === b, [onIt, besideIt])
   await enter(page, true)
   const tray = page.getByRole('complementary', { name: 'Unsorted' })
 
@@ -27,6 +30,7 @@ try {
   await page.keyboard.press('Enter')
   await page.keyboard.type('https://example.com/harbour-tickets')
   await page.keyboard.press('Enter')
+  await settled(0, 2)
   const waiting = await beside()
   check('words and links wait beside the wall, the last first', waiting.map((c) => `${c.type} ${c.text}`).join() === 'link harbour tickets,note Ask Ada about the boat', waiting)
   check('and are not on it', !(await on()).length)
@@ -42,6 +46,7 @@ try {
   check('pressed, it goes on the wall', (await on()).map((c) => c.text).join() === 'dropped here' && (await beside()).length === 2)
   await tray.getByRole('button', { name: 'Put on the wall: Ask Ada' }).dragTo(page.locator('.stage'), { targetPosition: { x: 300, y: 300 } })
   await page.waitForFunction(() => window.store.cardsOf(window.board.wall).length === 2)
+  await page.locator('[data-id]', { hasText: 'Ask Ada' }).waitFor()
   const at = await page.evaluate(() => {
     const c = window.store.cardsOf(window.board.wall).find((o) => o.text.startsWith('Ask'))
     const r = [...document.querySelectorAll('[data-id]')].find((e) => e.dataset.id === c.id).getBoundingClientRect()
@@ -61,9 +66,11 @@ try {
   check('the tray shows that it takes it', (await page.locator('.tray.takes').count()) === 1)
   await shot(page, 'tray-takes')
   await page.mouse.up()
+  await settled(1, 2)
   check('a card dragged there waits again', (await beside())[0]?.text === 'Ask Ada about the boat' && (await on()).length === 1)
   await page.locator('.stage').focus()
   await page.keyboard.press('ControlOrMeta+z')
+  await settled(2, 1)
   check('and one undo puts it back', (await on()).length === 2)
   await page.keyboard.press('/')
   await page.keyboard.type('tickets')
@@ -105,6 +112,7 @@ try {
   await phone.getByRole('button', { name: 'Da sistemare' }).click()
   await phone.getByLabel('Scrivi o incolla').fill('Comprare la crema')
   await phone.keyboard.press('Enter')
+  await phone.getByRole('button', { name: 'Metti sul muro: Comprare la crema' }).waitFor()
   await shot(phone, 'tray-phone')
   const count = await phone.evaluate(() => window.store.cardsOf(window.board.wall).length)
   await phone.getByRole('button', { name: 'Metti sul muro: Comprare la crema' }).click()
