@@ -23,7 +23,7 @@ enum Typeface {
         let d = CTFontDescriptorCreateCopyWithAttributes(base, [kCTFontVariationAttribute: axes] as CFDictionary)
         // The typeface has no italics: its letters lean, and are as wide.
         var lean = CGAffineTransform(a: 1, b: 0, c: 0.2, d: 1, tx: 0, ty: 0)
-        let f = CTFontCreateWithFontDescriptor(d, look.size, leans ? &lean : nil)
+        let f = leans ? CTFontCreateWithFontDescriptor(d, look.size, &lean) : CTFontCreateWithFontDescriptor(d, look.size, nil)
         known[face] = f
         return f
     }
@@ -68,7 +68,7 @@ struct Sight: @unchecked Sendable {
         func put(_ id: String, _ depth: Int) {
             guard sheets[id] == nil else { return }
             let cards = store.cardsOf(id)
-            sheets[id] = Sheet(title: store.title(id), badge: store.state.walls[id]?.badge ?? .none, cards: cards, lines: store.linesOf(id))
+            sheets[id] = Sheet(title: store.title(id), badge: store.state.walls[id]?.badge ?? .unknown, cards: cards, lines: store.linesOf(id))
             if depth < 3 { for c in cards where c.type == .wall { put(c.to, depth + 1) } }
         }
         put(wall, 0)

@@ -8,7 +8,7 @@ struct LookSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        let now = store.state.walls[wall]?.badge ?? .none
+        let now = store.state.walls[wall]?.badge ?? .unknown
         NavigationStack {
             ScrollView {
                 VStack(spacing: 20) {

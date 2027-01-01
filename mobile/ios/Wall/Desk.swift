@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import UIKit
 import WallCore
 
 /// What is going on at a wall: where one is, what is chosen, what is being written. The board changes it, and what is around

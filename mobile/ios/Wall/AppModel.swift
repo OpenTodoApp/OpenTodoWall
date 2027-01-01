@@ -213,7 +213,7 @@ final class Session {
         copying = Task.detached(priority: .utility) { [files, weak self] in
             await files.copy(all)
             await files.tidy()
-            await MainActor.run { self?.copying = nil }
+            await MainActor.run { [weak self] in self?.copying = nil }
         }
     }
 

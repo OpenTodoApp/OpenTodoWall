@@ -677,7 +677,7 @@ final class BoardView: UIView, UIGestureRecognizerDelegate, UITextViewDelegate, 
         if cards.isEmpty { return c }
         let r = c.screen(content), (w, h) = (bounds.width, bounds.height), edge = 120.0
         return Camera(
-            x: c.x + clamp(0, edge - r.x - r.w, w - edge - r.x), y: c.y + clamp(0, edge - r.y - r.h, h - edge - r.y), z: c.z
+            x: c.x + clamp(0, edge - r.maxX, w - edge - r.minX), y: c.y + clamp(0, edge - r.maxY, h - edge - r.minY), z: c.z
         )
     }
 

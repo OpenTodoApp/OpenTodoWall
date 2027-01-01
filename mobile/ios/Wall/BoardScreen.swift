@@ -156,7 +156,7 @@ struct BoardScreen: View {
                 Section {
                     ForEach(Array(up), id: \.self) { id in
                         Button { isPage = false; desk.board?.visit(id) } label: {
-                            Label { Text(Words.title(store.title(id))) } icon: { (store.state.walls[id]?.badge ?? .none).picture() }
+                            Label { Text(Words.title(store.title(id))) } icon: { (store.state.walls[id]?.badge ?? .unknown).picture() }
                         }
                     }
                 }
@@ -184,7 +184,7 @@ struct BoardScreen: View {
             Section { Label(Words.sync(session.sync.state).words, systemImage: Words.sync(session.sync.state).symbol) }
         } label: {
             HStack(spacing: 8) {
-                BadgeMark(badge: store.state.walls[desk.wall]?.badge ?? .none, size: 24)
+                BadgeMark(badge: store.state.walls[desk.wall]?.badge ?? .unknown, size: 24)
                 Text(Words.title(store.title(desk.wall))).font(.body.weight(.semibold)).lineLimit(1)
                 if session.sync.state == .offline || session.sync.state == .signedOut {
                     Image(systemName: Words.sync(session.sync.state).symbol).font(.footnote).foregroundStyle(Color.muted)
@@ -247,7 +247,7 @@ struct BoardScreen: View {
                             .foregroundStyle(now?.style == "dashed" ? Color.accentText : .ink)
                     }
                     .accessibilityLabel("Dashed").accessibilityAddTraits(now?.style == "dashed" ? .isSelected : [])
-                    switch now?.ends {
+                    switch now?.ends ?? "" {
                     case "both": key("arrow.left.and.right", "Two arrows") { desk.drawLine("ends", "none") }
                     case "none": key("minus", "No arrows") { desk.drawLine("ends", "") }
                     default: key("arrow.right", "One arrow") { desk.drawLine("ends", "both") }

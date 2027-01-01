@@ -46,7 +46,7 @@ public struct Badge: Hashable, Sendable {
     ]
 
     /// The badge of a wall that is not here.
-    public static let none = Badge(sign: "wall", colour: "grey")
+    public static let unknown = Badge(sign: "wall", colour: "grey")
 
     public init(sign: String, colour: String) { (self.sign, self.colour) = (sign, colour) }
 
